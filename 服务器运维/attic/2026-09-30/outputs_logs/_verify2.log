@@ -1,0 +1,6 @@
+--- verdicts ---
+Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: 'runs/m13-v1/verdicts.jsonl'
+--- log tail ---
+tail: cannot open 'logs/m13_verify2_0929.log' for reading: No such file or directory

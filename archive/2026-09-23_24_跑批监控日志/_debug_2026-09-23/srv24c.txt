@@ -1,0 +1,1 @@
+  8 2 5 7 7 9         m a t h / 0 1 0 3 0 7 1 [ a n n a l s ]   e x t r a c t   f a i l e d :   r e a s o n i n g :   t h i n k i n g   s t a r v e d   t h e   b u d g e t   ( r e a s o n i n g = 4 7 9 9 5 / 4 8 0 0 0 ,   c o n t e n t = 0 )     [ 1 5 9 / 3 7 2 ]   f a i l e d     e l a p s e d = 3 5 , 6 6 2 s     c a r d s = 7 2 5     

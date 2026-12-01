@@ -1,0 +1,20 @@
+==============================================================================
+API LANE PROBE  (plan = subscription quota, safe to spend)
+==============================================================================
+  glm-team     glm-5.3            OK     2.6s  out=''
+  glm-team2    glm-5.3            OK     0.9s  out=''
+  glm-lite     glm-5.3            HTTP 429  您已达到每周/每月使用上限，您的限额将在 2026-09-30 09:40:49 重置。
+  qf-dsv4pro   deepseek-v4-pro    OK     1.7s  out=''
+  qf-kimi26    kimi-k2.6          OK     2.1s  out='ok'
+  qf-glm53     glm-5.3            OK     0.8s  out=''
+  bl-qwen38    qwen3.8-max        HTTP 404  
+  kimi-k3      kimi-k3            URLError <urlopen error timed out>
+
+USABLE LANES: 5
+    glm-team -> glm-5.3 (GLM_CODING_TEAM_KEY)
+    glm-team2 -> glm-5.3 (GLM_CODING_TEAM2_KEY)
+    qf-dsv4pro -> deepseek-v4-pro (QIANFAN_KEY)
+    qf-kimi26 -> kimi-k2.6 (QIANFAN_KEY)
+    qf-glm53 -> glm-5.3 (QIANFAN_KEY)
+
+wrote api_lanes_0929.json

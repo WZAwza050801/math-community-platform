@@ -1,0 +1,4 @@
+qianfan / deepseek-v4-pro         : OK  ''
+qianfan / kimi-k2.6               : OK  'ok — how can I help you?'
+siliconflow / Qwen2.5-7B          : URLError: <urlopen error timed out>
+bailian tokenplan / qwen3.8-max   : HTTP 404  

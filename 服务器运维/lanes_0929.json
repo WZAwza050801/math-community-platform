@@ -1,0 +1,92 @@
+{
+ "_comment": "Lane registry for ops_board.py / ops_watchdog.py. Slice is a STRIDE (todo[i-1::N]), so every slice is an even mix of easy and hard papers -- never a contiguous block. v8 layout (2026-09-30 00:20): 4x qianfan (3x deepseek-v4-pro + 1x kimi-k2.6, w=4) on slices 1/5..4/5 + 1x GLM (w=3) on slice 5/5. GLM is healthy but ~5x slower, so it holds 20% of the queue and gets taken over once the fast lanes drain.",
+ "batch": "next_batch_v2_0929.json",
+ "version": "v8",
+ "lanes": [
+  {
+   "name": "l1_dsv4",
+   "slice": "1/5",
+   "flavor": "qianfan",
+   "model": "deepseek-v4-pro",
+   "workers": 4,
+   "log": "logs/nb8_l1_dsv4.log",
+   "vendor": "qianfan",
+   "enabled": false
+  },
+  {
+   "name": "l2_dsv4",
+   "slice": "2/5",
+   "flavor": "qianfan",
+   "model": "deepseek-v4-pro",
+   "workers": 4,
+   "log": "logs/nb8_l2_dsv4.log",
+   "vendor": "qianfan",
+   "enabled": false
+  },
+  {
+   "name": "l3_dsv4",
+   "slice": "3/5",
+   "flavor": "qianfan",
+   "model": "deepseek-v4-pro",
+   "workers": 4,
+   "log": "logs/nb8_l3_dsv4.log",
+   "vendor": "qianfan",
+   "enabled": false
+  },
+  {
+   "name": "l4_kimi",
+   "slice": "4/5",
+   "flavor": "qianfan",
+   "model": "kimi-k2.6",
+   "workers": 4,
+   "log": "logs/nb8_l4_kimi.log",
+   "vendor": "qianfan",
+   "enabled": false
+  },
+  {
+   "name": "l5_glm",
+   "slice": "5/5",
+   "flavor": "glm",
+   "model": "glm-5.3",
+   "workers": 3,
+   "log": "logs/nb8_l5_glm.log",
+   "vendor": "glm",
+   "enabled": false
+  }
+ ],
+ "takeover": {
+  "enabled": false,
+  "from_lane": "l5_glm",
+  "vendor": "qianfan",
+  "model": "deepseek-v4-pro",
+  "workers": 4,
+  "min_todo": 15,
+  "log": "logs/nb8_takeover_dsv4.log",
+  "_why": "GLM is healthy but ~5x slower (7.8 vs 39 papers/h). Once the fast lanes drain, the run would be gated by the GLM tail, so a fast lane takes over that slice. The GLM lane is stopped first so two lanes never chew the same papers."
+ },
+ "sidecars": [
+  {
+   "name": "difficulty_solver",
+   "match": "solver_attempt.py",
+   "cmd": "env SOLVER_TARGETS=difficulty_targets_v4.json SOLVER_ENGINE=qds SOLVER_WORKERS=3 python3 -u solver_attempt.py 60 0",
+   "log": "runs/difficulty-v1/solver_v5.log",
+   "enabled": false,
+   "_note": "2026-09-30 改名+停机。v4 批已完结(132/140 ok, verdicts 180/180)。开 v5：enabled=true + SOLVER_TARGETS 换 difficulty_targets_v5.json。SOLVER_* 环境变量即原 M13_*（qds=千帆deepseek引擎调度键）。"
+  },
+  {
+   "name": "difficulty_progress_verdict",
+   "match": "progress_verdict.py",
+   "cmd": "python3 -u progress_verdict.py 99999",
+   "log": "logs/progress_verdict.log",
+   "enabled": false
+  }
+ ],
+ "notes": {
+  "glm_is_healthy": "CORRECTION 2026-09-30 00:20 — an earlier 'GLM lanes silent / not rescued' claim was a MONITORING bug: I tailed nb6_* logs after v7 had moved to nb7_*. GLM was producing the whole time (4 papers / 1857s at w=2, incl. cache-ar5iv hits). It is genuinely ~5x slower per paper (reasoning plan, ~31k output tokens), which is why it now holds only 20% of the queue.",
+  "measured_throughput": "2026-09-30 00:1x, same ~33 min window: dsv4 w5 = 39/h, dsv4 w5 = 37/h, kimi w5 = 26/h, glm w2 = 7.8/h.",
+  "arxiv_from_node01": "unreachable — export.arxiv.org/e-print and arxiv.org/src both time out. Prefetch sources on the LOCAL machine and install into latex_cache instead.",
+  "ar5iv_shortcut": "run_pilot.py patched 2026-09-29 23:26: papers whose only cache is .ar5iv.txt now skip the two dead download attempts (~220s saved each).",
+  "no_fulltext_9": "9 papers are confirmed source-less. done_ids() only counts 'extracted', so they stay queued forever — todo never drops below 9. The takeover threshold is 15 for that reason.",
+  "relaunch_is_safe": "Each lane recomputes todo from done_ids at startup, so restarting never double-processes finished papers. Slices must stay disjoint."
+ }
+}

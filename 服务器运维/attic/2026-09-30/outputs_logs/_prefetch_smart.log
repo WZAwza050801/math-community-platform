@@ -1,0 +1,83 @@
+  [1] math/9712217 ar5iv stub/short (232 chars)
+  [2] math/9806079 ar5iv stub/short (232 chars)
+  [3] math/9808029 ar5iv stub/short (232 chars)
+  [4] math/9811087 ar5iv stub/short (232 chars)
+  [5] math/9902163 ar5iv stub/short (232 chars)
+  [6] math/9906212 ar5iv stub/short (232 chars)
+  [7] math/0302311 e-print 20,823B
+  [8] 0710.3032 e-print 49,809B
+  [9] math/0404454 e-print 88,876B
+  [10] math/0506449 e-print 24,310B
+  [11] 0809.1635 e-print 29,455B
+  [12] 0809.1636 e-print 12,082B
+  [13] 0901.4060 e-print 8,845B
+  [14] 0907.0136 e-print 233,290B
+  [15] 0705.3085 e-print 92,691B
+  [16] 0808.0350 e-print 16,133B
+  [17] 0912.4512 e-print 97,736B
+  [18] 0912.2697 ar5iv 190,006 chars
+  [19] 1112.2170 e-print 247,978B
+  [20] math/0609096 e-print 55,632B
+  [21] 1204.4694 e-print 43,273B
+  [22] 1211.7124 e-print 34,585B
+  [23] 1302.0180 e-print 7,960,302B
+  [24] 1401.3065 e-print 86,779B
+  [25] 1401.3135 e-print 22,693B
+  [26] 1504.01068 e-print 43,355B
+  [27] 1507.05734 ar5iv stub/short (131 chars)
+  [28] 1309.3267 e-print 1,930,055B
+  [29] 1607.08721 e-print 30,226B
+  [30] 1703.00935 e-print 51,858B
+  [31] 1802.00751 e-print 12,429B
+  [32] 1806.01752 e-print 147,540B
+  [33] 2008.10403 e-print 761,882B
+  [34] 2107.05292 e-print 27,163B
+  [35] math/9907189 e-print 30,849B
+  [36] math/0108205 e-print 28,133B
+  [37] math/0111213 e-print 18,498B
+  [38] math/0305306 e-print 42,454B
+  [39] math/0407103 e-print 44,135B
+  [40] math/0701894 e-print 44,142B
+  [41] 0705.0911 e-print 11,534B
+  [42] 0911.5209 e-print 70,626B
+  [43] 1701.03197 e-print 67,279B
+  [44] 1012.4081 e-print 34,573B
+  [45] 1907.03667 e-print 662,241B
+  [46] 1907.05646 e-print 39,853B
+  [47] 2003.01020 e-print 12,185B
+  [48] 2008.08843 e-print 41,345B
+  [49] 1611.09806 e-print 29,784B
+  [50] 1910.00639 ar5iv 293,669 chars
+[50/80] bin=41 html=2 unavail=7 skip=0 elapsed=532s
+  [51] 1910.13391 e-print 92,343B
+  [52] 2007.10053 e-print 282,354B
+  [53] 2008.02755 e-print 156,655B
+  [54] 2008.12593 e-print 84,273B
+  [55] 2011.09922 e-print 33,209B
+  [56] 2108.13318 e-print 54,289B
+  [57] 1812.04268 e-print 178,765B
+  [58] 1910.11860 e-print 53,548B
+  [59] 2207.04407 e-print 31,156B
+  [60] 2007.04952 e-print 109,450B
+  [61] 2205.01047 e-print 75,671B
+  [62] 2305.14545 e-print 3,693,073B
+  [63] math/0005308 e-print 87,585B
+  [64] math/0005309 e-print 80,152B
+  [65] math/9903196 e-print 27,442B
+  [66] 1212.4714 e-print 34,076B
+  [67] 1307.5357 e-print 24,609B
+  [68] 1205.6742 e-print 1,297,940B
+  [69] 1710.08929 e-print 582,162B
+  [70] 1804.05269 e-print 48,927B
+  [71] 1703.01206 e-print 2,043,318B
+  [72] 1705.09989 e-print 8,114,860B
+  [73] math/0403522 e-print 14,461B
+  [74] 1304.6998 e-print 216,800B
+  [75] 1801.01389 e-print 73,498B
+  [76] 1405.7368 e-print 476,278B
+  [77] 1502.05133 e-print 53,888B
+  [78] 1802.04039 e-print 196,158B
+  [79] 2210.11311 e-print 1,190,523B
+  [80] 2302.07177 e-print 1,140,103B
+DONE bin=71 html=2 unavail=7 skip=0 elapsed=1149s
+unavailable written to D:\数学研究平台开发\pilot\src_unavailable_0929.json

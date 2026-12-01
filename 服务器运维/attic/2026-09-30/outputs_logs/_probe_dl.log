@@ -1,0 +1,17 @@
+math/9712217   export.arxiv.org/e-print HTTP 403  2.8s
+math/9712217   arxiv.org/src            HTTP 406  1.2s
+math/9902163   export.arxiv.org/e-print HTTP 403  2.7s
+math/9902163   arxiv.org/src            HTTP 406  1.8s
+math/0011268   export.arxiv.org/e-print HTTP 403  2.7s
+math/0011268   arxiv.org/src            HTTP 406  1.3s
+math/0404454   export.arxiv.org/e-print 200    88876B 15.4s
+math/0404454   arxiv.org/src            HTTP 406  2.4s
+0809.1636      export.arxiv.org/e-print 200    12082B 4.0s
+0809.1636      arxiv.org/src            200    12082B 2.9s
+1502.03367     export.arxiv.org/e-print 200  1517195B 105.6s
+1502.03367     arxiv.org/src            200  1517195B 64.6s
+math/9806079   export.arxiv.org/e-print HTTP 403  4.5s
+math/9806079   arxiv.org/src            HTTP 406  1.3s
+math/0512352   export.arxiv.org/e-print 200    28392B 3.2s
+math/0512352   arxiv.org/src            URLError 30.4s
+PROBE DONE

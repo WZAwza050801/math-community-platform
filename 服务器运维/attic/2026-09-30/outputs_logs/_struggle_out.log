@@ -1,0 +1,24 @@
+PAPER: 1601.01033 (2018) latex=147,012 chars (median of 350 cached)
+start 23:16:22
+
+=== qfan_dsv4pro | model=deepseek-v4-pro prompt=152,084 chars (~43k tok) max_tokens=16384 budget=full
+{"latency": 104, "in_tok": 47381, "out_tok": 6272, "finish": "stop", "content_chars": 3149, "reasoning_chars": 24743, "parse_ok": true, "n_problems": 2, "error": "AttributeError: 'dict' object has no attribute 'labels' and no __dict__ for setting new attributes"}
+--- qfan_dsv4pro retry with MAX_CHARS=170000 ---
+
+=== qfan_dsv4pro | model=deepseek-v4-pro prompt=152,084 chars (~43k tok) max_tokens=16384 budget=170000
+{"latency": 128, "in_tok": 47381, "out_tok": 7392, "finish": "stop", "content_chars": 2777, "reasoning_chars": 30625, "parse_ok": true, "n_problems": 2, "error": "AttributeError: 'dict' object has no attribute 'labels' and no __dict__ for setting new attributes"}
+
+=== qfan_kimi26 | model=kimi-k2.6 prompt=152,084 chars (~43k tok) max_tokens=16384 budget=full
+{"latency": 126, "in_tok": 49654, "out_tok": 9066, "finish": "stop", "content_chars": 2470, "reasoning_chars": 37645, "parse_ok": true, "n_problems": 2, "error": "AttributeError: 'dict' object has no attribute 'labels' and no __dict__ for setting new attributes"}
+--- qfan_kimi26 retry with MAX_CHARS=170000 ---
+
+=== qfan_kimi26 | model=kimi-k2.6 prompt=152,084 chars (~43k tok) max_tokens=16384 budget=170000
+{"latency": 154, "in_tok": 49654, "out_tok": 10768, "finish": "stop", "content_chars": 2613, "reasoning_chars": 45518, "parse_ok": true, "n_problems": 2, "error": "AttributeError: 'dict' object has no attribute 'labels' and no __dict__ for setting new attributes"}
+
+=== kimi_k3 | model=kimi-k3 prompt=152,084 chars (~43k tok) max_tokens=32768 budget=full
+{"latency": 1, "in_tok": null, "out_tok": null, "finish": null, "content_chars": null, "reasoning_chars": null, "parse_ok": null, "n_problems": null, "error": "HTTPError: HTTP Error 400: Bad Request"}
+
+=== volc_doubao | model=doubao-seed-2-1-pro-260628 prompt=152,084 chars (~43k tok) max_tokens=16384 budget=full
+{"latency": 468, "in_tok": 50493, "out_tok": 22380, "finish": "stop", "content_chars": 3827, "reasoning_chars": 22412, "parse_ok": true, "n_problems": 2, "error": "AttributeError: 'dict' object has no attribute 'labels' and no __dict__ for setting new attributes"}
+
+DONE 23:32:43 -> D:/数学研究平台开发/open_problem_db/pilot/_struggle_results.jsonl

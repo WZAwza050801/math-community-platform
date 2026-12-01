@@ -1,0 +1,18 @@
+[cite2] missing=339 done=20 todo=319 workers=5
+[cite2] 20/319 ok=20 empty=0 err=0 elapsed=116s eta=1733s
+[cite2] 40/319 ok=40 empty=0 err=0 elapsed=196s eta=1366s
+[cite2] 60/319 ok=60 empty=0 err=0 elapsed=331s eta=1427s
+[cite2] 80/319 ok=80 empty=0 err=0 elapsed=489s eta=1460s
+[cite2] 100/319 ok=100 empty=0 err=0 elapsed=539s eta=1180s
+[cite2] 120/319 ok=120 empty=0 err=0 elapsed=661s eta=1096s
+[cite2] 140/319 ok=140 empty=0 err=0 elapsed=784s eta=1002s
+[cite2] 160/319 ok=160 empty=0 err=0 elapsed=865s eta=859s
+[cite2] 180/319 ok=180 empty=0 err=0 elapsed=997s eta=770s
+[cite2] 200/319 ok=200 empty=0 err=0 elapsed=1084s eta=645s
+[cite2] 220/319 ok=220 empty=0 err=0 elapsed=1206s eta=543s
+[cite2] 240/319 ok=235 empty=5 err=0 elapsed=1210s eta=398s
+[cite2] 260/319 ok=251 empty=9 err=0 elapsed=1224s eta=278s
+[cite2] 280/319 ok=270 empty=10 err=0 elapsed=1245s eta=173s
+[cite2] 300/319 ok=290 empty=10 err=0 elapsed=1283s eta=81s
+[cite2] 319/319 ok=309 empty=10 err=0 elapsed=1295s eta=0s
+[cite2] DONE ok=309 empty=10 err=0 elapsed=1295s

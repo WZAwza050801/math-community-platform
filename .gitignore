@@ -23,6 +23,7 @@
 !ai_math_recommend 中文数学研究社区项目方案.md
 !enter-community-env.ps1
 !项目任务树/
+!项目任务树/**
 
 !community-web/
 !community-web/**
@@ -30,6 +31,30 @@
 !community-mobile/**
 !community-design/
 !community-design/**
+
+# 服务器运维实盘（ops 脚本 + 车道注册表 + 归档 manifest）
+!服务器运维/
+!服务器运维/**
+
+# 服务器运维 attic：归档不删除，但只纳管脚本/清单/日志/文本配置；
+# 二进制数据包（论文 PDF/HTML、tar 传输包、已消费 jsonl）node01 有正式副本，不入库
+服务器运维/attic/**/tarballs_src/
+服务器运维/attic/**/src_dl/
+服务器运维/attic/**/src_dl2/
+服务器运维/attic/**/*.tar.gz
+服务器运维/attic/**/*.tgz
+服务器运维/attic/**/*.pdf
+服务器运维/attic/**/*.bin
+服务器运维/attic/**/*.html
+服务器运维/attic/**/data_consumed/
+服务器运维/attic/**/dbs_stale/
+
+# 历史归档（2026-09 跑批中间产物，README 明确写「保留不删」）；
+# 但 tar.gz 传输包不进库（服务器有正式副本）
+!archive/
+!archive/**
+archive/**/*.tar.gz
+archive/**/*.tgz
 
 # ---- 明确排除的中间产物 / 缓存 / 凭据 ----
 .workbuddy/

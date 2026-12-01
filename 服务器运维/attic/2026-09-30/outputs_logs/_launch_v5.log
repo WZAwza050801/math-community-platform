@@ -1,0 +1,21 @@
+stopping lanes: 464477
+464482
+464489
+464494
+--- lane 1/5 : glm (team,team2) W=4 ---
+--- lane 2/5 : glm (team,team2) W=4 ---
+--- lane 3/5 : qianfan deepseek-v4-pro W=5 ---
+--- lane 4/5 : qianfan kimi-k2.6 W=5 ---
+--- lane 5/5 : qianfan glm-5.3 W=5 (new lane) ---
+--- running ---
+ 487451       00:40 python3 -u run_pilot.py
+ 487582       00:35 python3 -u run_pilot.py
+ 487749       00:30 python3 -u run_pilot.py
+ 487912       00:25 python3 -u run_pilot.py
+ 488053       00:20 python3 -u run_pilot.py
+--- slice headers ---
+  [nb5_l1_glm.log] [pilot] candidates=541 done=1346 todo=66 workers=4
+  [nb5_l2_glm.log] [pilot] candidates=541 done=1346 todo=66 workers=4
+  [nb5_l3_dsv4.log] [pilot] candidates=541 done=1346 todo=66 workers=5
+  [nb5_l4_kimi.log] [pilot] candidates=541 done=1346 todo=66 workers=5
+  [nb5_l5_qglm.log] [pilot] candidates=541 done=1346 todo=66 workers=5
