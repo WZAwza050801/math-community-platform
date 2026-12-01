@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}验证信 · 数学社区{% endblock %}
+{% block body %}
+<article class="reading">
+  <h1>演示信箱</h1>
+  <p>这里代替真实邮件。点开链接才算完成验证。</p>
+  {% for item in items %}
+  <p>
+    {{ item.email }}
+    {% if item.consumed %}已使用{% else %}<a href="/verify?token={{ item.token }}">打开验证链接</a>{% endif %}
+  </p>
+  {% else %}
+  <p class="empty">信箱是空的。</p>
+  {% endfor %}
+</article>
+{% endblock %}

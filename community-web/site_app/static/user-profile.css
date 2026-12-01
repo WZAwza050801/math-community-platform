@@ -1,0 +1,14 @@
+.public-profile__header { display: flex; gap: 1rem; align-items: flex-start; background: var(--panel); border-top: 3px solid var(--cyan); padding: 1rem 1.15rem; }
+.public-profile__header h1 { margin-bottom: .15rem; overflow-wrap: anywhere; }
+.public-profile__header .meta { margin-bottom: .55rem; }
+.public-profile__header form, .public-profile__header form + p { margin: 0; }
+.public-profile__avatar { flex: 0 0 3.5rem; width: 3.5rem; height: 3.5rem; border-radius: 50%; display: grid; place-items: center; color: var(--cyan-deep); background: var(--cyan-soft); font-size: 1.35rem; font-weight: 700; }
+.public-profile__avatar object { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.public-profile__about, .public-profile__work { background: var(--panel); margin-top: 1rem; padding: .9rem 1.15rem; overflow-wrap: anywhere; }
+.public-profile__about p { margin: 0; }
+.public-profile__about p + p { margin-top: .55rem; }
+.public-profile__bio { white-space: pre-wrap; }
+.public-profile__work h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
+.public-profile__item { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem 1rem; border-bottom: 1px solid var(--line); padding: .55rem 0; margin: 0; }
+.public-profile__item .meta { margin: 0; }
+.public-profile__work nav { display: flex; gap: 1rem; margin-top: .75rem; }

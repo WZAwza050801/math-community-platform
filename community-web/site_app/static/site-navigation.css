@@ -1,0 +1,15 @@
+.sections-menu { display: none; }
+.sections a[aria-current="page"], .sections-mobile a[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: .3em;
+  font-weight: 700;
+}
+@media (max-width: 800px) {
+  .sections { display: none; }
+  .sections-menu { display: block; }
+  .sections-menu summary { cursor: pointer; width: fit-content; padding: .2rem .5rem; }
+  .sections-menu summary:focus-visible, .sections-mobile a:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+  .sections-mobile { display: flex; flex-wrap: wrap; gap: .25rem; padding: .35rem 0; }
+  .sections-mobile a { color: white; text-decoration: none; padding: .25rem .55rem; }
+  .sections-mobile a:hover { background: rgba(255, 255, 255, .16); }
+}

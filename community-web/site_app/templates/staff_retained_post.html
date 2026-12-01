@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}保留楼层 · 数学社区{% endblock %}
+{% block body %}
+<article class="wrap reading">
+  <p><a href="/staff/discussions/{{ post.topic_id }}">返回主题管理</a></p>
+  <h1>{{ post.title }} · 第 {{ post.post_number }} 楼</h1>
+  <p>仅站务可见。主题状态：{{ '已撤下' if post.topic_state == 'withdrawn' else '公开' }}；楼层状态：{{ '已撤下' if post.post_state == 'withdrawn' else '公开' }}。</p>
+  <h2>保留的源码</h2>
+  <p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ post.source_markdown }}</p>
+  {% for attachment in attachments %}<p><a href="/staff/discussions/{{ post.topic_id }}/posts/{{ post.post_number }}/attachments/{{ attachment.id }}">查看保留附件：{{ attachment.name }}</a></p>{% endfor %}
+  {% if canRestore %}
+  <p>恢复时会再次核对保留内容；如有变化，请先人工检查。</p>
+  <form class="stack" method="post" action="/staff/discussions/{{ post.topic_id }}/posts/{{ post.post_number }}/actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="intentId" value="{{ intent }}">
+    <input type="hidden" name="expectedVersion" value="{{ post.topic_version }}">
+    <input type="hidden" name="expectedPostVersion" value="{{ post.post_version }}">
+    <label>恢复理由 <textarea name="reason" maxlength="500" required></textarea></label>
+    <button type="submit" name="action" value="restore">恢复此楼</button>
+  </form>
+  {% endif %}
+</article>
+{% endblock %}

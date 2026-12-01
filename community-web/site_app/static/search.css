@@ -1,0 +1,8 @@
+.search-filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
+.search-filters label { display: grid; gap: .3rem; font-size: .9rem; }
+.search-filters input, .search-filters select { min-height: 2.4rem; max-width: 100%; }
+.search-filters label:first-child { flex: 1 1 14rem; }
+.search-results { list-style: none; padding: 0; margin: 1.5rem 0; border-top: 1px solid #d4dde0; }
+.search-results li { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: .75rem .2rem; border-bottom: 1px solid #d4dde0; }
+.search-results a { overflow-wrap: anywhere; }
+.search-results .meta { flex: none; }

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}我的收藏 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}{% endblock %}
+{% block body %}
+{% set private_label = '收藏' %}{% set private_reopen = '/account/bookmarks' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading private-list" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <p class="crumb"><a href="/account">我的</a> / 收藏</p>
+  <h1 tabindex="-1">我的收藏</h1>
+  {% if message %}<p class="state error" role="alert">{{ message }}</p>{% endif %}
+  <h2>收藏分组</h2>
+  <p class="meta">最多创建 20 个自建分组；删除分组后，收藏会移到默认分组。</p>
+  <form method="post" action="/account/bookmarks/groups" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="create">
+    <label>新分组名称 <input name="name" maxlength="32" value="{{ draft }}" required></label>
+    <button type="submit">创建分组</button>
+  </form>
+  {% for group in groups %}
+  <section>
+    <h3>{{ group.name }}</h3>
+    {% if group.id != 'default' %}
+    <form method="post" action="/account/bookmarks/groups">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="groupId" value="{{ group.id }}">
+      <label>新名称 <input name="name" maxlength="32" value="{{ group.name }}" required></label>
+      <button name="action" value="rename" type="submit">改名</button>
+      <button name="action" value="delete" type="submit" formnovalidate>删除分组</button>
+    </form>{% endif %}
+  </section>
+  {% endfor %}
+  <h2>已收藏的公开讨论</h2>
+  <form method="get" action="/account/bookmarks">
+    <label>分组 <select name="group"><option value="">全部分组</option>
+      {% for group in groups %}<option value="{{ group.id }}" {% if selectedGroup == group.id %}selected{% endif %}>{{ group.name }}</option>{% endfor %}
+    </select></label>
+    <label>关键词 <input name="q" value="{{ searchQuery }}" maxlength="100"></label>
+    <label>排序 <select name="sort">
+      {% for value, label in [('saved', '收藏时间'), ('new', '发表时间'), ('activity', '最近活动')] %}
+      <option value="{{ value }}" {% if sort == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <button type="submit">筛选</button>
+  </form>
+  {% if expired %}<p class="state error"><a href="{{ refreshHref }}">重新查询</a></p>{% endif %}
+  <div data-list-content>
+  {% for item in saved %}
+  <section>
+    <p><a href="/discussions/{{ item.id }}?window=1">{{ item.title }}</a></p>
+    <form method="post" action="/account/bookmarks/topics/{{ item.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>分组 <select name="groupId">{% for group in groups %}<option value="{{ group.id }}" {% if item.groupId == group.id %}selected{% endif %}>{{ group.name }}</option>{% endfor %}</select></label>
+      <button type="submit" name="action" value="move">移动</button>
+      <button type="submit" name="action" value="remove">取消收藏</button>
+    </form>
+  </section>
+  {% endfor %}
+  </div>
+  {% if not saved and not expired %}<p class="state empty">{% if nextHref %}本页收藏已不可见，可继续查看下一页。{% else %}暂无可见的收藏讨论。{% endif %}</p>{% endif %}
+  {% if nextHref %}<p><a href="{{ nextHref }}" data-list-more data-bookmarks-next>下一页</a> <span role="status" aria-live="polite" data-list-status></span></p><script defer src="/static/list-more.js?v=l184-bd"></script>{% elif saved %}<p class="meta">没有更多了。</p>{% endif %}
+</article>
+{% endblock %}

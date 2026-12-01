@@ -1,0 +1,14 @@
+<view class="wrap">
+  <view class="title">投稿新闻</view>
+  <view class="meta">稿件先给编辑，不会直接出现在首页。</view>
+  <view wx:if="{{!signedIn}}" class="row" bindtap="login">登录后填写投稿</view>
+  <view wx:if="{{message}}" class="{{ok ? 'meta' : 'state'}}">{{message}}</view>
+  <view class="field"><view class="meta">标题</view><input value="{{title}}" data-field="title" bindinput="edit" disabled="{{!signedIn || submitting || submissionPending}}" /></view>
+  <view class="field"><view class="meta">摘要</view><input value="{{summary}}" data-field="summary" bindinput="edit" disabled="{{!signedIn || submitting || submissionPending}}" /></view>
+  <view class="field"><view class="meta">正文</view><textarea value="{{body}}" data-field="body" bindinput="edit" maxlength="10000" disabled="{{!signedIn || submitting || submissionPending}}" /></view>
+  <view class="field"><view class="meta">来源名称</view><input value="{{sourceName}}" data-field="sourceName" bindinput="edit" disabled="{{!signedIn || submitting || submissionPending}}" /></view>
+  <view class="field"><view class="meta">来源地址</view><input value="{{sourceUrl}}" data-field="sourceUrl" bindinput="edit" disabled="{{!signedIn || submitting || submissionPending}}" /></view>
+  <button bindtap="submit" disabled="{{!signedIn || submitting || ok || submissionConflict}}">{{submitting ? '处理中…' : submissionConflict ? '请先核对已有投稿' : submissionPending ? '确认 / 重试上次投稿' : ok ? '已提交，修改后可再发' : '提交给编辑'}}</button>
+  <view wx:if="{{submissionConflict}}" class="row" bindtap="checkPriorSubmission">查询已有稿件编号</view>
+  <view wx:if="{{submissionPending}}" class="row" bindtap="recoverPendingEdit">已核对，继续编辑</view>
+</view>

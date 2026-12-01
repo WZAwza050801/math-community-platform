@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "topic_kind.html" import topic_kind %}
+{% from "research_contribution_kind.html" import research_kind %}
+{% block title %}我的发表 · 数学社区{% endblock %}
+{% block head %}{% include "math_assets.html" %}{% include "_private_session_head.html" %}{% endblock %}
+{% block body %}
+{% set private_label = '我的发表' %}{% set private_reopen = '/account/posts' %}
+{% set private_draft_recovery = true %}{% set private_draft_kind = '主题修订' %}
+{% include "_private_session_status.html" %}
+<article class="reading" data-private-owner="{{ postsOwner | default(viewer.handle if viewer else '') }}" data-private-label="{{ private_label }}" data-private-initial-anchor="my-replies">
+  <p class="crumb"><a href="/account">我的</a></p>
+  <h1 tabindex="-1">我的发表</h1>
+  {% if message %}<p>{{ message }}</p>{% endif %}
+  <h2>主题</h2>
+  <ul>
+    {% for topic in topics %}
+    <li>{{ topic.title }}{% if topic.topicKind %} · {{ topic_kind(topic.topicKind) }}{% endif %}{% if topic.researchContributionKind %} · {{ research_kind(topic.researchContributionKind) }}{% endif %}，{{ topic.label }}{% if topic.reviewReason %}。退回理由：{{ topic.reviewReason }}{% endif %}
+      {% if topicHistorySupported | default(false) and topic.state in ('pending', 'needs_revision', 'published') and topic.visibility == 'public' %} · <a href="/account/topics/{{ topic.topicId }}/history">本人修订历史</a>{% endif %}
+      {% for attachment in topic.pendingAttachments %}<p><a href="/account/topics/{{ topic.topicId }}/attachments/{{ attachment.id }}">下载附件：{{ attachment.name }}</a>{% if attachment.media_type == 'application/pdf' %} · <a href="/pdf-preview/own-topic/{{ topic.topicId }}/{{ attachment.id }}">站内预览 PDF</a>{% endif %}</p>{% endfor %}
+      {% if topic.state == "needs_revision" %}
+      {% if revisionCsrfSupported | default(false) and writeCsrf | default('') %}
+      <form class="stack" method="post" action="/discussions/{{ topic.topicId }}/revisions">
+        <input type="hidden" name="writeCsrf" value="{{ writeCsrf }}">
+        <input type="hidden" name="expectedVersion" value="{{ topic.version }}">
+        <input type="hidden" name="intentId" value="{{ intent }}-{{ topic.topicId }}">
+        <label>修订正文 <textarea name="sourceMarkdown" data-private-draft-field required>{{ topic.sourceMarkdown or '' }}</textarea></label>
+        {% include "content_preview.html" %}
+        <button type="submit">重新提交</button>
+      </form>
+      {% else %}
+      <p class="state error">当前服务尚未加载修订保护，请先复制保存正文，再重启本机演示。</p>
+      <label>原稿 <textarea rows="8" readonly style="display:block; width:100%; box-sizing:border-box; font:inherit">{{ topic.sourceMarkdown or '' }}</textarea></label>
+      {% endif %}
+      {% elif topic.publiclyListed %}
+      <a href="/discussions/{{ topic.topicId }}">查看</a>
+      {% endif %}
+    </li>
+    {% else %}
+    <li class="empty">还没有主题。</li>
+    {% endfor %}
+  </ul>
+  <h2 id="my-replies">回复</h2>
+  {% for reply in replies | default([]) %}
+  <section>
+    <p>{{ reply.topicTitle }} · 第 {{ reply.postNumber }} 楼 · {{ reply.label }}{% if reply.pageHref %} · <a href="{{ reply.pageHref }}">查看楼层</a>{% endif %}</p>
+    {% if reply.state != 'withdrawn' %}<pre class="own-reply-source">{{ reply.sourceMarkdown }}</pre>{% else %}<p class="meta">回复已撤下。</p>{% endif %}
+    {% for attachment in reply.pendingAttachments %}<p><a href="/account/replies/{{ reply.topicId }}/{{ reply.postNumber }}/attachments/{{ attachment.id }}">下载待审附件：{{ attachment.name }}</a>{% if attachment.media_type == 'application/pdf' %} · <a href="/pdf-preview/own-reply/{{ reply.topicId }}/{{ reply.postNumber }}/{{ attachment.id }}">站内预览 PDF</a>{% endif %}</p>{% endfor %}
+  </section>
+  {% else %}<p class="empty">还没有回复。</p>{% endfor %}
+</article>
+{% endblock %}

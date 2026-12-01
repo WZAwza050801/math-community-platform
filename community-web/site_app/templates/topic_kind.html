@@ -1,0 +1,7 @@
+{% macro topic_kind(value) -%}
+  {%- if value == 'discussion' -%}普通讨论
+  {%- elif value == 'proof_attempt' -%}证明尝试
+  {%- elif value == 'new_question' -%}新问题
+  {%- elif value -%}类型未识别
+  {%- endif -%}
+{%- endmacro %}

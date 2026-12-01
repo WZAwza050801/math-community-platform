@@ -1,0 +1,108 @@
+/* A focused reading environment for the problem archive. */
+body:has(.problem-page) { background: #f5f6f8; color: #222e3b; }
+body:has(.problem-page) .mast { min-height: 64px; padding: .65rem max(1.5rem, calc((100vw - 1370px)/2)); background: #fff; border-bottom: 1px solid #e6eaf0; color: #263a52; }
+body:has(.problem-page) .brand { color: #1b3555; font-size: 1.08rem; letter-spacing: .02em; }
+body:has(.problem-page) .sections { border-color: #e2e7ed; margin-left: .7rem; padding-left: 1.1rem; gap: .25rem; }
+body:has(.problem-page) .sections a, body:has(.problem-page) .account a { color: #546275; font-size: .875rem; }
+body:has(.problem-page) .sections a:hover, body:has(.problem-page) .account a:hover { color: #244f87; background: #edf3fb; }
+body:has(.problem-page) .finder { background: #f5f7f9; border: 1px solid #e8edf2; border-radius: 7px; }
+body:has(.problem-page) .finder select, body:has(.problem-page) .finder input, body:has(.problem-page) .finder button { background: transparent; color: #536579; font-size: .83rem; }
+.problem-page { width: min(1320px, calc(100% - 4rem)); margin: 0 auto 5rem; }
+.problem-breadcrumb { margin: 1rem 0 1rem; color: #8994a2; font-size: .8rem; }
+.problem-breadcrumb a { color: #63778e; text-decoration: none; }
+.problem-header { padding: 0 0 1.25rem; }
+.problem-eyebrow { display: flex; align-items: center; gap: .55rem; color: #668099; font-size: .68rem; font-weight: 700; letter-spacing: .1em; }
+.problem-eyebrow-mark { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #4c7ab3; }
+.problem-eyebrow-slash { color: #c7d0d9; }
+.problem-header h1 { margin: .55rem 0 .7rem; max-width: 1050px; color: #1d2c3e; font-size: clamp(1.8rem, 2.8vw, 2.55rem); font-weight: 700; line-height: 1.3; letter-spacing: -.035em; }
+.problem-meta { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1.1rem; color: #78889b; font-size: .79rem; }
+.problem-meta-label { border-left: 1px solid #d9e0e8; padding-left: 1.1rem; }
+.problem-meta-label strong { color: #596b80; font-weight: 600; letter-spacing: .02em; }
+.problem-status, .problem-list-status { display: inline-flex; align-items: center; gap: .4rem; color: #5a6f84; background: #eef2f6; border: 1px solid #e1e8ef; border-radius: 5px; padding: .18rem .55rem; font-size: .76rem; font-weight: 600; }
+.problem-status::before, .problem-list-status::before { content: ''; width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: #91a2b2; }
+.problem-workspace { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 1.6rem; align-items: start; }
+.problem-toc { position: sticky; top: 1.25rem; padding: .5rem 0; }
+.problem-toc p { color: #a0acb9; font-size: .72rem; font-weight: 700; letter-spacing: .04em; padding-left: .8rem; margin: 0 0 .8rem; }
+.problem-toc a { display: flex; align-items: center; gap: .75rem; color: #718198; border-radius: 5px; text-decoration: none; font-size: .83rem; padding: .55rem .8rem; }
+.problem-toc a:hover { color: #28558a; background: #e7edf6; }
+.problem-toc a span { width: 1rem; color: #9baabc; font-size: .7rem; }
+.problem-layout { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 1.35rem; align-items: start; }
+.problem-main { min-width: 0; background: #fff; border: 1px solid #e5eaf0; border-radius: 8px; box-shadow: 0 2px 10px rgba(32, 55, 80, .025); }
+.problem-section { padding: 1.5rem 2.4rem; border-bottom: 1px solid #edf0f3; }
+form.stack.research-filters { grid-template-columns: 2fr 1fr 1fr auto; align-items: end; gap: .8rem; padding: 1.2rem 1.5rem; border-bottom: 1px solid #edf0f3; }
+.research-filters label { display: grid; gap: .3rem; color: #536579; font-size: .86rem; }
+.research-filters button { justify-self: start; border-radius: 5px; }
+@media (max-width: 720px) { form.stack.research-filters { grid-template-columns: 1fr; padding: 1rem; } }
+.problem-section:last-child { border-bottom: 0; }
+.problem-section-heading { margin-bottom: .8rem; }
+.problem-section-heading > div { display: flex; align-items: center; gap: .7rem; }
+.problem-section-heading h2, .problem-list-heading h2 { margin: 0; color: #273b51; font-size: 1rem; letter-spacing: .01em; }
+.problem-section-index { display: grid; place-items: center; min-width: 1.75rem; height: 1.75rem; padding: 0 .25rem; color: #5f7fa7; background: #edf3fa; border-radius: 4px; font-size: .65rem; font-weight: 700; }
+.problem-prose { max-width: 68ch; color: #283748; font-family: Georgia, 'Times New Roman', 'Microsoft YaHei', serif; font-size: 1rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.problem-structured .problem-section-index { display: none; }
+.problem-structured .problem-section-heading h2 { font-family: Georgia, 'Times New Roman', serif; font-size: 1.35rem; line-height: 1.35; }
+.problem-paragraph { margin: 0 0 .75rem; }
+.problem-prose-heading { display: inline; color: #273b51; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; font-size: .93rem; line-height: 1.4; }
+.problem-prose-heading::after { content: '  '; white-space: pre; }
+.problem-prose-heading + .problem-paragraph { display: inline; }
+.problem-prose-heading + .problem-paragraph::after { content: ''; display: block; margin-bottom: .75rem; }
+.problem-math-inline { display: inline; }
+.problem-math-inline.is-wide { display: inline-block; max-width: 100%; overflow-x: auto; white-space: nowrap; vertical-align: middle; }
+.problem-math-inline.is-wide .katex { white-space: nowrap; }
+.problem-math-display { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.problem-math-display .katex-display { margin: .55rem 0; }
+.problem-math-fallback { font-family: Consolas, monospace; color: #925a46; font-size: .9em; overflow-wrap: anywhere; }
+.problem-math-warning { color: #925a46; font-size: .82rem; margin: .8rem 0 0; }
+.problem-source { margin-top: 1.45rem; color: #66809d; font-size: .8rem; }
+.problem-source summary { cursor: pointer; width: fit-content; }
+.problem-source pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; padding: 1rem; background: #f6f8fa; color: #485b70; border-radius: 5px; }
+.card-source-title { overflow-wrap: anywhere; }
+.problem-aside { position: sticky; top: 1.25rem; padding: 1.35rem; background: #fff; border: 1px solid #e5eaf0; border-radius: 8px; color: #8794a3; font-size: .78rem; }
+.problem-aside-kicker, .problem-list-kicker { color: #9daaba; font-size: .63rem; font-weight: 700; letter-spacing: .09em; }
+.problem-aside-title { color: #34485f; font-size: .91rem; font-weight: 700; margin-top: .35rem; }
+.problem-aside dl { display: grid; gap: .25rem; margin: 1.35rem 0 .8rem; }
+.problem-aside dt { color: #99a5b2; margin-top: .45rem; }.problem-aside dd { margin: 0; color: #4c5f75; overflow-wrap: anywhere; }
+.problem-aside h2 { margin: 1.3rem 0 .6rem; padding-top: 1rem; border-top: 1px solid #edf0f3; color: #34485f; font-size: .85rem; }
+.problem-aside p { margin: .7rem 0; line-height: 1.75; }
+.problem-aside a, .problem-sources a { color: #356caa; }
+.problem-sources, .problem-timeline { padding-left: 1.25rem; color: #53667a; }
+.problem-timeline li { padding: 0 0 .8rem .3rem; }.problem-timeline p { margin: .2rem 0; }
+.problem-muted, .problem-notice { color: #8c9aaa; }.problem-notice { padding: 0 2.4rem; }
+.problem-list-page { max-width: 1080px; }
+.problem-list-intro { margin: 0; color: #8190a1; font-size: .91rem; }
+.problem-list-shell { background: #fff; border: 1px solid #e5eaf0; border-radius: 8px; }
+.problem-list-heading { display: flex; justify-content: space-between; align-items: end; padding: 1.6rem 1.9rem 1.2rem; }
+.problem-list-heading h2 { margin-top: .25rem; }.problem-list-heading > span { color: #a0acb8; font-size: .76rem; }
+.problem-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid #edf0f3; }
+.problem-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 1px solid #edf0f3; padding: 1.15rem 1.9rem; }
+.problem-list li:last-child { border-bottom: 0; }.problem-list li:hover { background: #f8fafc; }
+.problem-list li > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: .32rem; min-width: 0; overflow-wrap: anywhere; }
+.problem-list li > .problem-list-status { flex: 0 0 auto; white-space: nowrap; }
+.problem-list li a { color: #2d4968; text-decoration: none; font-size: 1rem; font-weight: 650; }
+.problem-list li a:hover { color: #2866a8; text-decoration: underline; }
+.problem-list-id { color: #a0aebd; font-size: .7rem; font-weight: 600; letter-spacing: .04em; }
+.problem-card-preview { color: #526477; font-size: .85rem; font-family: Georgia, 'Times New Roman', serif; line-height: 1.55; overflow-wrap: anywhere; }
+.problem-list-more { display: flex; align-items: center; gap: .85rem; padding: 1rem 1.9rem; color: #6d7d8f; font-size: .8rem; }
+.problem-list-more button { border: 1px solid #cfdae6; border-radius: 5px; padding: .45rem .8rem; background: #fff; color: #315f91; }
+.problem-list-more button:disabled { opacity: .55; }
+.internal-card-search { display: flex; align-items: end; gap: .6rem; padding: 0 1.9rem 1rem; color: #536579; font-size: .82rem; }
+.internal-card-search label { display: grid; gap: .25rem; flex: 1; }
+.internal-card-search input { min-width: 0; border: 1px solid #cfdae6; border-radius: 5px; padding: .45rem; }
+.internal-card-search button { border-radius: 5px; }
+@media (max-width: 1000px) { .problem-workspace { grid-template-columns: 1fr; }.problem-toc { display: flex; gap: .25rem; position: static; overflow-x: auto; padding: 0; }.problem-toc p { display: none; }.problem-toc a { white-space: nowrap; }.problem-layout { grid-template-columns: minmax(0, 1fr) 205px; } }
+@media (max-width: 760px) {
+  body:has(.problem-page) .mast { grid-template-columns: auto minmax(0, 1fr) auto; gap: .35rem .5rem; padding: .6rem 1rem; }
+  body:has(.problem-page) .brand { grid-column: 1; grid-row: 1; }
+  body:has(.problem-page) .account { grid-column: 3; grid-row: 1; }
+  body:has(.problem-page) .sections { grid-column: 1 / -1; grid-row: 2; }
+  body:has(.problem-page) .finder { grid-column: 2; grid-row: 1; }
+  body:has(.problem-page) .sections { border: 0; margin: 0; padding: 0; flex-wrap: wrap; }
+  .problem-page { width: calc(100% - 2rem); }.problem-breadcrumb { margin: .65rem 0 .7rem; }
+  .problem-header { padding-bottom: .65rem; }.problem-header h1 { font-size: 1.35rem; margin: .35rem 0 .5rem; }
+  .problem-workspace { gap: .45rem; }.problem-layout { grid-template-columns: minmax(0, 1fr); }
+  .problem-toc a { padding: .35rem .65rem; }
+  .problem-aside { position: static; }.problem-section { padding: 1rem 1rem; }
+  .problem-structured .problem-section-heading h2 { font-size: 1.12rem; }
+  .problem-prose { font-size: .96rem; line-height: 1.5; }.problem-list li { align-items: flex-start; padding: 1.1rem 1.2rem; }
+  .problem-list-heading { padding: 1.3rem 1.2rem 1rem; }.problem-list-status { text-align: right; }
+}

@@ -1,0 +1,52 @@
+# ============================================================
+# 数学研究平台 —— 根仓库纳管范围
+#
+# 本仓库只纳管「社区工程」三个目录与顶层治理文档。
+# 其余子目录各有归属，不要在此重复纳管：
+#   open_problem_db/        独立仓库 → github.com/WZAwza050801/math-open-problem-db
+#   ai_math_recommend/      独立仓库 → github.com/WZAwza050801/ai_math_recommend
+#   academic-brief-agent/   独立仓库
+#   proof-expansion/        独立仓库
+#   community-local-baseline/ 冻结快照仓（自身有 191 条历史，不在此重复纳管）
+# ============================================================
+
+# ---- 默认全排除，再白名单放开 ----
+*
+
+!.gitignore
+!AGENTS.md
+!PROJECT_GOVERNANCE.md
+!SESSION_LANES.md
+!ENVIRONMENT_STATUS.md
+!narrative.md
+!社区项目进度总表.md
+!ai_math_recommend 中文数学研究社区项目方案.md
+!enter-community-env.ps1
+!项目任务树/
+
+!community-web/
+!community-web/**
+!community-mobile/
+!community-mobile/**
+!community-design/
+!community-design/**
+
+# ---- 明确排除的中间产物 / 缓存 / 凭据 ----
+.workbuddy/
+_scratch/
+environment-validation/
+L188-private-qa/
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

@@ -1,0 +1,5 @@
+.auth-page { max-width: 42rem; }
+.auth-page .stack { max-width: 30rem; }
+.auth-page .stack label { display: grid; gap: .35rem; }
+.auth-page input { box-sizing: border-box; width: 100%; min-height: 2.6rem; }
+.auth-page button { justify-self: start; }

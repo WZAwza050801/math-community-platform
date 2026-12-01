@@ -1,0 +1,15 @@
+{
+  "uncached": {
+    "medianMs": 139.472,
+    "minMs": 131.986,
+    "maxMs": 151.442,
+    "permissionQueries": 997
+  },
+  "cached": {
+    "medianMs": 45.209,
+    "minMs": 43.263,
+    "maxMs": 53.977,
+    "permissionQueries": 1
+  },
+  "digest": "580f45e2dbd6ef66042b891e4e3cc49270b061ac46d3b9344c7ad86e988fe220"
+}

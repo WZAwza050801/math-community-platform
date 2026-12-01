@@ -1,0 +1,31 @@
+async page => {
+  const assert = (condition, message) => { if (!condition) throw new Error(message); };
+  const browser = page.context().browser();
+  const desktop = await browser.newContext({ viewport: { width: 1100, height: 844 } });
+  const desk = await desktop.newPage();
+  await desk.goto('http://127.0.0.1:18986/discussions');
+  assert(await desk.getByRole('navigation', { name: '栏目', exact: true }).isVisible(), 'desktop navigation');
+  assert(await desk.getByRole('navigation', { name: '栏目', exact: true }).getByRole('link', { name: '最新讨论' }).getAttribute('aria-current') === 'page', 'desktop current page');
+  await desk.screenshot({ path: 'docs/worklog/l184/navigation-1100.png' });
+  const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const mob = await mobile.newPage();
+  await mob.goto('http://127.0.0.1:18986/discussions');
+  const menu = mob.locator('[data-sections-menu]');
+  const summary = menu.locator('summary');
+  assert(await menu.isVisible() && !await menu.evaluate(el => el.open), 'mobile menu initial');
+  await summary.focus();
+  await mob.keyboard.press('Enter');
+  assert(await menu.evaluate(el => el.open), 'keyboard opens menu');
+  assert(await menu.getByRole('link', { name: '最新讨论' }).getAttribute('aria-current') === 'page', 'mobile current page');
+  await mob.screenshot({ path: 'docs/worklog/l184/navigation-390.png' });
+  await mob.keyboard.press('Escape');
+  assert(!await menu.evaluate(el => el.open) && await summary.evaluate(el => document.activeElement === el), 'escape restores focus');
+  const noJsContext = await browser.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false });
+  const noJs = await noJsContext.newPage();
+  await noJs.goto('http://127.0.0.1:18986/discussions');
+  await noJs.locator('[data-sections-menu] summary').click();
+  await noJs.locator('[data-sections-menu]').getByRole('link', { name: '专题', exact: true }).click();
+  assert(noJs.url().endsWith('/communities'), 'no-JS navigation');
+  await desktop.close(); await mobile.close(); await noJsContext.close();
+  return { desktop: 1100, mobile: 390, keyboard: true, escapeFocus: true, noJs: true };
+}

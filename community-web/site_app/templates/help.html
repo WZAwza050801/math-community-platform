@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}使用帮助 · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/help.css?v=l184-bw">{% endblock %}
+{% block body %}
+{% macro account_link(path) -%}{{ path if viewer else '/login?next=' ~ path | urlencode }}{%- endmacro %}
+<article class="wrap help-page">
+  <header class="help-heading">
+    <p>数学社区</p>
+    <h1>使用帮助</h1>
+    <p>从阅读讨论到提交内容，找到需要的入口和操作说明。</p>
+  </header>
+  <div class="help-layout">
+    <nav class="help-nav" aria-label="帮助目录">
+      <h2>目录</h2>
+      <ul>
+        <li><a href="#reading">浏览与定位</a></li>
+        <li><a href="#writing">发表与草稿</a></li>
+        <li><a href="#math">公式与引用</a></li>
+        <li><a href="#history">最近阅读与外观</a></li>
+        <li><a href="#review">审核与更正</a></li>
+        <li><a href="#appeal">举报与申诉</a></li>
+      </ul>
+    </nav>
+    <div class="help-content">
+      <section id="reading" aria-labelledby="reading-title">
+        <h2 id="reading-title">浏览与定位</h2>
+        <p>从<a href="/communities">专题</a>进入讨论，也可以使用页头搜索。长帖提供分段阅读、跳楼和作者筛选；在楼层下方选择「这一楼的链接」，可以分享具体位置。</p>
+        <p>原楼被撤下或不再公开时，链接可能显示不可用。收藏和关注入口位于登录后的个人中心。</p>
+      </section>
+      <section id="writing" aria-labelledby="writing-title">
+        <h2 id="writing-title">发表与草稿</h2>
+        <p>登录并完成邮箱验证后，进入专题发表主题，或在讨论中回复。正文支持文字、链接和常用格式；可以先用「整篇预览」检查，再提交。</p>
+        <p>草稿保存在当前浏览器，不会自动同步到其他设备。存储不可用时请先复制正文；上传未完成时，刷新后可能需要重新选择文件。若提交结果不明确，先到<a href="{{ account_link('/account/posts') }}">我的发表</a>确认，避免重复发表。</p>
+        <p>如果页面提供附件入口，请以页面提示的文件类型、数量和大小限制为准。上传失败后可重试或移除。</p>
+      </section>
+      <section id="math" aria-labelledby="math-title">
+        <h2 id="math-title">公式与引用</h2>
+        <p>直接输入或粘贴 LaTeX：行内公式可以写成 <code>\(x^2+1\)</code>，独立公式可以写成 <code>$$x^2+1$$</code>。公式按钮还提供常用模板，预览有问题时可以回到源码修改。</p>
+        <p>回复某一楼时选择「引用此楼」；也可以在正文中使用「引用楼层」。引用来源变更或不可用时，请通过原楼链接查看最新状态。</p>
+      </section>
+      <section id="history" aria-labelledby="history-title">
+        <h2 id="history-title">最近阅读与外观</h2>
+        <p>登录后在<a href="{{ account_link('/account') }}">个人中心</a>查看最近阅读、清空记录，并选择跟随系统、亮色或暗色。最近阅读保存在当前标签页的会话存储中，不会跨设备同步；展示前会重新检查内容是否可见。</p>
+        <p>页头隐私选项只隐藏本浏览器中的昵称和未读数，不改变登录状态或内容权限。</p>
+      </section>
+      <section id="review" aria-labelledby="review-title">
+        <h2 id="review-title">审核与更正</h2>
+        <p>部分专题要求先审核主题或回复。待审内容不会作为公开内容展示；可以在<a href="{{ account_link('/account/posts') }}">我的发表</a>查看状态。主题退回后可查看理由、修改并重新提交。</p>
+        <p>更正已公开楼层时，进入该楼选择「更正这一楼」。若更正需要审核，原楼在审核期间保持不变；进度可在<a href="{{ account_link('/account/corrections') }}">我的楼层更正</a>查看。</p>
+      </section>
+      <section id="appeal" aria-labelledby="appeal-title">
+        <h2 id="appeal-title">举报与申诉</h2>
+        <p>登录后可在具体楼层选择举报理由并填写说明；在<a href="{{ account_link('/account/reports') }}">我的举报</a>查看受理状态。收到举报不代表举报成立。</p>
+        <p>对处理决定有异议时，可在<a href="{{ account_link('/account/reputation') }}">风评与申诉</a>查看本人记录，并对提供申诉入口的决定提交理由。复核结果和说明也在该页查看。</p>
+      </section>
+    </div>
+  </div>
+</article>
+{% endblock %}

@@ -1,0 +1,25 @@
+{
+  "browser": "Chrome headless",
+  "widths": [
+    {
+      "width": 1100,
+      "zip_downloaded": true,
+      "own_attachment_verified": true,
+      "no_horizontal_overflow": true
+    },
+    {
+      "width": 390,
+      "zip_downloaded": true,
+      "own_attachment_verified": true,
+      "no_horizontal_overflow": true
+    }
+  ],
+  "source_sha256": {
+    "site_app/main.py": "fc1915654aa7c60b38e4375fe2e1764fdd4e8a9e0f46fe3218c6ea774633f49f",
+    "site_app/writes.py": "ad0a4485718ab49dadd2789882e3babccc2c669832738e4b35a990982e4e5760",
+    "site_app/account_export.py": "00473b535a75d23c4102b3c27c724ad4d704517bb47ca06a35adcd55c9e9e910",
+    "site_app/read_api.py": "7474981b7ddd68095402f60c522b21063f264f03ed02e3bcd648a55d12c78820",
+    "site_app/reply_visibility.py": "559ac3794427706a782047309ed257329421b0cbb67123d30f0bd3dfb4e5e391",
+    "site_app/templates/account_export.html": "10554cd2c567b2bd282777f96b7197ff6bbb356b7dfccfb46d2414d6e66c9d6b"
+  }
+}

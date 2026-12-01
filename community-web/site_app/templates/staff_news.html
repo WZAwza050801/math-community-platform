@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}新闻编辑 · 数学社区{% endblock %}
+{% block body %}
+<article class="wrap reading">
+  <h1>新闻编辑</h1>
+  {% if message %}<p class="state error" role="alert">{{ message }}</p>{% endif %}
+  {% if notice %}<p class="state" role="status">{{ notice }}</p>{% endif %}
+  <nav class="mode" aria-label="稿件状态">
+    {% for value, label in states.items() %}
+    <a href="/staff/news?state={{ value }}" {% if state == value %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <p><a href="/staff/news?state={{ state }}#news-editor">新建稿件</a> · <a href="/news">查看新闻版面</a></p>
+  <h2 id="news-editor">{{ "编辑稿件" if draft.newsId else "新建稿件" }}</h2>
+  <p class="meta">发布前填上原始来源的名称和链接。已发稿保存后会更新原页面。</p>
+  <form class="stack" method="post" action="/staff/news">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="listState" value="{{ state }}">
+    {% if draft.newsId %}
+    <input type="hidden" name="newsId" value="{{ draft.newsId }}">
+    <input type="hidden" name="expectedVersion" value="{{ draft.expectedVersion }}">
+    {% endif %}
+    <label>标题 <input name="title" maxlength="200" value="{{ draft.title or '' }}" required></label>
+    <label>摘要 <textarea name="summary" rows="2" maxlength="1000" required>{{ draft.summary or '' }}</textarea></label>
+    <label>正文 <textarea name="body" rows="8" maxlength="50000" required>{{ draft.body or '' }}</textarea></label>
+    <label>来源名称 <input name="sourceName" value="{{ draft.sourceName or '' }}"></label>
+    <label>原始链接 <input name="sourceUrl" inputmode="url" value="{{ draft.sourceUrl or '' }}"></label>
+    <label>原文发布日期（可选） <input name="sourcePublishedOn" type="date" value="{{ draft.sourcePublishedOn or '' }}"></label>
+    {% if news_page is defined %}<label>归档日期（可选） <input name="editionOn" type="date" value="{{ draft.editionOn or '' }}"></label>{% endif %}
+    <label>相关问题编号（可选，多个用逗号隔开） <input name="problemUids" value="{{ draft.problemUids or '' }}"></label>
+    <label>讨论编号（可选） <input name="topicId" inputmode="numeric" value="{{ draft.topicId or '' }}"></label>
+    <label>楼层（可选） <input name="postNumber" inputmode="numeric" value="{{ draft.postNumber or '' }}"></label>
+    <div class="news-actions">
+      <button type="submit" name="action" value="save">{{ "保存并更新已发稿" if editing_state == "published" else "保存稿件" if draft.newsId else "保存草稿" }}</button>
+      <button type="submit" name="action" value="preview">预览</button>
+    </div>
+  </form>
+  {% if preview %}
+  <section class="news-preview" aria-labelledby="preview-title">
+    <h2 id="preview-title">稿件预览</h2>
+    <h3>{{ draft.title }}</h3>
+    <p class="meta">{{ draft.sourceName or "来源待补" }}{% if draft.sourcePublishedOn %} · 原文 {{ draft.sourcePublishedOn }}{% endif %}</p>
+    <p>{{ draft.summary }}</p>
+    <div class="news-body">{{ draft.body }}</div>
+    {% if preview_source %}<p><a href="{{ preview_source }}">查看原始来源</a></p>{% endif %}
+  </section>
+  {% endif %}
+  <h2 id="news-library">{{ states[state] }}{% if news_total is defined %} · {{ news_total }} 篇{% endif %}</h2>
+  {% if news_page is defined %}
+  <form class="news-actions" action="/staff/news#news-library">
+    <input type="hidden" name="state" value="{{ state }}">
+    <label for="news-query">查找标题</label>
+    <input id="news-query" type="search" name="q" value="{{ news_query }}" maxlength="200">
+    <button type="submit">查找</button>
+  </form>
+  {% endif %}
+  {% for item in items %}
+  <section>
+    <h3><a href="/staff/news?state={{ state }}{% if news_page is defined %}&amp;q={{ news_query | urlencode }}&amp;page={{ news_page }}{% endif %}&amp;edit={{ item.id | urlencode }}#news-editor">{{ item.title }}</a></h3>
+    {% if item.archive_on %}<p class="meta">归档 {{ item.archive_on }}</p>{% endif %}
+    <div class="news-actions">
+      {% if state == 'published' %}<a href="/news/{{ item.slug | urlencode }}">查看公开稿</a>{% endif %}
+      <form method="post" action="/staff/news/{{ item.id | urlencode }}/{{ 'withdraw' if state == 'published' else 'publish' }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="listState" value="{{ state }}">
+        <input type="hidden" name="expectedVersion" value="{{ item.version }}">
+        <button type="submit">{{ "撤下" if state == "published" else "重新发布" if state == "withdrawn" else "发布" }}</button>
+      </form>
+    </div>
+  </section>
+  {% else %}
+  <p class="empty">暂无{{ states[state] }}稿件。</p>
+  {% endfor %}
+  {% if last_news_page is defined and last_news_page > 1 %}
+  <nav class="news-actions" aria-label="稿件分页">
+    {% if news_page > 1 %}<a href="/staff/news?state={{ state }}&amp;q={{ news_query | urlencode }}&amp;page={{ news_page - 1 }}#news-library">上一页</a>{% endif %}
+    <span>{{ news_page }} / {{ last_news_page }}</span>
+    {% if news_page < last_news_page %}<a href="/staff/news?state={{ state }}&amp;q={{ news_query | urlencode }}&amp;page={{ news_page + 1 }}#news-library">下一页</a>{% endif %}
+  </nav>
+  {% endif %}
+</article>
+{% endblock %}

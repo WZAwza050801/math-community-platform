@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}已批准问题暂不可用 · 数学社区{% endblock %}
+{% block body %}
+<article class="wrap reading">
+  <h1>{{ '没有可访问的问题' if error_status == 404 else '问题目录暂不可用' }}</h1>
+  <p>{{ '这条记录可能已撤下，或当前不可访问。' if error_status == 404 else '暂时无法核对已发布内容，请稍后重试。' }}</p>
+  <p><a href="/published-problems">返回已批准问题</a> · <a href="/">返回首页</a></p>
+</article>
+{% endblock %}

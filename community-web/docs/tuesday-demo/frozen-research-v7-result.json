@@ -1,0 +1,88 @@
+{
+  "widths": [
+    {
+      "viewport": 1100,
+      "topic": 7,
+      "reply_floor": 2,
+      "pending_hidden": true,
+      "reviewer_source_link": true,
+      "member_candidate_blocked": true,
+      "quote_and_original": true,
+      "review_notification_to_floor": true,
+      "bookmark_and_follow": true,
+      "topic_activation": {
+        "method": "pointer"
+      },
+      "reply_activation": {
+        "method": "keyboard fallback after no POST",
+        "pointer_probe": {
+          "event": {
+            "submit": "not-fired",
+            "invalid": [],
+            "click": "not-fired"
+          },
+          "pointer": []
+        }
+      },
+      "dialogs": []
+    },
+    {
+      "viewport": 390,
+      "topic": 8,
+      "reply_floor": 2,
+      "pending_hidden": true,
+      "reviewer_source_link": true,
+      "member_candidate_blocked": true,
+      "quote_and_original": true,
+      "review_notification_to_floor": true,
+      "bookmark_and_follow": true,
+      "topic_activation": {
+        "method": "keyboard fallback after no POST",
+        "pointer_probe": {
+          "event": "not-fired",
+          "pointer": [
+            {
+              "type": "pointerdown",
+              "tag": "BUTTON",
+              "id": "",
+              "className": "",
+              "submit": true,
+              "x": 195,
+              "y": 826
+            },
+            {
+              "type": "pointerup",
+              "tag": "DIV",
+              "id": "",
+              "className": "editor-draft",
+              "submit": false,
+              "x": 195,
+              "y": 826
+            }
+          ]
+        }
+      },
+      "reply_activation": {
+        "method": "keyboard fallback after no POST",
+        "pointer_probe": {
+          "event": {
+            "submit": "not-fired",
+            "invalid": [],
+            "click": "not-fired"
+          },
+          "pointer": []
+        }
+      },
+      "dialogs": []
+    }
+  ],
+  "source_bundle": "online-v6-sqlite-backups",
+  "mode": "isolated HTTPS, research-role guard enabled",
+  "source_sha256": {
+    "site_app/main.py": "0aa1f462dfc3d88986fdb435ad6b1f5936da55802115e2b0a1889a3e5027e037",
+    "site_app/internal_archive.py": "ef1a64d8e3aa5ff256ce48eaa71986d903dfa2efe2bd9369f8ce84635ce5b099",
+    "site_app/writes.py": "b3499f48f8537f56f58ad88087f6f244e2c642ed7df0adaf3f92b61a79a75a36",
+    "site_app/research_access_l184.py": "ee9ffa81aa9e304ba2d3bd2ef2b6ecd33a9ef21d4a38b9c619487eca5054209e",
+    "site_app/templates/problem.html": "e3ddec61048003e2b35e4229c849f4c713fcd86c167d9ab0af4c8c78794d6dfc"
+  }
+}

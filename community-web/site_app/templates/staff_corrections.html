@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}审核楼层更正 · 数学社区{% endblock %}
+{% block head %}{% include "math_assets.html" %}{% endblock %}
+{% block body %}
+<article class="reading">
+  <h1>审核楼层更正</h1>
+  {% for item in items %}
+  <section>
+    <h2>讨论 {{ item.topicId }} · 第 {{ item.postNumber }} 楼</h2>
+    <p>更正基于原楼版本 {{ item.expectedVersion }}；提交人说明：{{ item.reason }}</p>
+    <p><a href="/discussions/{{ item.topicId }}?postNumber={{ item.postNumber }}#post-{{ item.postNumber }}">查看当前原楼</a></p>
+    <div class="floor-body">{{ item.bodyHtml | safe }}</div>
+    <form class="stack" method="post" action="/staff/corrections/{{ item.correctionId }}/decision">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="intentId" value="{{ item.intentId }}">
+      <label>审核说明（退回时必填） <textarea name="reason" maxlength="500"></textarea></label>
+      <button type="submit" name="action" value="approve">通过更正</button>
+      <button type="submit" name="action" value="return">退回修改</button>
+    </form>
+  </section>
+  {% else %}<p class="empty">没有待审核的楼层更正。</p>{% endfor %}
+</article>
+{% endblock %}

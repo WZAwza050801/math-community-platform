@@ -1,0 +1,36 @@
+{
+  "browser": "Chrome headless",
+  "widths": [
+    {
+      "width": 1100,
+      "receipt_other_user": 404,
+      "reporter_staff_page": 403,
+      "original_reviewer_disabled": true,
+      "revoked_staff_page": 403,
+      "independent_review": "reversed",
+      "restriction_ended": true,
+      "private_reason_hidden_on_profile": true,
+      "page_errors": []
+    },
+    {
+      "width": 390,
+      "receipt_other_user": 404,
+      "reporter_staff_page": 403,
+      "original_reviewer_disabled": true,
+      "revoked_staff_page": 403,
+      "independent_review": "reversed",
+      "restriction_ended": true,
+      "private_reason_hidden_on_profile": true,
+      "page_errors": []
+    }
+  ],
+  "scope": "isolated synthetic governance",
+  "source_bundle": "verified-v53-restore-v2",
+  "source_sha256": {
+    "site_app/main.py": "fc1915654aa7c60b38e4375fe2e1764fdd4e8a9e0f46fe3218c6ea774633f49f",
+    "site_app/internal_archive.py": "bff63b7e966c5f39fb5ab8ec0612a677d3c8c636ed2b75fd4d8ef732f6e39fe1",
+    "site_app/writes.py": "720fd8ae9537bbc64aede6f1c3aa21e6d167a1ca9f7a168ce119cddde8609902",
+    "site_app/templates/moderation.html": "a3fb9a68cdab48c2234be0a04a120c4dfa45302a718ab4dfaacdec1cd1307cac",
+    "site_app/templates/reputation.html": "fb27956197fbb5530e9f96dd57838d5bdde8e4f2941a31cb472ec3f7fe55f5c7"
+  }
+}

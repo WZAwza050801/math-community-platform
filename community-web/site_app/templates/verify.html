@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}邮箱验证 · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/auth-form.css?v=l184"><script defer src="/static/auth-form.js?v=l184"></script>{% endblock %}
+{% block body %}
+<article class="wrap reading auth-page">
+  <h1>邮箱验证</h1>
+  {% if message %}<p class="state error" role="alert">{{ message }}</p>{% endif %}
+  {% if notice %}<p class="state">{{ notice }}</p>{% endif %}
+  {% if ok %}<p>验证完成。现在可以登录并发表主题。</p><p><a href="/login">去登录</a></p>{% endif %}
+  {% if campusTrial and not ok %}
+  <form class="stack" method="post" action="/verify" data-auth-form data-pending="正在验证…">
+    <label>校园邮箱 <input name="email" type="email" autocomplete="email" value="{{ email | default('') }}" required></label>
+    <label>邮箱验证码 <input name="token" autocomplete="one-time-code" maxlength="10" required></label>
+    <button type="submit">验证邮箱</button>
+    <span role="status" aria-live="polite" data-auth-status></span>
+  </form>
+  <form class="stack" method="post" action="/verify" data-auth-form data-pending="正在发送…">
+    <input type="hidden" name="action" value="resend">
+    <label>重新发送到 <input name="email" type="email" autocomplete="email" value="{{ email | default('') }}" required></label>
+    <button type="submit">重发验证码</button>
+    <span role="status" aria-live="polite" data-auth-status></span>
+  </form>
+  {% endif %}
+</article>
+{% endblock %}

@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% from "topic_kind.html" import topic_kind %}
+{% from "research_contribution_kind.html" import research_kind %}
+{% block title %}{{ item.topic.title }} · 数学社区{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/static/discussion-window.css?v=l184-bo">
+{% if guardSignature %}<script defer src="/static/discussion-guard.js?v=l184-bo"></script>{% endif %}
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/math-render.js"></script>
+<script defer src="/static/floor-copy.js"></script>
+<script defer src="/static/recent-reading.js"></script>
+{% if request is defined and request.app.state.public_catalog_port %}<script defer src="/static/catalog-backlinks-l184.js"></script>{% endif %}
+<script defer src="/static/pdf-links.js?v=l184-bc"></script>
+{% endblock %}
+{% block body %}
+<div class="wrap reading" {% if guardSignature %}data-discussion-guard="{{ guardSignature }}" data-discussion-viewer="{{ guardViewer }}"{% endif %} data-recent-topic="{{ item.topic.id }}" data-recent-owner="{{ viewer.handle if viewer else '' }}" data-recent-floor="{% if item.targetState == 'visible' and item.targetPostNumber %}{{ item.targetPostNumber }}{% elif item.posts %}{{ item.posts[0].postNumber }}{% endif %}">
+  <p class="crumb">
+    <a href="/">首页</a> /
+    <a href="/communities/{{ item.topic.communitySlug }}">{{ item.topic.communityName }}</a>
+    / {{ item.topic.title }}
+  </p>
+  <header class="thread-head">
+    <h1>{{ item.topic.title }}</h1>
+    {% if 'staff' in viewer.roles %}<p><a href="/staff/discussions/{{ item.topic.id }}">主题管理</a></p>{% endif %}
+    {% if bookmarkAvailable | default(false) %}
+    {% if bookmarkState %}<form method="post" action="/discussions/{{ item.topic.id }}/bookmark">
+      <input type="hidden" name="csrf" value="{{ bookmarkState.csrf }}">
+      <input type="hidden" name="returnTo" value="{{ bookmarkReturnTo }}">
+      <input type="hidden" name="action" value="{{ 'remove' if bookmarkState.saved else 'save' }}">
+      <button type="submit">{{ '取消收藏' if bookmarkState.saved else '收藏讨论' }}</button>
+    </form>{% else %}<p><a href="/login?next=/discussions/{{ item.topic.id }}">登录后收藏</a></p>{% endif %}
+    {% endif %}
+    {% if replyLocked %}<p class="state">该主题已锁定，暂不能回复。</p>{% else %}<p><a href="/discussions/{{ item.topic.id }}/reply">回复讨论</a></p>{% endif %}
+    {% if item.firstHref is not defined %}<p><a href="/discussions/{{ item.topic.id }}?window=1">分段阅读长帖</a></p>{% endif %}
+    {% if item.topic.topicKind %}<p class="meta">{{ topic_kind(item.topic.topicKind) }}</p>{% endif %}
+    {% if item.topic.researchContributionKind %}<p class="meta">研究贡献：{{ research_kind(item.topic.researchContributionKind) }}（作者自选）</p>{% endif %}
+    <p><a class="board" href="/communities/{{ item.topic.communitySlug }}">{{ item.topic.communityName }}</a></p>
+    {% if request is defined and request.app.state.public_catalog_port %}<div data-catalog-backlinks="{{ item.topic.id }}" hidden><p>作者关联的已批准问题：</p><ul></ul><button type="button" data-catalog-more hidden>查看更多关联</button><p data-catalog-message role="status" hidden></p></div>{% endif %}
+    {% for uid in item.problemUids %}
+    <p data-research-link><a href="/problems/{{ uid }}">相关问题 {{ uid }}</a></p>
+    {% endfor %}
+  </header>
+  {% if hotReplies %}
+  <section aria-labelledby="hot-replies-title">
+    <h2 id="hot-replies-title">热门回复</h2>
+    <p class="meta">按公开回复获得的赞同数排列，赞同数不代表内容可信度。</p>
+    <ul>{% for reply in hotReplies %}<li data-hot-reply="{{ reply.postNumber }}"><a href="{{ reply.href }}">第 {{ reply.postNumber }} 楼</a> · {{ reply.likes }} 人赞同</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+  {% if item.firstHref is defined %}
+  {% if item.filterReset %}<p class="state">目标楼不属于当前作者，已切换为全部楼层。</p>{% endif %}
+  <form class="discussion-filters" method="get" action="/discussions/{{ item.topic.id }}">
+    <input type="hidden" name="window" value="1">
+    <label>查看 <select name="author">
+      <option value="all" {% if item.author == 'all' %}selected{% endif %}>全部楼层</option>
+      <option value="op" {% if item.author == 'op' %}selected{% endif %}>只看楼主</option>
+      {% if item.author not in ['all', 'op'] %}<option value="{{ item.author }}" selected>作者 @{{ item.author }}</option>{% endif %}
+    </select></label>
+    <label>顺序 <select name="order">
+      <option value="oldest" {% if item.order == 'oldest' %}selected{% endif %}>从早到晚</option>
+      <option value="newest" {% if item.order == 'newest' %}selected{% endif %}>最新优先</option>
+    </select></label>
+    <button type="submit">应用</button>
+  </form>
+  {% include "_discussion_pager.html" %}
+  {% endif %}
+  {% if item.targetState == "withdrawn" %}
+  <p class="state withdrawn">第 {{ item.targetPostNumber }} 楼已经撤下。主题其余公开楼层仍可阅读。</p>
+  {% elif item.targetState == "missing" %}
+  <p class="state error">没有第 {{ item.targetPostNumber }} 楼。</p>
+  {% endif %}
+  {% if guardSignature %}<section class="state" data-discussion-guard-status aria-live="polite" hidden>
+    <p data-discussion-guard-message></p>
+    <button type="button" data-discussion-guard-retry hidden>重试核对</button>
+    <button type="button" data-discussion-guard-reload hidden>刷新讨论</button>
+  </section>{% endif %}
+  {% for post in item.posts %}
+  {% if item.targetState == 'visible' and item.targetPostNumber == post.postNumber %}<a class="floor-target" id="target-floor" tabindex="-1"></a>{% endif %}
+  <section class="floor" id="post-{{ post.postNumber }}">
+    <div class="floor-author">{{ post.author.nickname }}{% if post.isTopicAuthor %} · 楼主{% endif %}</div>
+    <div class="floor-body">
+      <h2>第 {{ post.postNumber }} 楼</h2>
+      <p class="meta"><time datetime="{{ post.createdAt }}">{{ post.createdAt | replace('T', ' ') | replace('Z', ' UTC') }}</time></p>
+      {% if post.correctionCount %}<p class="meta">已更正 {{ post.correctionCount }} 次</p>{% endif %}
+      <div data-discussion-projection>
+      {% if post.quoteRef %}
+        {% if post.quoteRef.state == 'visible' %}
+        <p><a href="{{ post.quoteRef.pageHref | default('/discussions/' ~ post.quoteRef.topicId ~ '?postNumber=' ~ post.quoteRef.postNumber ~ '#post-' ~ post.quoteRef.postNumber) }}">引用讨论 {{ post.quoteRef.topicId }} 第 {{ post.quoteRef.postNumber }} 楼</a>{% if post.quoteRef.author %} · {{ post.quoteRef.author.nickname }} · {{ post.quoteRef.createdAt }}{% endif %}{% if post.quoteRef.sourceChanged %}：原楼内容已变化，请查看原楼{% elif post.quoteRef.sourceUnverified %}：原引用版本无法核对，请查看原楼{% elif post.quoteRef.excerpt %}：{{ post.quoteRef.excerpt }}{% endif %}</p>
+        {% else %}
+        <p>引用来源已撤下或不可用</p>
+        {% endif %}
+      {% endif %}
+      <div data-pdf-post-body>{{ post.html | safe }}</div>
+      {% for attachment in post.attachments %}
+      {% if attachment.mediaType == 'application/pdf' %}
+      <p><a href="/pdf-preview/public/{{ attachment.id }}" data-pdf-content="{{ attachment.contentPath }}">站内预览：{{ attachment.name }}</a> · <a href="{{ attachment.contentPath }}" download>下载</a></p>
+      {% else %}<p><a href="{{ attachment.contentPath }}">查看附件：{{ attachment.name }}</a></p>{% endif %}
+      {% endfor %}
+      </div>
+      {% for uid in item.problemUids %}
+      <p data-research-link><a href="/problems/{{ uid }}?topicId={{ item.topic.id }}&amp;postNumber={{ post.postNumber }}">从这一楼查看相关问题 {{ uid }}</a></p>
+      {% endfor %}
+      <p class="floor-actions">
+        <a data-floor-link href="{{ post.pageHref | default('/discussions/' ~ item.topic.id ~ '#post-' ~ post.postNumber) }}">这一楼的链接</a>
+        {% if post.canTraceAuthor %}<a href="/discussions/{{ item.topic.id }}?window=1&amp;author={{ post.author.handle | urlencode }}&amp;order={{ item.order | default('oldest') }}">只看{{ post.author.nickname }}</a>{% endif %}
+        <a href="/discussions/{{ item.topic.id }}/reply?postNumber={{ post.postNumber }}">引用此楼</a>
+        {% if correctionSupported | default(false) and viewer and viewer.handle == post.author.handle %}<a href="/discussions/{{ item.topic.id }}/posts/{{ post.postNumber }}/correct">更正这一楼</a>{% endif %}
+        <span>赞同 {{ post.likeCount }}</span>
+      </p>
+      {% if viewer %}
+      <p class="meta">{% if post.likedByViewer %}你已赞同这一楼{% else %}你尚未赞同这一楼{% endif %}</p>
+      <form method="post" action="/discussions/{{ item.topic.id }}/posts/{{ post.postNumber }}/like">
+        <input type="hidden" name="likeCsrf" value="{{ likeCsrf }}">
+        <button type="submit" name="desired" value="1">赞同这一楼</button>
+        <button type="submit" name="desired" value="0">取消赞同</button>
+      </form>
+      {% if reportCsrfSupported | default(false) and reportCsrf | default('') %}
+      <form class="stack" method="post" action="/discussions/{{ item.topic.id }}/report">
+        <input type="hidden" name="reportCsrf" value="{{ reportCsrf }}">
+        <input type="hidden" name="intentId" value="{{ post.reportIntent }}">
+        <input type="hidden" name="postNumber" value="{{ post.postNumber }}">
+        <label>举报这一楼
+          <select name="ruleCode">
+            <option value="abuse">辱骂或人身攻击</option>
+            <option value="spam">刷屏</option>
+            <option value="unverified-batch">成批未经核查的内容</option>
+          </select>
+        </label>
+        <label>说明 <input name="note" required></label>
+        <button type="submit">提交举报</button>
+      </form>
+      {% else %}
+      <p class="state error">当前服务尚未加载举报保护，请保存当前内容后重启本机演示。</p>
+      {% endif %}
+      {% if blockCsrfSupported | default(false) and blockCsrf | default('') %}
+      <form method="post" action="/account/blocks">
+        <input type="hidden" name="blockCsrf" value="{{ blockCsrf }}">
+        <input type="hidden" name="handle" value="{{ post.author.handle }}">
+        <input type="hidden" name="next" value="/discussions/{{ item.topic.id }}#post-{{ post.postNumber }}">
+        <button type="submit">屏蔽 {{ post.author.nickname }}</button>
+      </form>
+      {% else %}
+      <p class="state error">当前服务尚未加载屏蔽保护，请保存当前内容后重启本机演示。</p>
+      {% endif %}
+      {% else %}
+      <p>登录后可以赞同。<a href="/login?next=/discussions/{{ item.topic.id }}">登录后可以举报或屏蔽</a></p>
+      {% endif %}
+      {% if viewer and 'staff' in viewer.roles and post.postNumber > 1 %}
+      <details><summary>站务处理此楼</summary>
+        <form class="stack" method="post" action="/staff/discussions/{{ item.topic.id }}/posts/{{ post.postNumber }}/actions">
+          <input type="hidden" name="csrf" value="{{ moderationCsrf }}">
+          <input type="hidden" name="expectedVersion" value="{{ moderationVersion }}">
+          <input type="hidden" name="expectedPostVersion" value="{{ post.version }}">
+          <input type="hidden" name="intentId" value="{{ post.moderationIntent }}">
+          <label>撤下理由 <textarea name="reason" maxlength="500" required></textarea></label>
+          <button type="submit" name="action" value="withdraw">撤下此楼</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+    <div class="floor-no">{{ post.postNumber }}</div>
+  </section>
+  {% endfor %}
+  {% if item.firstHref is defined %}{% include "_discussion_pager.html" %}{% endif %}
+  {% if recommendations %}
+  <section id="recommendations" style="overflow-wrap: anywhere">
+    <h2>可能错过</h2>
+    <ul>{% for recommendation in recommendations %}<li data-recommended-topic="{{ recommendation.id }}">
+      <a href="/discussions/{{ recommendation.id }}?window=1">{{ recommendation.title }}</a>
+      <span class="meta"> · {{ recommendation.community_name }} · {{ recommendation.source }}</span>
+      {% if recommendation.reason %}<p>{{ recommendation.reason }}</p>{% endif %}
+    </li>{% endfor %}</ul>
+    {% if recommendations | length > 1 %}<p><a href="{{ nextRecommendHref }}">换一换</a></p>{% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

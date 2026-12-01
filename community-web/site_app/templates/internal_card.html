@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ card.id }} · 内部题卡{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/vendor/katex/katex.min.css"><link rel="stylesheet" href="/static/problem-page.css"><script defer src="/static/vendor/katex/katex.min.js"></script><script defer src="/static/problem-math.js?v=ff654ec8127f"></script><script defer src="/static/research-review-l188.js"></script>{% endblock %}
+{% block body %}
+<article class="problem-page problem-list-page">
+  <p class="problem-breadcrumb"><a href="/internal/cards">内部题卡索引</a> / {{ card.id }}</p>
+  <header class="problem-header"><div class="problem-eyebrow">RESEARCH CARD / INTERNAL</div><h1 data-problem-math>{% if card_draft and not card_draft.stale %}{{ card_draft.title }}{% elif card.source_title and '<' not in card.source_title and '\n' not in card.source_title and card.source_title|length <= 180 %}来源标题：{{ card.source_title }}{% else %}{{ card.id }}{% endif %}</h1><p class="problem-list-intro">题卡 {{ card.id }} · 仅供内部核对；分类、状态及候选关联均以原库索引记录为准，不代表独立核验。</p></header>
+  <div class="problem-main">
+    <section class="problem-section"><div {% if card_draft and not card_draft.stale and card_draft.markdown.startswith('<!-- problem-markdown-v1 -->\n## ' ~ card_draft.title ~ '\n') %}hidden{% else %}class="problem-section-heading"{% endif %}><h2 id="problem-statement">题卡陈述</h2></div>
+      {% if card_draft_error %}<p class="problem-notice">整理稿暂不可用，以下显示原始陈述。</p>{% elif card_draft and card_draft.stale %}<p class="problem-notice">整理稿基于旧版原文，以下显示当前原始陈述，需重新核对。</p>{% elif card_draft %}<p class="problem-muted">{% if card_draft.title_only %}自动分离原题名 · 正文和公式待数学核对{% elif card_draft.spaced_math %}自动调整公式定界符 · 正文和公式待数学核对{% elif card_draft.topic_only %}机器生成主题 · 原文及公式待核对{% elif card_draft.topic_simple_math %}机器主题 · 部分符号排版 · 待数学核对{% elif card_draft.topic_paragraphs %}机器主题 · 自动分段 · 待数学核对{% elif card_draft.existing_machine_topic %}机器生成主题 · 正文及公式待数学核对{% elif card_draft.existing_topic_math %}机器生成主题 · 部分符号排版 · 待数学核对{% else %}{{ '人工排版稿' if card_draft.origin == 'manual' else '机器整理稿' }} · 待数学核对{% endif %} · 第 {{ card_draft.revision }} 版</p>{% else %}<p class="problem-muted">原始陈述 · 尚未整理，公式与数学内容待核对</p>{% endif %}
+      {% if card_scan_configured %}{% if card_scan_error %}<p class="problem-notice">题卡扫描暂不可用，不能据此判断公式状态。</p>{% elif card_scan is none %}<p class="problem-notice">扫描结果与当前内容不匹配，需要重新扫描。</p>{% elif card_scan.labels %}<p class="problem-notice">自动检查线索：{{ card_scan.labels | join('、') }} · 扫描时间 {{ card_scan.scanned_at }}。请对照原文核对；这不是数学审核结论。</p>{% else %}<p class="problem-muted">{{ card_scan.scanned_at }} 自动扫描未发现所覆盖的排版提示；不代表数学内容已核对。</p>{% endif %}{% endif %}
+      <div class="problem-prose" data-problem-math>{{ card_draft.markdown if card_draft and not card_draft.stale else card.statement }}</div>
+      <p class="problem-math-warning" data-math-warning hidden>部分公式暂未能排版，已保留源码。</p>
+      {% if card_draft and not card_draft.stale and card_draft.reference_url %}<p class="problem-muted">{% if card_draft.mirror_problem_url %}对照 2026-02-01 的题库旧快照修复转义错误：<a href="{{ card_draft.reference_url }}" rel="noopener noreferrer">快照来源</a> · <a href="{{ card_draft.mirror_problem_url }}" rel="noopener noreferrer">对应题号</a>。{% else %}参考题号与公式修复了原记录中的转义错误：<a href="{{ card_draft.reference_url }}" rel="noopener noreferrer">查看固定版本的对照资料</a>。{% endif %}完整题意及数学状态仍待核对。</p>{% endif %}
+      {% if card_draft and not card_draft.stale and card_draft.paper_macro_url %}<p class="problem-muted">依据关联论文宏定义排版：<a href="{{ card_draft.paper_macro_url }}" rel="noopener noreferrer">查看论文</a>。缓存论文版本待核对，完整题意和数学状态仍待核对。</p>{% endif %}
+      {% if card_draft and not card_draft.stale %}<details class="problem-source"><summary>查看阅读稿源码</summary><pre>{{ card_draft.markdown }}</pre></details>{% endif %}
+      <details class="problem-source"><summary>查看题卡原始陈述</summary><pre>{{ card.statement }}</pre></details></section>
+    <section class="problem-section"><h2>来源与分类</h2>
+      <p>原库类型：{{ {'open_problem':'外部问题记录', 'real_open':'开放问题', 'solved_in_paper':'论文中解决', 'background_open':'背景中的开放问题', 'future_application':'未来应用方向', 'method_obstruction':'方法障碍', 'uncertain':'类型待核对'}.get(card.label, card.label or '未记录') }} · {{ '原库分类' if card.paper_status == 'external_open' else '论文时点' }}：{{ {'open_at_paper_time':'论文发表时开放', 'solved_in_paper':'论文中解决', 'background_known_open':'背景中记为开放', 'not_a_proposition':'非独立命题', 'external_open':'归类为开放（待核对）'}.get(card.paper_status, card.paper_status or '未记录') }}{% if card.flagged %} · 需人工复核{% endif %}</p>
+      {% set source_label = metadata.paper_title if metadata and metadata.paper_title else card.source_title %}
+      {% set source_has_markup = source_label and '<' in source_label %}
+      <p class="card-source-title">来源：{% if card.source_url %}<a href="{{ card.source_url }}" data-problem-math>{{ '查看来源（标题含未解析标记）' if source_has_markup else source_label }}</a>{% else %}{{ '标题含未解析标记' if source_has_markup else source_label }}（链接待核对）{% endif %}{% if card.source_year %} · {{ card.source_year }}{% endif %}</p>
+      {% if source_has_markup %}<details class="problem-source"><summary>查看来源标题原始标记</summary><pre>{{ source_label }}</pre></details>{% endif %}
+      {% if card.source_dataset %}<p>数据集：{{ card.source_dataset }}{% if card.source_id %} · 来源编号：{{ card.source_id }}{% endif %}{% if card.source_license %} · 许可：{{ card.source_license }}{% endif %}</p>{% endif %}
+      {% if card.canonical_uid %}<p>原库关联：<a href="/problems/{{ card.canonical_uid | urlencode }}">{{ card.canonical_uid }}</a></p>{% else %}<p>原库未关联规范问题编号。</p>{% endif %}
+      {% if metadata %}
+      <p>题卡 MSC：{{ metadata.msc_primary or '未提供' }}{% if metadata.msc_name %} · {{ metadata.msc_name }}{% if metadata.msc_name_scope == 'branch' %}（一级方向；细分名称待核对）{% endif %}{% endif %}{% if metadata.msc_secondary_json %}；次分类：{{ metadata.msc_secondary_json | join('、') }}{% endif %}</p>
+      <p>题卡难度提示：{{ metadata.difficulty_hint or '未提供' }}（来源为原题卡；为估计值，时间与可信程度未记录）{% if metadata.difficulty_prior %}；外部来源原始难度：{{ metadata.difficulty_prior }}{% endif %}</p>
+      {% if metadata.source_dataset %}
+      <p>外部来源分类：{{ metadata.upstream_category or '未提供' }}{% if metadata.upstream_set %} · 所属题集：{{ metadata.upstream_set }}{% endif %}{% if metadata.proposed_by %} · 来源记载的提出者：{{ metadata.proposed_by }}{% endif %}（来源记录，尚未独立核对）</p>
+      {% if metadata.upstream_status_note %}<p>导入时保存的来源状态记录：{{ metadata.upstream_status_note }}{% if metadata.external_recorded_at %} · 本库记录时间：{{ metadata.external_recorded_at }}{% endif %}。这不是来源更新时间，也不是当前状态的核验结果；如与原库分类不一致，请核对来源。</p>{% endif %}
+      {% endif %}
+      {% if metadata.authors_json %}<p>论文作者：{{ metadata.authors_json | join('、') }}</p>{% endif %}
+      {% if metadata.crossref_doi %}<p>DOI：{{ metadata.crossref_doi }}</p>{% endif %}
+      {% elif metadata_configured %}<p class="problem-notice">{{ '题卡元数据暂不可用。' if metadata_error else '题卡元数据与当前来源不匹配，暂不展示。' }}</p>{% endif %}
+    </section>
+    {% if suggestions %}<section class="problem-section"><h2>已有索引裁决线索</h2><p class="meta">这些线索可能相互矛盾，不会自动合并；需查看原始证据后核对。</p><ul>{% for candidate in suggestions %}<li><a href="/problems/{{ candidate.canonical_uid | urlencode }}">{{ candidate.canonical_uid }}</a> · 比较题卡 {{ candidate.other_card }} · {{ candidate.verdict }} · {{ candidate.source }}</li>{% endfor %}</ul></section>{% endif %}
+    <section class="problem-section" aria-labelledby="card-reviews"><h2 id="card-reviews">题卡审校</h2>
+      <p>{% if review_form and review_form.get('revision') != review_revision %}这份未提交意见对应旧版本，请复制后重新打开页面核对。{% elif card_draft and not card_draft.stale %}本次意见对应阅读稿第 {{ card_draft.revision }} 版及其原文。{% else %}本次意见对应当前原始题卡。{% endif %}单条意见不会自动认定数学审核通过，也不会归并题卡或改变问题状态。</p>
+      {% if review_message %}<p role="alert">{{ review_message }}</p>{% endif %}
+      {% if review_path_configured and review_user and not review_actor_changed and not review_storage_error %}
+      <form class="stack" method="post" action="/internal/cards/{{ card.id | urlencode }}/review" data-review-draft="{{ review_user.draft_key }}">
+        <input type="hidden" name="csrf" value="{{ review_user.csrf }}">
+        <input type="hidden" name="reviewer" value="{{ review_user.actor_ref }}">
+        <input type="hidden" name="intent" value="{{ review_form.get('intent', review_user.intent) }}">
+        <input type="hidden" name="source_hash" value="{{ review_form.get('source_hash', card_source_hash) }}">
+        <input type="hidden" name="revision" value="{{ review_form.get('revision', review_revision) }}">
+        <p><label for="review-kind">意见类型</label><br><select id="review-kind" name="kind">
+          <option value="comment" {% if review_form.get('kind') == 'comment' %}selected{% endif %}>补充意见</option>
+          <option value="needs_revision" {% if review_form.get('kind') == 'needs_revision' %}selected{% endif %}>发现需要修改的问题</option>
+          <option value="consistent" {% if review_form.get('kind') == 'consistent' %}selected{% endif %}>已核对，认为当前内容与所查资料一致</option>
+        </select></p>
+        <p><label for="review-body">说明核对范围、依据或修改建议</label><br><textarea id="review-body" name="body" rows="5" maxlength="5000" required>{{ review_form.get('body', '') }}</textarea></p>
+        <p role="status" data-review-draft-status></p><button type="submit">提交审校意见</button>
+      </form>
+      {% for note in review_notes %}<article><h3>{{ note.author }} · {{ note.created_at }}</h3><p>{{ '阅读稿第 ' ~ note.draft_revision ~ ' 版意见' if note.draft_revision else '原始题卡意见' }} · {{ {'comment': '补充意见', 'needs_revision': '需要修改', 'consistent': '认为与所查资料一致'}.get(note.kind, '审校意见') }}{% if note.source_stale %} · 题卡原文已更新，请重新核对{% elif note.draft_unavailable %} · 阅读稿暂不可用，无法确认版本{% elif note.draft_stale %} · 阅读稿已更新，请重新核对{% endif %}</p><p style="white-space: pre-wrap">{{ note.body }}</p></article>{% else %}<p>目前没有师生审校意见。</p>{% endfor %}
+      {% elif review_path_configured %}<p>{{ '审校记录暂时不可用。' if review_storage_error else ('请切回原账号后重新核对并提交。' if review_actor_changed else '请使用已验证的校内账号登录后提交和查看审校意见。') }}</p>{% if review_form.get('body') %}<label for="saved-review">请复制以下尚未提交的意见</label><textarea id="saved-review" rows="5" readonly>{{ review_form.get('body') }}</textarea>{% endif %}
+      {% else %}<p>审校功能尚未配置。</p>{% endif %}
+    </section>
+  </div>
+</article>
+{% endblock %}

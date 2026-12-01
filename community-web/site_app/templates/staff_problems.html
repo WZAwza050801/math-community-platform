@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}档案编辑 · 数学社区{% endblock %}
+{% block body %}
+<article class="reading">
+  <h1>档案编辑</h1>
+  <p>特例核验不会把原题标成已解决。总体结论要单独记录，撤回后回到待核验。</p>
+  <ul>
+    {% for problem in listing["items"] %}
+    <li><a href="/staff/problems/{{ problem.problemUid }}">{{ problem.problemUid }} {{ problem.title }}</a></li>
+    {% endfor %}
+  </ul>
+</article>
+{% endblock %}

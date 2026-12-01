@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}本人修订历史 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}{% endblock %}
+{% block body %}
+{% set private_label = '本人修订历史' %}{% set private_reopen = '/account/topics/' ~ item.topicId ~ '/history' %}
+{% include "_private_session_status.html" %}
+<article class="reading" data-private-owner="{{ historyOwner }}" data-private-label="{{ private_label }}">
+  <p class="crumb"><a href="/account/posts">我的发表</a></p>
+  <h1 tabindex="-1">{{ item.title }} · 本人修订历史</h1>
+  <p class="meta">仅作者本人可见。这里只记录启用此功能后保存的旧稿；更早的历史无法可靠确认归属，不在此展示。保存时间是旧稿被替换的时间。</p>
+  <h2>当前稿 · 版本 {{ item.current.version }}</h2>
+  <pre class="own-reply-source">{{ item.current.sourceMarkdown }}</pre>
+  <h2>已保存的旧稿</h2>
+  {% for version in item['items'] %}
+  <section>
+    <h3>版本 {{ version.version }}</h3>
+    <p class="meta">保存于 {{ version.savedAt }}</p>
+    <pre class="own-reply-source">{{ version.sourceMarkdown }}</pre>
+  </section>
+  {% else %}<p class="empty">暂时没有可确认归属的旧稿。</p>{% endfor %}
+  {% if item.nextBefore %}<p><a href="?before={{ item.nextBefore }}">查看更早的旧稿</a></p>{% endif %}
+</article>
+{% endblock %}

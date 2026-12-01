@@ -1,0 +1,64 @@
+﻿async page => {
+  const browser = page.context().browser(), base = 'http://127.0.0.1:18924', results = [];
+  for (const width of [1100, 390]) {
+    const context = await browser.newContext({viewport: {width, height: 844}}), p = await context.newPage();
+    await p.goto(base + '/login?next=%2Fdiscussions%2F105%2Freply');
+    await p.locator('form[action="/login"] [name=email]').fill('qiao.bei@outside.example');
+    await p.locator('form[action="/login"] [name=password]').fill('fixture-password');
+    await p.locator('form[action="/login"]').getByRole('button', {name: '登录'}).click();
+    await p.waitForURL('**/discussions/105/reply');
+    await p.locator('textarea[name=sourceMarkdown]').fill('待审的数学推导和多页附件。');
+    const filename = 'community-l184-pdf-preview-multipage-v2.pdf';
+    await p.locator('[data-file-input]').setInputFiles('C:/Users/31168/AppData/Local/Temp/' + filename);
+    const row = p.locator('[data-file-list] li').filter({hasText: filename});
+    await row.getByRole('button', {name: '插入正文'}).waitFor();
+    await row.getByRole('button', {name: '插入正文'}).click();
+    const files = JSON.parse(await p.locator('[data-file-ids]').inputValue());
+    const id = files.find(file => file.name === filename).id;
+    await p.getByRole('button', {name: '发表回复'}).click();
+    await p.waitForURL(/\/account\/posts/);
+    const own = p.locator(`a[href^="/pdf-preview/own-reply/"][href$="/${id}"]`);
+    await own.waitFor();
+    const ownPath = await own.getAttribute('href');
+    await own.click();
+    await p.locator('[data-pdf-page]').getByText('第 1 / 3 页').waitFor({timeout: 30000});
+    await p.getByRole('button', {name: '下一页'}).click();
+    await p.locator('[data-pdf-page]').getByText('第 2 / 3 页').waitFor();
+    await p.locator('[data-pdf-text-layer]').getByText('数学社区 PDF 示例 第 2 页', {exact: false}).waitFor();
+    const canvas = await p.locator('[data-pdf-canvas]').evaluate(c => ({width: c.width, height: c.height}));
+    if (!canvas.width || !canvas.height) throw new Error('PDF canvas is empty');
+    await p.screenshot({path: `docs/worklog/l184/pdf-text-pending-${browser.browserType().name()}-${width}.png`});
+    const staffContext = await browser.newContext({viewport: {width, height: 844}}), staff = await staffContext.newPage();
+    await staff.goto(base + '/login?next=%2Fstaff%2Freplies');
+    await staff.locator('form[action="/login"] [name=email]').fill('s1@campus.example');
+    await staff.locator('form[action="/login"] [name=password]').fill('fixture-password');
+    await staff.locator('form[action="/login"]').getByRole('button', {name: '登录'}).click();
+    await staff.waitForURL('**/staff/replies');
+    const reviewLink = staff.locator(`a[href^="/pdf-preview/staff-reply/"][href$="/${id}"]`);
+    await reviewLink.waitFor();
+    const section = reviewLink.locator('xpath=ancestor::section');
+    const reviewPath = await reviewLink.getAttribute('href');
+    const reviewPage = await staffContext.newPage();
+    await reviewPage.goto(base + reviewPath);
+    await reviewPage.locator('[data-pdf-page]').getByText('第 1 / 3 页').waitFor({timeout: 30000});
+    await reviewPage.locator('[data-pdf-text-layer]').getByText('数学社区 PDF 示例 第 1 页', {exact: false}).waitFor();
+    const guest = await browser.newContext();
+    const forbidden = await guest.request.get(base + ownPath);
+    if (forbidden.status() !== 401) throw new Error('guest access: ' + forbidden.status());
+    await section.locator('textarea[name=reason]').fill('测试审核通过');
+    await section.getByRole('button', {name: '通过并公开'}).click();
+    await staff.waitForURL('**/staff/replies');
+    await p.getByRole('button', {name: '下一页'}).click();
+    await p.getByRole('status').getByText('附件已不可访问，请返回原讨论核对。').waitFor();
+    if (await p.locator('[data-pdf-text-layer] span').count()) throw new Error('revoked text remains');
+    if (await p.locator('[data-pdf-canvas]').evaluate(c => c.width !== 0)) throw new Error('revoked page remains visible');
+    const publicViewer = await context.request.get(base + '/pdf-preview/public/' + id);
+    if (publicViewer.status() !== 200) throw new Error('approved PDF unavailable: ' + publicViewer.status());
+    results.push({width, pages: 3, author: true, staff: true, guestDenied: true, approvalRevoked: true, publicViewer: true, canvas});
+    await guest.close();
+    await staffContext.close();
+    await context.close();
+  }
+  return results;
+}
+

@@ -1,0 +1,17 @@
+{
+  "time_local": "2026-11-30 10:05 +08:00",
+  "fixture": "verified-v53-restore-v2-copy",
+  "source_opened_read_only": true,
+  "target": "_scratch/l184-role-v53-v1",
+  "transport": "FastAPI TestClient with HTTPS origin; no network listener",
+  "roles": "synthetic test sessions on copied database",
+  "checks": {
+    "reviewer_can_read_candidate_and_draft": true,
+    "member_cannot_read_or_probe_candidate": true,
+    "member_can_read_community_discussion": true,
+    "revocation_applies_to_new_requests": true
+  },
+  "scope": "One restored candidate, one of its sources, and discussion 2; not a complete authorization or deployment audit",
+  "writes_py_sha256": "65c3402c7e9ae4ed1da5b4dba48cba0d28ce3eb521a4f04588a1614e546b4882",
+  "internal_archive_py_sha256_at_inspection": "9949674322654da1e637af9f6a4df5f40a624cbb541ae3f2228b8110b1df4823"
+}

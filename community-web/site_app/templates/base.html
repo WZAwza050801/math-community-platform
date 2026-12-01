@@ -1,0 +1,74 @@
+{% set guarded_research_page = request is defined and request.method == 'GET' and request.app.state.internal_archive | default(false) and request.app.state.research_access_mode | default('') == 'campus' and request.app.state.research_role_guard | default(false) and ((item is defined and item.problemUid is defined and request.url.path.startswith('/problems/')) or request.url.path == '/internal/problem-index' or request.url.path == '/internal/editorial' or request.url.path.startswith('/internal/editorial/') or request.url.path == '/internal/cards' or request.url.path.startswith('/internal/cards/') or (request.url.path in ['/problems', '/search'] and viewer and 'archive_editor' in viewer.roles)) %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}数学社区{% endblock %}</title>
+  <script src="/static/appearance.js"></script>
+  <link rel="stylesheet" href="/static/site.css">
+  <link rel="stylesheet" href="/static/site-navigation.css">
+  {% if guarded_research_page %}
+  <script>document.documentElement.classList.add('research-rechecking');</script>
+  <style>html.research-rechecking #content, html.research-rechecking .finder, html.research-rechecking .account { visibility: hidden; }</style>
+  {% endif %}
+  {% if request is defined and request.app.state.internal_archive | default(false) and request.app.state.research_access_mode | default('') == 'campus' and request.app.state.research_role_guard | default(false) %}
+  <script defer src="/static/research-page-guard-l184.js?v=8"></script>
+  {% endif %}
+  <script defer src="/static/editor-media.js?v=l184-play"></script>
+  <script defer src="/static/site-navigation.js?v=l184-notifications"></script>
+  {% block head %}{% endblock %}
+  <link rel="stylesheet" href="/static/appearance.css?v=l184-bv">
+</head>
+<body>
+  <a class="skip" href="#content">跳到内容</a>
+  {% set current_path = request.url.path if request is defined else '' %}
+  {% macro section_links() %}
+    <a href="/news" {% if current_path == '/news' or current_path.startswith('/news/') %}aria-current="page"{% endif %}>数学新闻</a>
+    <a href="/communities" {% if current_path == '/communities' or current_path.startswith('/communities/') %}aria-current="page"{% endif %}>专题</a>
+    <a href="/discussions?sort=new" {% if current_path == '/discussions' or current_path.startswith('/discussions/') %}aria-current="page"{% endif %}>最新讨论</a>
+    {% if followNavSupported | default(false) %}<a href="/account/following" {% if current_path == '/account/following' %}aria-current="page"{% endif %}>关注</a>{% endif %}
+    <a href="/problems" {% if current_path == '/problems' or current_path.startswith('/problems/') %}aria-current="page"{% endif %}>开放问题</a>
+    {% if request is defined and request.app.state.public_catalog_port | default(none) and request.app.state.internal_archive | default(false) and request.app.state.research_access_mode | default('') == 'campus' and request.app.state.research_role_guard | default(false) %}<a href="/published-problems" {% if current_path.startswith('/published-problems') %}aria-current="page"{% endif %}>已批准问题</a>{% endif %}
+    <a href="/help" {% if current_path == '/help' %}aria-current="page"{% endif %}>帮助</a>
+  {% endmacro %}
+  <header class="mast">
+    <a class="brand" href="/">数学社区</a>
+    <nav class="sections" aria-label="栏目">
+      {{ section_links() }}
+    </nav>
+    <details class="sections-menu" data-sections-menu>
+      <summary>栏目</summary>
+      <nav class="sections-mobile" aria-label="手机栏目">{{ section_links() }}</nav>
+    </details>
+    <form class="finder" action="/search" method="get" role="search">
+      <label for="q">搜索</label>
+      <select name="scope" aria-label="搜索范围">
+        {% for value, label in [("discussion", "主题"), ("all", "全部"), ("problem", "问题"), ("news", "新闻"), ("community", "专题")] %}
+        <option value="{{ value }}" {% if scope == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <input id="q" name="q" value="{{ query }}" {% if message and not error_page %}autofocus{% endif %}>
+      <button type="submit">搜索</button>
+    </form>
+    <p class="account">
+      {% if viewer %}
+      <a href="/account" data-private-identity>{{ viewer.nickname }}</a>
+      <a href="/account/notifications" data-unread-badge data-viewer-handle="{{ viewer.handle }}" aria-live="polite">通知{% if viewer.unreadNotifications %}（{{ viewer.unreadNotifications }}）{% endif %}</a>
+      {% if "news_editor" in viewer.roles %}<a href="/staff/news">新闻编辑</a>{% endif %}
+      {% if "staff" in viewer.roles %}<a href="/staff/topics">审核</a>{% endif %}
+      {% if viewer.moderationUI | default(false) %}<a href="/staff/moderation">举报与申诉</a>{% endif %}
+      {% else %}
+      <a href="/login">登录</a>
+      <a href="/register">注册</a>
+      {% endif %}
+    </p>
+  </header>
+  {% if guarded_research_page %}
+  <p id="research-recheck-status" data-research-owner="{{ viewer.forumUserId if viewer else '' }}" role="status" aria-live="polite">正在核对访问权限…</p>
+  {% endif %}
+  <main id="content">
+    {% block body %}{% endblock %}
+  </main>
+</body>
+</html>

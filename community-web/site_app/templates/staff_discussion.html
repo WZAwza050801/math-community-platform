@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}主题管理 · 数学社区{% endblock %}
+{% block body %}
+<article class="wrap reading">
+  <p>{% if topic.state == 'withdrawn' %}<a href="/staff/topics">返回站务</a>{% else %}<a href="/discussions/{{ topic.id }}">返回讨论</a>{% endif %}</p>
+  <h1>主题管理</h1>
+  <h2>{{ topic.title }}</h2>
+  {% if topic.state == 'withdrawn' %}
+  <p class="state">主题已撤下，公开页面不可访问。</p>
+  <p>恢复时会再次核对保留内容；如有变化，请先人工检查。</p>
+  {% if withdrawnOpening %}<details><summary>查看保留的首楼源码</summary><p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ withdrawnOpening.source_markdown }}</p></details>{% endif %}
+  {% for attachment in hiddenAttachments.get(1, []) %}<p><a href="/staff/discussions/{{ topic.id }}/posts/1/attachments/{{ attachment.id }}">查看保留附件：{{ attachment.name }}</a></p>{% endfor %}
+  {% if canRestoreTopic %}
+  <form class="stack" method="post" action="/staff/discussions/{{ topic.id }}/actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="intentId" value="{{ intent }}-restore-topic">
+    <input type="hidden" name="expectedVersion" value="{{ topic.version }}">
+    <label>恢复理由 <textarea name="reason" maxlength="500" required></textarea></label>
+    <button type="submit" name="action" value="restore_topic">恢复主题</button>
+  </form>
+  {% else %}<p>无法核对此前撤下记录，暂不能自动恢复。</p>{% endif %}
+  {% else %}
+  <p>当前状态：{{ '已锁定' if topic.reply_locked_at else '可回复' }} · 版本 {{ topic.version }}</p>
+  <p>{{ '已在专题置顶' if pinned else '未置顶' }} · {{ '不进入热门' if topic.exclude_from_hot else '可进入热门' }}</p>
+  <form class="stack" method="post" action="/staff/discussions/{{ topic.id }}/actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="intentId" value="{{ intent }}">
+    <input type="hidden" name="expectedVersion" value="{{ topic.version }}">
+    <label>操作理由（仅站务可见）<textarea name="reason" maxlength="500"></textarea></label>
+    <button type="submit" name="action" value="{{ 'unlock' if topic.reply_locked_at else 'lock' }}">{{ '解锁主题' if topic.reply_locked_at else '锁定主题' }}</button>
+    <button type="submit" name="action" value="{{ 'unpin' if pinned else 'pin' }}">{{ '取消专题置顶' if pinned else '专题置顶' }}</button>
+    <button type="submit" name="action" value="{{ 'include_hot' if topic.exclude_from_hot else 'exclude_hot' }}">{{ '允许进入热门' if topic.exclude_from_hot else '禁止进入热门' }}</button>
+  </form>
+  <h2>推荐阅读</h2>
+  <p>保存后按时间范围显示；修改理由和来源后请重新保存。时间可留空，填写时带时区。</p>
+  <form class="stack" method="post" action="/staff/discussions/{{ topic.id }}/actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="intentId" value="{{ intent }}-feature">
+    <input type="hidden" name="expectedVersion" value="{{ topic.version }}">
+    <input type="hidden" name="expectedFeatureVersion" value="{{ feature.version if feature else 0 }}">
+    <input type="hidden" name="action" value="feature">
+    <label>推荐理由 <textarea name="reason" maxlength="500" required>{{ feature.reason if feature else '' }}</textarea></label>
+    <label>来源 <input name="source" maxlength="160" value="{{ feature.source if feature else '' }}" required></label>
+    <label>顺序（数字越小越靠前）<input name="rank" type="number" min="0" max="9999" value="{{ feature.rank if feature else 0 }}" required></label>
+    <label>生效时间 <input name="startsAt" value="{{ feature.starts_at or '' if feature else '' }}" placeholder="可留空，含时区"></label>
+    <label>结束时间 <input name="endsAt" value="{{ feature.ends_at or '' if feature else '' }}" placeholder="可留空，含时区"></label>
+    <button type="submit">保存并启用精选</button>
+  </form>
+  {% if feature and feature.state == 'published' %}
+  <form method="post" action="/staff/discussions/{{ topic.id }}/actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="intentId" value="{{ intent }}-unfeature">
+    <input type="hidden" name="expectedVersion" value="{{ topic.version }}">
+    <input type="hidden" name="expectedFeatureVersion" value="{{ feature.version }}">
+    <input type="hidden" name="reason" value="">
+    <button type="submit" name="action" value="unfeature">撤下精选</button>
+  </form>
+  {% endif %}
+  <h2>撤下主题</h2>
+  <p>撤下后主题及其楼层将不能公开读取，作者可在自己的处理记录中查看理由；恢复时会再次核对保留内容。</p>
+  <form class="stack" method="post" action="/staff/discussions/{{ topic.id }}/actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="intentId" value="{{ intent }}-withdraw-topic">
+    <input type="hidden" name="expectedVersion" value="{{ topic.version }}">
+    <label>撤下理由 <textarea name="reason" maxlength="500" required></textarea></label>
+    <button type="submit" name="action" value="withdraw_topic">撤下主题</button>
+  </form>
+  {% endif %}
+  <h2>已撤下回复</h2>
+  <p>恢复时会再次核对保留内容；如有变化，请先人工检查。</p>
+  <form method="get" action="/staff/discussions/{{ topic.id }}/retained-post">
+    <label>查看指定保留楼层 <input name="postNumber" type="number" min="1" required></label>
+    <button type="submit">查看楼层</button>
+  </form>
+  <p class="meta">下方列出最多 20 条已撤下回复；可输入楼号查看其他保留楼层。</p>
+  {% for floor in withdrawnFloors %}
+  <section>
+    <h3>第 {{ floor.post_number }} 楼</h3>
+    <details><summary>查看保留的源码</summary><p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ floor.source_markdown }}</p></details>
+    {% for attachment in hiddenAttachments.get(floor.post_number, []) %}<p><a href="/staff/discussions/{{ topic.id }}/posts/{{ floor.post_number }}/attachments/{{ attachment.id }}">查看保留附件：{{ attachment.name }}</a></p>{% endfor %}
+    {% if topic.state == 'published' and floor.action == 'withdraw' and floor.post_version_after == floor.version and floor.subject_user_id == floor.author_id and floor.content_snapshot %}
+    <form class="stack" method="post" action="/staff/discussions/{{ topic.id }}/posts/{{ floor.post_number }}/actions">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="intentId" value="{{ intent }}-restore-{{ floor.post_number }}">
+      <input type="hidden" name="expectedVersion" value="{{ topic.version }}">
+      <input type="hidden" name="expectedPostVersion" value="{{ floor.version }}">
+      <label>恢复理由 <textarea name="reason" maxlength="500" required></textarea></label>
+      <button type="submit" name="action" value="restore">恢复此楼</button>
+    </form>
+    {% elif topic.state != 'published' %}<p>请先恢复主题，再核对楼层。</p>
+    {% else %}<p>无法核对此前撤下记录，暂不能自动恢复。</p>{% endif %}
+  </section>
+  {% else %}<p class="empty">没有已撤下回复。</p>{% endfor %}
+  <h2>楼层操作记录</h2>
+  {% for entry in floorHistory %}<section><p>第 {{ entry.post_number }} 楼 · {{ '撤下' if entry.action == 'withdraw' else '恢复' }} · {{ entry.nickname or '站务' }} · {{ entry.created_at }}</p><p>{{ entry.reason }}</p></section>
+  {% else %}<p class="empty">暂无楼层操作记录。</p>{% endfor %}
+  <h2>操作记录</h2>
+  {% for entry in history %}
+  <section><p>{{ {'lock':'锁定', 'unlock':'解锁', 'pin':'专题置顶', 'unpin':'取消置顶', 'exclude_hot':'禁止进入热门', 'include_hot':'允许进入热门', 'feature':'启用精选', 'unfeature':'撤下精选', 'withdraw_topic':'撤下主题', 'restore_topic':'恢复主题'}.get(entry.action, entry.action) }} · {{ entry.nickname or '站务' }} · {{ entry.created_at }}</p>
+    {% if entry.reason %}<p>{{ entry.reason }}</p>{% endif %}</section>
+  {% else %}<p class="empty">暂无操作记录。</p>{% endfor %}
+</article>
+{% endblock %}

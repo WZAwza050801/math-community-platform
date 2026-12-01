@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}导出本人数据 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}
+<style>form.stack .export-attachment-option { display: flex; align-items: center; gap: .5rem; } form.stack .export-attachment-option input { width: auto; flex: none; margin: 0; padding: 0; }</style>{% endblock %}
+{% block body %}
+{% set private_label = '数据导出' %}{% set private_reopen = '/account/export' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}" data-private-hidden-label="导出表单">
+  <p><a href="/account">我的</a> / 数据导出</p>
+  <h1>导出本人数据</h1>
+  <p>默认下载 JSON 文件，包含当前账号的资料、当前站内头像、可导出的投稿和更正、举报与申诉、通知、关注、收藏、点赞及屏蔽记录。在已配置的内部研究环境中，符合资格的账号还可导出本人的审校意见。</p>
+  <p>默认不含附件文件。可选打包当前可读且上传归属可证的本人公开楼层附件，最多 100 个、合计 20 MiB；归属无法证明的历史附件、待审或已撤下附件不在包内。新闻投稿仅包含有本人非重复投稿回执、目前仍为版本 1 的待审稿；新投稿核对内容摘要，旧投稿在文件中标为未核验。重复投稿及其他新闻稿件暂不包含。浏览器草稿、部分历史版本、头像原始上传文件和已撤下内容暂不包含；密码和登录会话不会导出。其他外部系统及备份数据也不在本文件中。</p>
+  <form class="stack" method="post" action="/account/export">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="handle" value="{{ export_handle }}">
+    <label for="export-password">请重新输入当前账号密码</label>
+    <input id="export-password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+    <label class="export-attachment-option"><input type="checkbox" name="includeAttachments" value="1"> 同时打包符合条件的附件（ZIP）</label>
+    <button type="submit">下载当前账号的数据</button>
+  </form>
+</article>
+{% endblock %}

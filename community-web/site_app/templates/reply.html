@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{% if postNumber %}引用回复{% else %}回复讨论{% endif %} · 数学社区{% endblock %}
+{% block head %}{% include "math_assets.html" %}{% endblock %}
+{% block body %}
+<article class="reading">
+  {% if postNumber %}<h1>引用第 {{ postNumber }} 楼</h1>
+  {% if quoteMeta %}<p>引用 {{ quoteMeta.author }} · <time datetime="{{ quoteMeta.createdAt }}">{{ quoteMeta.createdAt }}</time> · <a href="{{ quoteMeta.href }}">查看原楼</a></p>
+  {% else %}<p>引用来源暂时无法显示，请核对原楼。</p>{% endif %}{% else %}
+  <h1>回复讨论</h1>{% endif %}
+  {% if message %}<p class="state error">{{ message }}</p>{% endif %}
+  <form class="stack" method="post" action="/discussions/{{ topicId }}/reply" data-editor-draft data-draft-owner="{{ viewer.handle if viewer else '' }}">
+    <input type="hidden" name="writeCsrf" value="{{ writeCsrf | default('') }}">
+    <input type="hidden" name="intentId" value="{{ intent }}">
+    {% if postNumber %}<input type="hidden" name="postNumber" value="{{ postNumber }}">
+    <label>引用片段 <textarea name="excerpt">{{ excerpt }}</textarea></label>{% endif %}
+    {% include "editor_math.html" %}
+    <label data-editor-source>你的回复 <textarea name="sourceMarkdown" required>{{ body | default('') }}</textarea></label>
+    {% include "mention_candidates.html" %}
+    {% include "formula_live.html" %}
+    {% set editorToggle = true %}{% include "content_preview.html" %}
+    {% include "image_upload.html" %}
+    {% include "editor_draft.html" %}
+    <button type="submit">{% if postNumber %}发表引用{% else %}发表回复{% endif %}</button>
+  </form>
+  {% if postNumber %}<form class="stack" method="post" action="/discussions/{{ topicId }}/report">
+    <input type="hidden" name="intentId" value="report-{{ intent }}">
+    <input type="hidden" name="postNumber" value="{{ postNumber }}">
+    <label>举报理由
+      <select name="ruleCode">
+        <option value="abuse">辱骂或人身攻击</option>
+        <option value="spam">刷屏</option>
+        <option value="unverified-batch">成批未经核查的内容</option>
+      </select>
+    </label>
+    <label>说明 <textarea name="note" required></textarea></label>
+    <button type="submit">提交举报</button>
+  </form>{% endif %}
+</article>
+{% endblock %}

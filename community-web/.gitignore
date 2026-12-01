@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+.venv
+var/
+.env
+*.sqlite
+*.sqlite-journal
+
+# QA 中间产物（批量 sqlite 快照，用完即弃）
+L188-private-qa/
+# 浏览器自动化缓存
+.playwright-cli/
+# 本机运行数据
+var/

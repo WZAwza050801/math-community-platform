@@ -1,0 +1,74 @@
+<div class="editor-math" data-editor-math role="toolbar" aria-label="编辑工具">
+  <button type="button" data-math-template="bold" aria-label="粗体" title="粗体"><strong>B</strong></button>
+  <button type="button" data-math-template="italic" aria-label="斜体" title="斜体"><em>I</em></button>
+  <button type="button" data-math-template="underline" aria-label="下划线" title="下划线"><u>U</u></button>
+  <button type="button" data-math-template="strike" aria-label="删除线" title="删除线"><s>S</s></button>
+  <button type="button" data-math-template="link" title="插入链接">链接</button>
+  <details class="editor-tools-menu" data-inline-quote-menu hidden>
+    <summary>引用楼层</summary>
+    <div class="editor-tools-panel inline-quote-panel">
+      <label>原楼链接 <input type="text" data-inline-quote-url placeholder="粘贴站内楼层链接" autocomplete="off"></label>
+      <button type="button" data-inline-quote-insert>插入引用</button>
+      <p class="meta" role="status" data-inline-quote-status>插入前会核对原楼。</p>
+    </div>
+  </details>
+  <details class="editor-tools-menu" data-emoji-menu>
+    <summary>表情</summary>
+    <div class="editor-tools-panel emoji-panel">
+      <div class="emoji-groups" data-emoji-groups role="tablist" aria-label="表情分组"></div>
+      <div class="emoji-grid" data-emoji-grid aria-label="表情列表"></div>
+      <p class="meta" data-emoji-status role="status">打开后加载表情。</p>
+      <p class="meta" data-emoji-credit></p>
+    </div>
+  </details>
+  <details class="editor-tools-menu">
+    <summary>格式</summary>
+    <div class="editor-tools-panel" aria-label="更多文字格式">
+  <button type="button" data-math-template="code">代码</button>
+  <button type="button" data-math-template="table">表格</button>
+  <button type="button" data-math-template="replyview">回复后可见</button>
+  <button type="button" data-math-template="left">左对齐</button>
+  <button type="button" data-math-template="center">居中</button>
+  <button type="button" data-math-template="right">右对齐</button>
+  <select data-editor-size aria-label="选择字号">
+    <option value="">字号</option>
+    <option value="12">12</option><option value="14">14</option><option value="16">16</option>
+    <option value="18">18</option><option value="24">24</option><option value="32">32</option>
+  </select>
+  <select data-editor-color aria-label="选择文字颜色">
+    <option value="">文字颜色</option>
+    <option value="#24292e">黑</option><option value="#c44536">红</option>
+    <option value="#1c86a0">蓝</option><option value="#247043">绿</option><option value="#6a737d">灰</option>
+  </select>
+    </div>
+  </details>
+  <details class="editor-tools-menu">
+    <summary>公式</summary>
+    <div class="editor-tools-panel" aria-label="公式模板">
+  <button type="button" data-math-template="inline">行内</button>
+  <button type="button" data-math-template="display">块级</button>
+  <button type="button" data-math-template="fraction">分数</button>
+  <button type="button" data-math-template="root">根号</button>
+  <button type="button" data-math-template="integral">积分</button>
+  <button type="button" data-math-template="matrix">矩阵</button>
+  <button type="button" data-math-template="cases">分段函数</button>
+  <button type="button" data-math-template="aligned">多行对齐</button>
+  <button type="button" data-math-keyboard-open hidden>数学键盘</button>
+    </div>
+  </details>
+  <details class="editor-tools-menu">
+    <summary>媒体</summary>
+    <div class="editor-tools-panel" aria-label="插入媒体">
+      <button type="button" data-math-template="image">图片外链</button>
+      <button type="button" data-math-template="video">视频</button>
+      <button type="button" data-math-template="bili">B站</button>
+      <button type="button" data-math-template="audio">音频</button>
+    </div>
+  </details>
+  <button type="button" data-editor-history="undo" aria-label="撤销" title="撤销">↶</button>
+  <button type="button" data-editor-history="redo" aria-label="重做" title="重做">↷</button>
+  <button type="button" data-preview-toggle aria-pressed="false">整篇预览</button>
+</div>
+<script src="/static/editor-math.js?v=l184-table" defer></script>
+<script src="/static/editor-inline-quote.js?v=l184-url" defer></script>
+<script src="/static/editor-emoji.js?v=l184-url" defer></script>

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}数学新闻 · 数学社区{% endblock %}
+{% block body %}
+<article class="wrap reading news-archive">
+  {% set kind = kind | default('all') %}
+  <p class="crumb"><a href="/">首页</a></p>
+  <h1>数学新闻</h1>
+  <div class="news-filter-panel">
+    <div class="news-time-controls">
+      <nav class="mode" aria-label="按日期筛选新闻">
+        {% for value, label in periods.items() %}
+        <a href="/news?period={{ value }}&amp;kind={{ kind }}" {% if value == period and not selected_date %}aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+      {% if kinds is defined %}
+      <form action="/news" class="news-actions">
+        <input type="hidden" name="kind" value="{{ kind }}">
+        <label for="news-date">查看某日</label>
+        <input id="news-date" type="date" name="date" value="{{ selected_date or today }}" max="{{ today }}" required>
+        <button type="submit">查看</button>
+      </form>
+      {% endif %}
+    </div>
+    {% if kinds is defined %}
+    <nav class="mode" aria-label="按内容类型筛选">
+      {% for value, label in kinds.items() %}
+      <a href="{{ kind_urls[value] }}" {% if value == kind %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <p class="meta">{{ selected_date or periods[period] }} · {{ listing.total }} 条 · 按北京时间归档</p>
+    {% else %}
+    <p class="meta">按本站发布时间筛选，采用北京时间。</p>
+    {% endif %}
+  </div>
+  <div class="news-results">
+    {% for item in listing["items"] %}
+    {% if item.archiveDate and (loop.first or item.archiveDate != loop.previtem.archiveDate) %}
+    <h2 class="panel-title"><a href="/news?date={{ item.archiveDate }}&amp;kind={{ kind }}"><time datetime="{{ item.archiveDate }}">{{ item.archiveDate }}</time></a></h2>
+    {% endif %}
+    <article class="story news-story">
+      <div>
+        {% if item.archiveDate is not defined and item.publishedDate %}<time class="meta" datetime="{{ item.publishedAt }}">{{ item.publishedDate }}</time>{% endif %}
+        <h3><a href="/news/{{ item.slug }}">{{ item.title }}</a></h3>
+        <p>{{ item.summary }}</p>
+        <p class="meta">{{ "自动收录 · " if item.automatic else "" }}{{ item.sourceName }}</p>
+      </div>
+    </article>
+    {% else %}
+    <p class="state empty">这段时间暂无公开新闻。 <a href="/news">查看全部</a></p>
+    {% endfor %}
+    {% if next_url %}<p class="news-next"><a href="{{ next_url }}">下一页</a></p>{% endif %}
+  </div>
+</article>
+{% endblock %}

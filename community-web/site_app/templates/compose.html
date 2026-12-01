@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}发表主题 · 数学社区{% endblock %}
+{% block head %}{% include "math_assets.html" %}{% endblock %}
+{% block body %}
+<article class="reading">
+  <h1>在{{ community.name }}发表主题</h1>
+  <p>提出新问题、分享证明，或展开讨论。新问题可以先发表主题，之后再由编辑编目关联。专题开启主题审核时，稿件会先进入待审，别人暂时看不到。</p>
+  {% if message %}<p class="state error">{{ message }}</p>{% endif %}
+  {% if publishedProblem %}<p class="state">本次投稿将关联已批准问题 {{ publishedProblem }} 的当前快照，提交时重新核对；审核通过前不会公开关联。</p>{% endif %}
+  {% if researchContributionKinds and topicKindSupported %}
+  <p>研究贡献分类（可选）：
+    <a href="/communities/{{ community.slug }}/compose?problemUid={{ problemUid|urlencode }}{% if publishedProblem %}&amp;publishedProblem={{ publishedProblem|urlencode }}&amp;publishedHash={{ publishedHash|urlencode }}{% endif %}"{% if not researchContributionKind %} aria-current="page"{% endif %}>暂不标注</a>
+    {% for key, label in researchContributionKinds.items() %} · <a href="/communities/{{ community.slug }}/compose?problemUid={{ problemUid|urlencode }}{% if publishedProblem %}&amp;publishedProblem={{ publishedProblem|urlencode }}&amp;publishedHash={{ publishedHash|urlencode }}{% endif %}&amp;researchContributionKind={{ key }}"{% if researchContributionKind == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </p>
+  <p class="meta">作者自选分类，不代表数学结论已审核。切换分类会重新加载页面；请先确认草稿已保存或复制正文，再核对正文与分类。</p>
+  {% endif %}
+  <form class="stack" method="post" action="/communities/{{ community.slug }}/compose" data-editor-draft data-draft-owner="{{ viewer.handle if viewer else '' }}">
+    <input type="hidden" name="writeCsrf" value="{{ writeCsrf | default('') }}">
+    <input type="hidden" name="intentId" value="{{ intent }}">
+    {% if publishedProblem %}<input type="hidden" name="publishedProblem" value="{{ publishedProblem }}"><input type="hidden" name="publishedHash" value="{{ publishedHash }}"><label><input type="checkbox" name="discardPublishedBinding" value="1"> 本次不关联已批准问题</label>{% endif %}
+    {% if researchContributionKinds and topicKindSupported and researchContributionKind %}<input type="hidden" name="researchContributionKind" value="{{ researchContributionKind }}">{% endif %}
+    <label>标题 <input name="title" required value="{{ title }}"></label>
+    {% if topicKindSupported %}<label>主题类型
+      <select name="topicKind">
+        <option value="" {% if not topicKind %}selected{% endif %}>暂不标注</option>
+        <option value="discussion" {% if topicKind == 'discussion' %}selected{% endif %}>普通讨论</option>
+        <option value="proof_attempt" {% if topicKind == 'proof_attempt' %}selected{% endif %}>证明尝试</option>
+        <option value="new_question" {% if topicKind == 'new_question' %}selected{% endif %}>新问题</option>
+      </select>
+    </label>{% else %}<p class="meta">当前服务尚未加载主题类型功能，请在保存内容后重新启动本机演示；提交前请检查已有问题编号是否符合本次内容。</p>{% endif %}
+    <label>关联已有问题编号（可留空） <input name="problemUid" value="{{ problemUid }}"></label>
+    {% include "editor_math.html" %}
+    <label data-editor-source>正文 <textarea name="sourceMarkdown" required>{{ body }}</textarea></label>
+    {% include "mention_candidates.html" %}
+    {% include "formula_live.html" %}
+    {% set editorToggle = true %}{% include "content_preview.html" %}
+    {% include "image_upload.html" %}
+    {% include "editor_draft.html" %}
+    <button type="submit">提交主题</button>
+  </form>
+</article>
+{% endblock %}

@@ -1,0 +1,3 @@
+{% macro research_kind(value) -%}
+{{ {'subquestion': '子问题', 'partial_result': '局部结果', 'counterexample': '反例', 'literature': '文献补充', 'attempt': '尝试记录'}.get(value, '') }}
+{%- endmacro %}

@@ -1,0 +1,5 @@
+.community-search { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin: 0 0 1rem; }
+.community-search input { max-width: 60vw; }
+.group-bar { cursor: pointer; }
+.group-title::before { content: '▾'; margin-right: .45rem; }
+details:not([open]) > .group-bar .group-title::before { content: '▸'; }

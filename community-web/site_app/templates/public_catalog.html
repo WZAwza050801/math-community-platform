@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}已批准问题 · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/problem-page.css"><style>html.public-catalog-rechecking [data-public-catalog] { visibility: hidden; }</style><script>document.documentElement.classList.add('public-catalog-rechecking');</script><script defer src="/static/public-catalog-guard-l184.js"></script>{% endblock %}
+{% block body %}
+<p id="public-catalog-status" role="status" aria-live="polite">正在核对已发布内容…</p>
+<script type="application/json" id="public-catalog-initial">{{ {'kind': 'listing', 'query': catalog_query, 'domain': catalog_domain, 'page': listing.page, 'total': listing.total, 'items': listing['items']} | tojson }}</script>
+<div class="problem-page problem-list-page" data-public-catalog>
+  <p class="problem-breadcrumb"><a href="/">首页</a><span aria-hidden="true"> / </span>已批准问题</p>
+  <header class="problem-header"><div class="problem-eyebrow"><span class="problem-eyebrow-mark"></span> OPEN PROBLEMS <span class="problem-eyebrow-slash">/</span> 已批准快照</div><h1>已批准问题</h1><p class="problem-list-intro">仅显示当前已发布的版本；资料状态请结合来源和核验时间阅读。</p></header>
+  <form action="/published-problems" method="get" role="search">
+    <label for="catalog-query">搜索题号、题名或关键词</label>
+    <input id="catalog-query" name="q" maxlength="100" value="{{ catalog_query }}">
+    <label for="catalog-domain">数学方向</label>
+    <select id="catalog-domain" name="domain"><option value="">全部方向</option>{% for value, label in catalog_domains %}<option value="{{ value }}" {% if catalog_domain == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <button type="submit">搜索</button>
+  </form>
+  <div class="problem-list-shell"><div class="problem-list-heading"><h2>问题列表</h2><span>共 {{ listing.total }} 条</span></div>
+    <ul class="problem-list">
+    {% set status_labels = {'confirmed_open': '标记为已确认开放', 'likely_open': '可能仍开放', 'status_uncertain': '状态待核对', 'partially_resolved': '部分解决', 'resolved': '已解决', 'withdrawn_or_malformed': '已撤回或记录异常'} %}
+    {% for item in listing['items'] %}
+      <li><div><span class="problem-list-id">{{ item.problem_id }}</span><a href="/published-problems/{{ item.problem_id | urlencode }}">{{ item.title }}</a>{% if item.one_sentence %}<p>{{ item.one_sentence }}</p>{% endif %}</div><span class="problem-list-status">{{ status_labels.get(item.open_status, item.open_status or '状态未提供') }}</span></li>
+    {% else %}<li class="problem-muted">没有匹配的已批准问题。</li>{% endfor %}
+    </ul>
+    <nav aria-label="问题分页">{% if listing.page > 1 %}<a href="?q={{ catalog_query | urlencode }}&amp;domain={{ catalog_domain | urlencode }}&amp;page={{ listing.page - 1 }}">上一页</a>{% endif %} <span>第 {{ listing.page }} 页</span> {% if listing.page * listing.page_size < listing.total %}<a href="?q={{ catalog_query | urlencode }}&amp;domain={{ catalog_domain | urlencode }}&amp;page={{ listing.page + 1 }}">下一页</a>{% endif %}</nav>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+# Flutter / Dart 构建产物与依赖
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+**/generated_plugin_registrant.dart
+
+# 本机环境与凭据
+.env
+.env.*
+!.env.example
+
+# IDE
+*.iml
+.idea/
+.vscode/
+
+# 系统
+.DS_Store
+Thumbs.db

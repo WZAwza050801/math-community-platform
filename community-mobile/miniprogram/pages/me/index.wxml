@@ -1,0 +1,152 @@
+<view class="wrap">
+  <view class="title">我的</view>
+  <view wx:if="{{devToolsVisible}}" class="panel">
+    <view class="hot-title">本机演示连接</view>
+    <view class="meta">仅在微信开发者工具的开发版显示，填写网站启动时使用的端口。</view>
+    <input type="number" value="{{devPort}}" bindinput="editDemoPort" placeholder="例如 8997" />
+    <button size="mini" bindtap="changeDemoPort">切换本机服务</button>
+    <view wx:if="{{devStatus}}" class="meta">{{devStatus}}</view>
+  </view>
+  <view wx:if="{{!signedIn}}">
+    <view class="meta">访客可以阅读。发表主题、质疑、举报和查看风评需要登录。</view>
+    <view class="row" bindtap="login">登录</view>
+    <view wx:if="{{hasSuspendedDrafts}}" class="row" bindtap="discardSuspendedDrafts">清除本机待恢复草稿</view>
+  </view>
+  <block wx:else>
+    <view wx:if="{{hasLegacyDrafts}}" class="row" bindtap="restoreLegacyDrafts">恢复旧版待确认草稿</view>
+    <view wx:if="{{hasSuspendedDrafts}}" class="row" bindtap="discardSuspendedDrafts">清除本机待恢复草稿</view>
+    <view class="meta">{{handle}} · {{emailVerified ? '邮箱已验证' : '邮箱未验证'}}</view>
+    <view class="meta">公开身份：{{publicView}}</view>
+    <view class="row" bindtap="openPublicProfile">查看我的公开资料</view>
+    <view wx:if="{{reputationState === 'ready'}}" class="meta">本人风评 {{trust}} · {{netPoints}}</view>
+    <view class="row" bindtap="compose">发表主题</view>
+    <view class="row" bindtap="openCorrections">我的楼层更正</view>
+    <view class="row" bindtap="submitNews">投稿新闻</view>
+    <view class="panel">
+      <view class="hot-title">我的个人流</view>
+      <view class="meta">屏蔽只影响个人流，公开讨论仍可阅读。</view>
+      <view wx:if="{{feedState === 'loading'}}" class="empty">正在读取个人流…</view>
+      <view wx:elif="{{feedState === 'error'}}" class="state" bindtap="refreshSafety">个人流读取失败，点击重试。</view>
+      <view wx:elif="{{!feedItems.length}}" class="empty">个人流暂无主题。</view>
+      <view wx:if="{{feedState === 'ready'}}" class="row" wx:for="{{feedItems}}" wx:key="id" data-id="{{item.id}}" bindtap="openFeedTopic">{{item.title}}</view>
+    </view>
+    <view class="panel">
+      <view class="hot-title">已屏蔽的用户</view>
+      <view wx:if="{{blocksState === 'loading'}}" class="empty">正在读取屏蔽名单…</view>
+      <view wx:elif="{{blocksState === 'error'}}" class="state" bindtap="refreshSafety">屏蔽名单读取失败，点击重试。</view>
+      <view wx:elif="{{!blockedUsers.length}}" class="empty">还没有屏蔽用户。</view>
+      <view wx:if="{{blocksState === 'ready'}}" class="row" wx:for="{{blockedUsers}}" wx:key="handle">
+        <view>{{item.nickname}} · {{item.handle}}</view>
+        <button size="mini" disabled="{{changingBlock}}" data-handle="{{item.handle}}" bindtap="unblockListed">解除屏蔽</button>
+      </view>
+    </view>
+    <view wx:if="{{hasRevisionDraft}}" class="panel">
+      <view class="hot-title">本机修订草稿</view>
+      <view class="meta">{{revisionDraftPending ? '上次修订结果未确认，请先核对。' : '保留了尚未提交的修订内容。'}}</view>
+      <view class="row" bindtap="resumeRevision">继续这份修订</view>
+      <view wx:if="{{!revisionDraftPending}}" class="row" bindtap="discardRevision">放弃这份修订草稿</view>
+    </view>
+    <view class="panel">
+      <view class="hot-title">我的举报</view>
+      <view class="meta">举报受理不代表成立，也不会自动改变风评。</view>
+      <view class="row" bindtap="refreshReports">刷新举报记录</view>
+      <view wx:if="{{reportsState === 'loading'}}" class="empty">正在读取举报记录…</view>
+      <view wx:elif="{{reportsState === 'error'}}" class="state" bindtap="refreshReports">举报记录读取失败，点击重试。</view>
+      <view wx:elif="{{!myReports.length}}" class="empty">还没有举报记录。</view>
+      <view wx:if="{{reportsState === 'ready'}}" class="row" wx:for="{{myReports}}" wx:key="reportId" data-id="{{item.reportId}}" bindtap="openReport">
+        <view>举报 {{item.reportId}} · {{item.statusLabel}}</view>
+        <view class="meta">讨论 {{item.topicId}} · 第 {{item.postNumber}} 楼</view>
+      </view>
+    </view>
+    <view class="panel">
+      <view class="hot-title">资料设置</view>
+      <view wx:if="{{profileState === 'loading'}}" class="empty">正在读取资料…</view>
+      <view wx:elif="{{profileState === 'error'}}" class="state" bindtap="refresh">资料读取失败，点击重试。已输入的内容会保留。</view>
+      <block wx:else>
+        <input value="{{nickname}}" bindinput="editNickname" placeholder="昵称" />
+        <textarea value="{{bio}}" bindinput="editBio" placeholder="简介" />
+        <input value="{{researchAreas}}" bindinput="editAreas" placeholder="研究方向，用顿号或逗号分隔" />
+        <checkbox-group wx:if="{{campusEligible}}" bindchange="toggleBadge">
+          <label><checkbox value="on" checked="{{campusBadgeVisible}}" />在公开资料显示校内标识</label>
+        </checkbox-group>
+        <view class="row" bindtap="saveProfile">保存公开资料</view>
+      </block>
+    </view>
+    <view class="panel">
+      <view class="hot-title">站内通知</view>
+      <view wx:if="{{noticeTargetMessage}}" class="state">{{noticeTargetMessage}}</view>
+      <view wx:if="{{notificationsState === 'loading'}}" class="empty">正在读取通知…</view>
+      <view wx:elif="{{notificationsState === 'error'}}" class="state" bindtap="refresh">通知读取失败，点击重试。</view>
+      <view wx:elif="{{!notifications.length}}" class="empty">还没有通知。</view>
+      <view wx:if="{{notificationsState === 'ready'}}" class="row" wx:for="{{notifications}}" wx:key="id" data-id="{{item.id}}" data-topic="{{item.topicId}}" data-post="{{item.postNumber}}" bindtap="openNotice">
+        <view>{{item.body}}</view>
+        <view class="meta">{{openingNotice === item.id ? '正在打开…' : item.read ? '已读' : '未读'}}<text wx:if="{{item.topicId}}"> · {{item.topicId}}/{{item.postNumber}}</text></view>
+      </view>
+    </view>
+    <view class="panel">
+      <view id="my-publications" class="hot-title">我的发表</view>
+      <view wx:if="{{postsState === 'loading'}}" class="empty">正在读取主题…</view>
+      <view wx:elif="{{postsState === 'error'}}" class="state" bindtap="refresh">主题读取失败，点击重试。</view>
+      <view wx:elif="{{!topics.length}}" class="empty">还没有主题。</view>
+      <view wx:if="{{postsState === 'ready'}}" class="row" wx:for="{{topics}}" wx:key="topicId">
+        <view>{{item.title}}</view>
+        <view class="meta"><text wx:if="{{item.topicKindLabel}}">{{item.topicKindLabel}} · </text>{{item.stateLabel}}</view>
+        <view wx:if="{{item.reviewReason}}" class="meta">退回理由：{{item.reviewReason}}</view>
+        <view wx:if="{{item.state === 'published' && item.publiclyListed === true}}" data-topic="{{item.topicId}}" bindtap="openTopic">查看公开主题</view>
+        <view wx:if="{{item.state === 'needs_revision'}}" data-id="{{item.topicId}}" data-version="{{item.version}}" bindtap="revise">修订后重交</view>
+      </view>
+    </view>
+    <view class="panel">
+      <view id="my-replies" class="hot-title">我的回复</view>
+      <view wx:if="{{postsState === 'loading'}}" class="empty">正在读取回复…</view>
+      <view wx:elif="{{postsState === 'error'}}" class="state" bindtap="refresh">回复读取失败，点击重试。</view>
+      <view wx:elif="{{!replies.length}}" class="empty">还没有回复。</view>
+      <view wx:if="{{postsState === 'ready'}}" class="row" wx:for="{{replies}}" wx:key="index" data-topic="{{item.topicId}}" data-post="{{item.postNumber}}" bindtap="openReply">
+        <view>{{item.topicTitle}} · 第{{item.postNumber}}楼</view>
+        <view class="meta">{{item.state === 'pending' ? '待审核' : item.state === 'published' ? '已发布' : item.state}}</view>
+        <view class="meta">{{item.preview}}</view>
+      </view>
+    </view>
+    <view class="panel">
+      <view class="hot-title">风评明细</view>
+      <view wx:if="{{reputationState === 'loading'}}" class="empty">正在读取风评明细…</view>
+      <view wx:elif="{{reputationState === 'error'}}" class="state" bindtap="refresh">风评明细读取失败，点击重试。</view>
+      <view wx:elif="{{!entries.length}}" class="empty">还没有处理记录。</view>
+      <view wx:if="{{reputationState === 'ready'}}" class="row" wx:for="{{entries}}" wx:key="decisionId" data-id="{{item.decisionId}}" bindtap="useDecision">
+        <view>{{item.pointsDelta}} · {{item.reason}}</view>
+        <view class="meta">申诉 {{item.appealStateLabel}} · {{item.topicId}}/{{item.postNumber}}</view>
+        <view wx:if="{{item.appealState === 'adjusted' && (item.effectivePointsDelta || item.effectivePointsDelta === 0)}}" class="meta">复核后本条分值：{{item.effectivePointsDelta}}</view>
+        <view wx:if="{{item.restrictionKind === 'posting' && (item.restrictionActive === true || item.restrictionActive === false)}}" class="meta">{{item.restrictionEnforced === false ? '历史记录，未执行发表限制' : item.restrictionActive ? '发表限制生效中' : '本条发表限制已结束'}}<text wx:if="{{item.restrictionEnforced !== false && item.expiresAt}}">；截止时间：{{item.expiresAt}}</text><text wx:if="{{item.restrictionEnforced !== false && !item.expiresAt}}">；无预设截止时间</text></view>
+        <view wx:if="{{item.reviewReason}}" class="meta">复核理由：{{item.reviewReason}}</view>
+      </view>
+    </view>
+    <view class="field">
+      <view class="meta">申诉的决定</view>
+      <input value="{{decisionId}}" bindinput="editDecision" />
+    </view>
+    <view class="field">
+      <view class="meta">申诉理由</view>
+      <textarea value="{{reason}}" bindinput="editReason" />
+    </view>
+    <view wx:if="{{appealMessage}}" class="state">{{appealMessage}}</view>
+    <view wx:if="{{appealSending}}" class="row">正在提交申诉…</view>
+    <view wx:else class="row" bindtap="appeal">提交申诉</view>
+    <view class="field">
+      <view class="meta">屏蔽用户名</view>
+      <input value="{{blockHandle}}" bindinput="editBlock" />
+    </view>
+    <view class="row" bindtap="blockUser">屏蔽这位用户</view>
+    <view class="row" bindtap="unblockUser">解除屏蔽</view>
+    <view class="meta">支持联系 support@campus.example。演示环境不会向外发送邮件。</view>
+    <view class="row" bindtap="logout">退出这一台设备</view>
+  </block>
+  <view wx:if="{{signedIn}}" class="panel">
+    <view class="hot-title">注销社区账号</view>
+    <view class="meta">这将注销整个社区账号。网页、小程序和 App 上的登录会一起失效。已公开的帖子和楼层仍保留。这不是只退出这一台设备，也不是只解除微信绑定。</view>
+    <input value="{{closureEmail}}" bindinput="editClosureEmail" placeholder="邮箱" />
+    <input password value="{{closurePassword}}" bindinput="editClosurePassword" placeholder="密码" />
+    <input value="{{confirmation}}" bindinput="editConfirmation" placeholder="确认语：注销社区账号" />
+    <view class="row" bindtap="closeAccount">注销社区账号</view>
+  </view>
+  <view wx:if="{{message}}" class="state">{{message}}</view>
+</view>

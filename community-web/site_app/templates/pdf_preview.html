@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>PDF 预览 · 数学社区</title>
+  <link rel="stylesheet" href="/static/vendor/pdfjs/6.5.438/text_layer_builder.css">
+  <link rel="stylesheet" href="/static/pdf-preview.css?v=l184-cc">
+  <script type="module" src="/static/pdf-preview.js?v=l184-cc"></script>
+</head>
+<body>
+  <header><a href="/">数学社区</a><h1>PDF 预览</h1></header>
+  <main data-pdf-preview data-pdf-url="{{ pdf_path }}">
+    <p class="filename" data-pdf-sensitive>{{ pdf_name }}</p>
+    <p class="status" role="status" aria-live="polite" data-pdf-status>正在加载 PDF…</p>
+    <button type="button" data-pdf-retry hidden>重试</button>
+    <div class="controls" aria-label="PDF 翻页" data-pdf-sensitive>
+      <button type="button" data-pdf-previous disabled>上一页</button>
+      <span data-pdf-page>—</span>
+      <button type="button" data-pdf-next disabled>下一页</button>
+      <button type="button" data-pdf-smaller disabled aria-label="缩小页面">−</button>
+      <span data-pdf-zoom>100%</span>
+      <button type="button" data-pdf-larger disabled aria-label="放大页面">＋</button>
+      <a href="{{ pdf_path }}" download>下载原文件</a>
+    </div>
+    <div class="page" data-pdf-container data-pdf-sensitive><div class="pdf-sheet" data-pdf-sheet><canvas data-pdf-canvas aria-label="PDF 页面图像"></canvas><div class="textLayer" data-pdf-text-layer aria-label="PDF 页面文字"></div></div></div>
+    <noscript><p>请启用 JavaScript 以在站内预览，或使用上方下载链接。</p></noscript>
+  </main>
+</body>
+</html>

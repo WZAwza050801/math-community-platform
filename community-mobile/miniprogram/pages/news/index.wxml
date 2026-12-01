@@ -1,0 +1,29 @@
+<import src="../../templates/search-entry.wxml" />
+<view class="wrap">
+  <template is="search-entry" data="{{scope: 'all', label: '搜索问题、新闻和讨论'}}" />
+  <view class="title">学院新闻</view>
+  <view class="panel">
+    <view wx:if="{{newsState === 'loading'}}" class="meta">正在读取新闻。</view>
+    <view wx:elif="{{newsState === 'error'}}" class="state" bindtap="reload">{{message}} 点此重试。</view>
+    <block wx:elif="{{news.length}}">
+      <view class="row" wx:for="{{news}}" wx:key="id" data-slug="{{item.slug}}" bindtap="openNews">
+        <view class="hot-title">{{item.title}}</view>
+        <view class="meta">{{item.sourceName}}</view>
+        <view class="meta">{{item.publishedAt}}</view>
+      </view>
+    </block>
+    <view wx:else class="empty">暂时没有公开新闻。</view>
+  </view>
+  <view class="title">十大热帖</view>
+  <view class="panel">
+    <view wx:if="{{topicsState === 'loading'}}" class="meta">正在核对热帖。</view>
+    <view wx:elif="{{topicsState === 'error'}}" class="state" bindtap="reload">{{message || '热帖暂时不能核对。'}} 点此重试。</view>
+    <view wx:elif="{{!topics.length}}" class="empty">暂无热帖。</view>
+    <view wx:if="{{topicsState === 'ok'}}" class="row" wx:for="{{topics}}" wx:key="id">
+      <text class="rank">{{item.rank}}</text>
+      <text class="board" data-slug="{{item.communitySlug}}" bindtap="openCommunity">[{{item.communityName}}]</text>
+      <text class="hot-title" data-id="{{item.id}}" bindtap="openTopic">{{item.title}}</text>
+      <view class="meta">{{item.replyCount}} 条回复</view>
+    </view>
+  </view>
+</view>

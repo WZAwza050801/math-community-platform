@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}热门讨论 · 数学社区{% endblock %}
+{% block body %}
+<div class="wrap reading">
+  <p class="crumb"><a href="/">首页</a> / 热门讨论</p>
+  <h1>热门讨论</h1>
+  <nav aria-label="热门时间范围">
+    <a href="/discussions/hot?period=week" {% if listing.period == 'week' %}aria-current="page"{% endif %}>七日热门</a> ·
+    <a href="/discussions/hot?period=month" {% if listing.period == 'month' %}aria-current="page"{% endif %}>三十日热门</a> ·
+    <a href="/discussions/hot?period=history" {% if listing.period == 'history' %}aria-current="page"{% endif %}>历史上的今天</a>
+  </nav>
+  <p class="meta">{{ listing.note }} 统计时点 {{ listing.asOf }}。</p>
+  {% if listing.topicsState != 'ok' %}
+  <p class="state error">热帖暂时不能核对，请稍后重试。</p>
+  {% elif not listing['items'] %}
+  <p class="empty">这个范围暂无公开讨论。</p>
+  {% else %}
+  <ol>
+    {% for topic in listing['items'] %}
+    <li><p><a href="/discussions/{{ topic.id }}?window=1">{{ topic.title }}</a> · <a href="/communities/{{ topic.communitySlug }}">{{ topic.communityName }}</a></p>
+      <p class="meta">发表：{% if topic.publishedBeijing %}{{ topic.publishedBeijing }}（北京时间）{% else %}{{ topic.publishedAt or '时间待核对' }}{% endif %} · {% if topic.replyCount is none %}回复数待核对{% else %}{{ topic.replyCount }} 条回复{% endif %}</p></li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</div>
+{% endblock %}

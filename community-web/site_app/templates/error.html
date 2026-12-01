@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% set error_page = true %}
+{% if error_status >= 500 %}{% set heading = "服务暂时不可用" %}
+{% elif error_status == 404 %}{% set heading = "这项内容现在不可用" %}
+{% elif error_status == 403 %}{% set heading = "无法完成这项操作" %}
+{% elif error_status == 401 %}{% set heading = "需要登录" %}
+{% else %}{% set heading = "操作未完成" %}{% endif %}
+{% block title %}{{ heading }} · 数学社区{% endblock %}
+{% block body %}
+<article class="reading">
+  <h1>{{ heading }}</h1>
+  <p class="state error">{{ message }}</p>
+  {% if error_status == 401 %}<p><a href="/login">前往登录</a></p>{% endif %}
+  {% if error_status >= 500 and request.method == 'GET' %}<p><a href="">重试</a></p>{% endif %}
+  <p><a href="/">返回首页</a></p>
+</article>
+{% endblock %}

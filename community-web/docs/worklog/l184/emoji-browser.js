@@ -1,0 +1,56 @@
+async page => {
+  const results = [];
+  const browserName = page.context().browser().browserType().name();
+  for (const width of [1100, 390]) {
+    const context = await page.context().browser().newContext({viewport: {width, height: 844}});
+    const p = await context.newPage();
+    const requests = [];
+    p.on('request', request => { if (/\/static\/emoji\/.*\.(png|webp|gif)$/.test(request.url())) requests.push(request.url()); });
+    await p.goto('http://127.0.0.1:18996/login?next=%2Fdiscussions%2F102%2Freply');
+    const login = p.locator('form[action="/login"]');
+    await login.locator('[name=email]').fill('qiao.bei@outside.example');
+    await login.locator('[name=password]').fill('fixture-password');
+    await login.getByRole('button', {name: '登录'}).click();
+    const input = p.locator('textarea[name=sourceMarkdown]');
+    await input.fill('前后');
+    await input.evaluate(el => { el.focus(); el.setSelectionRange(1, 1); });
+    if (requests.length) throw new Error('emoji loaded before opening panel');
+    await p.locator('[data-emoji-menu] summary').click();
+    await p.getByRole('tab', {name: '圆规猫'}).waitFor({state: 'visible'});
+    await p.locator('[data-emoji-grid] img').first().waitFor({state: 'visible'});
+    if (requests.some(url => url.includes('proof-monster'))) throw new Error('other group loaded early');
+    await p.getByRole('tab', {name: '圆规猫'}).focus();
+    await p.keyboard.press('ArrowRight');
+    if (await p.getByRole('tab', {name: '证明小怪兽'}).getAttribute('aria-selected') !== 'true') throw new Error('keyboard group selection');
+    await p.waitForFunction(() => [...document.querySelectorAll('[data-emoji-grid] img')].some(img => img.complete && img.naturalWidth > 0));
+    await p.screenshot({path: `docs/worklog/l184/emoji-panel-${browserName}-${width}.png`, fullPage: true});
+    const first = p.getByRole('button', {name: '证明小怪兽：打招呼'});
+    await first.focus();
+    await p.keyboard.press('ArrowRight');
+    await p.keyboard.press('Enter');
+    const markup = '前:emoji[proof-monster-laugh]:后';
+    if (await input.inputValue() !== markup) throw new Error('keyboard insert at cursor');
+    await p.getByRole('button', {name: '撤销'}).click();
+    if (await input.inputValue() !== '前后') throw new Error('emoji undo');
+    await p.getByRole('button', {name: '重做'}).click();
+    if (await input.inputValue() !== markup) throw new Error('emoji redo');
+    await p.getByRole('button', {name: '整篇预览'}).click();
+    const previewImage = p.locator('[data-preview-output] img.community-emoji');
+    await previewImage.waitFor({state: 'visible'});
+    if (await previewImage.getAttribute('alt') !== '证明小怪兽开心大笑') throw new Error('preview alt');
+    await p.getByRole('button', {name: '返回编辑'}).click();
+    await p.reload();
+    if (await input.inputValue() !== markup) throw new Error('emoji draft recovery');
+    await p.getByRole('button', {name: '发表回复'}).click();
+    const number = new URL(p.url()).searchParams.get('postNumber');
+    const published = p.locator('#post-' + number + ' img.community-emoji');
+    await published.waitFor({state: 'visible'});
+    if (await published.getAttribute('src') !== '/static/emoji/proof-monster-laugh.png') throw new Error('published image');
+    const api = await (await p.request.get('http://127.0.0.1:18996/api/v1/discussions/102?postNumber=' + number)).json();
+    const post = api.posts.find(post => String(post.postNumber) === number);
+    if (!post.sourceMarkdown.includes(':emoji[proof-monster-laugh]:') || !JSON.stringify(post.blocks).includes('证明小怪兽开心大笑')) throw new Error('API fallback');
+    results.push({width, groupLazyLoad: true, keyboard: true, cursor: true, undoRedo: true, previewPublish: true, draft: true, olderClientText: true});
+    await context.close();
+  }
+  return results;
+}

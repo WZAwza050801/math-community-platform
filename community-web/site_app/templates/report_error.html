@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}举报未提交 · 数学社区{% endblock %}
+{% block body %}
+<article class="reading">
+  <h1>举报未提交</h1>
+  <p class="state error" role="alert">{{ message }}</p>
+  {% if conflict %}
+  <p>这次修改没有提交。请先查看该请求已有的受理结果。</p>
+  <p>本次填写的说明：{{ note }}</p>
+  {% if previousReportId %}<p><a href="/account/reports/{{ previousReportId }}">查看上次举报回执</a></p>{% endif %}
+  {% elif not reportCsrfSupported | default(false) or sessionUnverified | default(true) %}
+  <p>请复制下面的说明，核对当前账号后返回讨论重新填写。</p>
+  <p>原目标：讨论 {{ topicId }} 第 {{ postNumber }} 楼；举报理由：{% if ruleCode == 'abuse' %}辱骂或人身攻击{% elif ruleCode == 'spam' %}刷屏{% elif ruleCode == 'unverified-batch' %}成批未经核查的内容{% else %}{{ ruleCode }}{% endif %}</p>
+  <label for="preserved-report">未提交的说明</label>
+  <textarea id="preserved-report" rows="8" readonly style="display:block; width:100%; box-sizing:border-box; font:inherit">{{ note }}</textarea>
+  {% else %}
+  <p>请检查第 {{ postNumber }} 楼的举报信息。</p>
+  <form class="stack" method="post" action="/discussions/{{ topicId }}/report">
+    <input type="hidden" name="reportCsrf" value="{{ reportCsrf }}">
+    <input type="hidden" name="intentId" value="{{ intent }}">
+    <input type="hidden" name="postNumber" value="{{ postNumber }}">
+    <label>举报理由
+      <select name="ruleCode">
+        <option value="abuse" {% if ruleCode == 'abuse' %}selected{% endif %}>辱骂或人身攻击</option>
+        <option value="spam" {% if ruleCode == 'spam' %}selected{% endif %}>刷屏</option>
+        <option value="unverified-batch" {% if ruleCode == 'unverified-batch' %}selected{% endif %}>成批未经核查的内容</option>
+      </select>
+    </label>
+    <label>说明 <textarea name="note" required>{{ note }}</textarea></label>
+    <button type="submit">再次提交举报</button>
+  </form>
+  {% endif %}
+  <p><a href="/discussions/{{ topicId }}">返回讨论</a></p>
+</article>
+{% endblock %}

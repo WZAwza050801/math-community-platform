@@ -1,0 +1,30 @@
+[
+  {
+    "width": 1100,
+    "topic_id": 5,
+    "reply_floor": 2,
+    "pending_hidden": true,
+    "quote_origin": true,
+    "problem_backlink": true,
+    "notification_jump": true,
+    "bookmark": true,
+    "follow": true,
+    "follow_added": false,
+    "topic_submission": "keyboard fallback",
+    "reply_submission": "keyboard fallback"
+  },
+  {
+    "width": 390,
+    "topic_id": 6,
+    "reply_floor": 2,
+    "pending_hidden": true,
+    "quote_origin": true,
+    "problem_backlink": true,
+    "notification_jump": true,
+    "bookmark": true,
+    "follow": true,
+    "follow_added": false,
+    "topic_submission": "keyboard fallback",
+    "reply_submission": "keyboard fallback"
+  }
+]

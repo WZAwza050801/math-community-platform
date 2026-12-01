@@ -1,0 +1,6 @@
+.profile-settings { max-width: 48rem; }
+.profile-settings form { background: var(--panel); border-top: 3px solid var(--cyan); padding: 1rem 1.15rem; }
+.profile-settings form label { display: grid; gap: .25rem; }
+.profile-settings form label:has(input[type="checkbox"]) { display: flex; align-items: baseline; }
+.profile-settings textarea { min-height: 8rem; resize: vertical; }
+.profile-settings input, .profile-settings textarea { max-width: 100%; }

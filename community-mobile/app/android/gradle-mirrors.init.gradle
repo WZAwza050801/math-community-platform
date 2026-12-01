@@ -1,0 +1,10 @@
+// Optional mirrors for environments that cannot reach the default repositories.
+gradle.beforeProject { project ->
+    if (project.rootProject.name == 'android') {
+        project.repositories {
+            maven { url = uri('https://maven.aliyun.com/repository/google') }
+            maven { url = uri('https://maven.aliyun.com/repository/central') }
+            maven { url = uri('https://storage.flutter-io.cn/download.flutter.io') }
+        }
+    }
+}

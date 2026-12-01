@@ -1,0 +1,52 @@
+<view class="wrap">
+  <view wx:if="{{showNewsFallback}}" class="row" bindtap="goNews">去新闻首页</view>
+  <view wx:if="{{targetState === 'loading'}}" class="meta">正在核查讨论…</view>
+  <view wx:elif="{{targetState === 'error' || targetState === 'withdrawn' || targetState === 'missing' && !title}}" class="state">
+    {{message || '这个讨论已经撤下或不存在。'}}
+    <button wx:if="{{targetState === 'error'}}" size="mini" bindtap="reload">重试</button>
+  </view>
+  <block wx:else>
+    <view class="title">{{title}}</view>
+    <view wx:if="{{topicKindLabel}}" class="meta">{{topicKindLabel}}</view>
+    <view wx:if="{{targetState === 'missing'}}" class="state">没有第 {{targetPostNumber}} 楼。</view>
+    <block wx:if="{{targetState === 'visible'}}">
+      <view wx:for="{{problemUids}}" wx:for-item="uid" wx:key="*this" class="row" data-uid="{{uid}}" bindtap="openProblem">查看相关问题 {{uid}}</view>
+      <view wx:for="{{publishedLinks}}" wx:for-item="published" wx:key="problemId" class="row board" data-uid="{{published.problemId}}" bindtap="openPublishedProblem">作者关联的已批准问题：{{published.title}}</view>
+      <button wx:if="{{publishedNextPage !== null}}" size="mini" disabled="{{publishedBusy}}" bindtap="loadMorePublished">查看更多关联</button>
+      <view wx:if="{{publishedStatus}}" class="meta">{{publishedStatus}}</view>
+    </block>
+    <view class="floor" wx:for="{{posts}}" wx:for-item="post" wx:key="postId" id="post-{{post.postNumber}}">
+      <view class="author" data-number="{{post.postNumber}}" bindtap="openAuthor">{{post.author.nickname}}<view class="meta">查看资料</view></view>
+      <view class="body">
+        <view>第 {{post.postNumber}} 楼</view>
+        <view wx:if="{{post.correctionCount}}" class="meta">已更正 {{post.correctionCount}} 次</view>
+        <view wx:if="{{post.quoteRef.state === 'visible'}}" class="quote-ref" data-number="{{post.postNumber}}" bindtap="openQuote">引用讨论 {{post.quoteRef.topicId}} 第 {{post.quoteRef.postNumber}} 楼<text wx:if="{{post.quoteRef.sourceChanged}}">：原楼内容已变化，请查看原楼</text><text wx:elif="{{post.quoteRef.sourceUnverified}}">：原引用版本无法核对，请查看原楼</text><text wx:elif="{{post.quoteRef.excerpt}}">：{{post.quoteRef.excerpt}}</text></view>
+        <view wx:elif="{{post.quoteRef}}" class="meta">引用来源已撤下或不可用</view>
+        <block wx:for="{{post.contentBlocks}}" wx:for-item="content" wx:for-index="contentIndex" wx:key="index">
+          <view wx:if="{{content.type === 'formula'}}" class="formula">
+            <scroll-view wx:if="{{content.nodes}}" class="formula-scroll" scroll-x="{{true}}"><rich-text nodes="{{content.nodes}}" /></scroll-view>
+            <text wx:else selectable="{{true}}">{{content.text}}</text>
+          </view>
+          <view wx:elif="{{content.type === 'code'}}" class="code-block">{{content.text}}</view>
+          <view wx:else class="post-text"><rich-text wx:if="{{content.nodes}}" nodes="{{content.nodes}}" /><text wx:else selectable="{{true}}">{{content.text}}</text></view>
+          <button wx:for="{{content.links}}" wx:for-item="link" wx:for-index="linkIndex" wx:key="index" class="content-link" size="mini" data-number="{{post.postNumber}}" data-block="{{contentIndex}}" data-link="{{linkIndex}}" bindtap="openContentLink">{{link.actionLabel}}{{link.title}}</button>
+        </block>
+        <button wx:for="{{post.attachments}}" wx:for-item="attachment" wx:key="id" size="mini" class="content-link" disabled="{{attachmentBusy}}" data-number="{{post.postNumber}}" data-id="{{attachment.id}}" bindtap="openAttachment">查看附件：{{attachment.name}}</button>
+        <button size="mini" data-number="{{post.postNumber}}" bindtap="copyFloorSource">复制本楼正文</button>
+        <view class="floor-actions">
+          <view class="meta">赞同 {{post.likeCount || 0}}</view>
+          <view wx:if="{{likeStatus === 'ready'}}" class="meta">{{post.myLiked ? '你已赞同' : '你尚未赞同'}}</view>
+          <view wx:elif="{{likeStatus === 'unavailable'}}" class="meta">赞同状态暂不可用</view>
+          <button size="mini" disabled="{{likeBusy}}" data-number="{{post.postNumber}}" data-desired="1" bindtap="likeFloor">赞同这一楼</button>
+          <button size="mini" disabled="{{likeBusy}}" data-number="{{post.postNumber}}" data-desired="0" bindtap="likeFloor">取消赞同</button>
+          <view class="meta" data-number="{{post.postNumber}}" data-excerpt="{{post.excerpt}}" bindtap="question">提出质疑</view>
+          <view wx:if="{{post.canCorrect}}" class="meta" data-number="{{post.postNumber}}" bindtap="correctFloor">更正这一楼</view>
+          <view class="meta" data-number="{{post.postNumber}}" bindtap="report">举报这一楼</view>
+          <view class="meta" data-handle="{{post.author.handle}}" bindtap="blockAuthor">屏蔽作者</view>
+        </view>
+        <view wx:if="{{notice}}" class="meta">{{notice}}</view>
+      </view>
+      <view class="floor-no">{{post.postNumber}}</view>
+    </view>
+  </block>
+</view>

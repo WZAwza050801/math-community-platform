@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数学社区 · 小程序端设计稿 v0.1（还原数之谜观感）</title>
+<style>
+/* ============ 设计令牌 · 与《微信小程序视觉设计规范.md》§二 完全一致 ============ */
+:root{
+  --bg-page:#F5F6FA; --bg-card:#FFFFFF; --bg-inset:#F0F2F7;
+  --brand-600:#4A58E8; --brand-700:#3A46C4; --brand-400:#7B8AFF; --brand-050:#EAEDFD;
+  --brand-grad-top:#6A72F0; --brand-grad-end:#4550E4;
+  --gold-500:#F5A623; --gold-pill:#F7C948; --gold-text:#6B4E00;
+  --pin-500:#FF5C38; --link-600:#3E6FD8;
+  --text-1:#1A1D26; --text-2:#6A7180; --text-3:#A8AEBB; --text-tab:#9AA0AE;
+  --r-card:24px; --r-row:16px; --r-pill:999px;
+  --f-title:17px; --f-body:15px; --f-sub:13px; --f-mini:11px;
+  --font-ui:"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  --font-math:"STIX Two Math","STIXGeneral",Georgia,serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#E9EBF0;font-family:var(--font-ui);color:var(--text-1);font-weight:400;padding:24px 0 60px}
+.math{font-family:var(--font-math);font-style:italic}
+.intro{max-width:1200px;margin:0 auto 22px;padding:0 24px}
+.intro .bar{background:var(--brand-050);color:var(--brand-700);font-size:13px;border-radius:10px;padding:13px 18px}
+.intro .bar b{font-weight:500}
+.stage{display:flex;gap:36px;justify-content:center;flex-wrap:wrap;align-items:flex-start}
+.phone-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+.phone-wrap .cap{font-size:13px;color:var(--text-2)}
+.phone-wrap .cap b{color:var(--text-1);font-weight:500}
+.phone{width:375px;height:780px;background:var(--bg-page);border-radius:40px;overflow:hidden;position:relative;box-shadow:0 12px 40px rgba(26,29,38,.14),0 0 0 8px #1A1D26,0 0 0 10px #3a3d46;flex-shrink:0}
+.notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:110px;height:26px;background:#1A1D26;border-radius:14px;z-index:99}
+.scroll{position:absolute;inset:0;overflow:hidden}
+
+/* ---- 通用组件 ---- */
+.pagenav{height:78px;display:flex;align-items:flex-end;padding:0 20px 8px;font-size:17px;font-weight:500;background:var(--bg-page);position:relative;z-index:2}
+.pagenav .cnt{position:absolute;right:20px;top:34px;font-size:13px;color:var(--text-2);font-weight:400}
+.channel-tabs{display:flex;gap:26px;padding:6px 20px 0;align-items:center}
+.channel-tabs .it{font-size:15px;color:var(--text-2);padding:8px 2px 10px;position:relative;flex-shrink:0}
+.channel-tabs .it.on{color:var(--text-1);font-weight:500}
+.channel-tabs .it.on::after{content:"";position:absolute;left:50%;transform:translateX(-50%);bottom:4px;width:20px;height:3px;border-radius:2px;background:var(--brand-600)}
+.channel-tabs .filter{margin-left:auto;color:var(--text-2);display:flex;align-items:center}
+.searchbar{margin:10px 16px;background:var(--bg-inset);border-radius:var(--r-pill);height:36px;display:flex;align-items:center;gap:8px;padding:0 16px;color:var(--text-3);font-size:13px}
+.chipbar{display:flex;gap:8px;padding:2px 16px 10px;align-items:center}
+.chip{height:28px;padding:0 13px;border-radius:var(--r-pill);border:1px solid #E3E6EE;background:#fff;font-size:12px;color:var(--text-1);display:flex;align-items:center;gap:4px;flex-shrink:0}
+.chip.on{border-color:var(--brand-600);color:var(--brand-600);background:var(--brand-050)}
+.chipbar .sort{margin-left:auto;font-size:12px;color:var(--text-1);flex-shrink:0}
+.feed{padding:0 12px}
+.card{background:var(--bg-card);border-radius:10px;padding:16px;margin-bottom:10px}
+.card-hd{display:flex;align-items:center;gap:10px}
+.av{width:40px;height:40px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:500;flex-shrink:0}
+.card-hd .who{min-width:0;flex:1}
+.card-hd .nm{font-size:14px;font-weight:500}
+.card-hd .tm{font-size:12px;color:var(--text-2);margin-top:1px}
+.card-hd .badge{font-size:11px;color:var(--pin-500);flex-shrink:0}
+.card-hd .badge.gold{color:var(--gold-500)}
+.card .txt{font-size:14px;line-height:1.6;color:var(--text-1);margin-top:10px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pstrip{display:flex;align-items:center;gap:8px;margin-top:10px;background:var(--bg-inset);border-radius:8px;height:34px;padding:0 12px;color:var(--link-600);font-size:12.5px;text-decoration:none;white-space:nowrap;overflow:hidden}
+.pstrip svg{flex-shrink:0}
+.tagrow{display:flex;gap:8px;margin-top:10px}
+.mtag{font-size:11px;color:var(--brand-600);background:var(--brand-050);border-radius:var(--r-pill);padding:3px 10px}
+.acts{display:flex;justify-content:space-between;margin-top:12px;padding-top:10px;color:var(--text-2);font-size:12px}
+.acts .a{display:flex;align-items:center;gap:5px}
+.fabs{position:absolute;right:16px;bottom:96px;display:flex;flex-direction:column;gap:10px;z-index:5}
+.fab{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 6px 16px rgba(74,88,232,.35)}
+.fab.top{width:42px;height:42px;background:var(--brand-400)}
+.fab.pub{background:var(--brand-600)}
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:78px;background:#fff;border-top:1px solid #EFF1F5;display:flex;z-index:6;padding-bottom:14px}
+.tabbar .t{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;color:var(--text-tab)}
+.tabbar .t.on{color:var(--brand-600)}
+
+/* ---- 开放问题屏 ---- */
+.disclose{background:var(--bg-card);border-radius:10px;margin:0 12px 10px;overflow:hidden}
+.disclose .hd{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:14px;font-weight:500}
+.tri{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid var(--text-2)}
+.sub{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid #F2F4F8;background:#fff}
+.sub .no{font-size:11px;color:var(--text-2);background:var(--bg-inset);border-radius:6px;padding:2px 7px;font-variant-numeric:tabular-nums;flex-shrink:0}
+.sub .ti{font-size:13.5px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st{font-size:10.5px;border-radius:var(--r-pill);padding:2px 9px;flex-shrink:0}
+.st.open{background:var(--bg-inset);color:var(--text-2)}
+.st.prog{background:var(--brand-050);color:var(--brand-600)}
+.st.solved{background:#E6F6EC;color:#1E9E52}
+
+/* ---- 我的屏 ---- */
+.me-head{height:190px;background:linear-gradient(180deg,var(--brand-grad-top),var(--brand-grad-end));position:relative;padding:64px 20px 0}
+.me-head .hicons{position:absolute;right:16px;top:44px;display:flex;gap:12px}
+.me-head .hicons span{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;color:#fff}
+.me-card{background:var(--bg-card);border-radius:var(--r-card) var(--r-card) 0 0;margin:-46px 0 0;position:relative;padding:0 20px 20px}
+.me-row1{display:flex;align-items:flex-end;gap:14px;transform:translateY(-30px);margin-bottom:-14px}
+.me-av{width:66px;height:66px;border-radius:50%;background:var(--brand-400);border:3px solid #fff;color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:500;box-shadow:0 4px 14px rgba(74,88,232,.3)}
+.me-row1 .nmb{font-size:17px;font-weight:500}
+.me-row1 .id{font-size:11.5px;color:var(--text-3);margin-top:2px}
+.me-row1 .edit{margin-left:auto;margin-bottom:2px;font-size:12px;color:var(--text-2);background:var(--bg-inset);border-radius:var(--r-pill);padding:6px 14px}
+.pillrow{display:flex;gap:8px;margin-top:6px}
+.pill{font-size:11.5px;border-radius:var(--r-pill);padding:5px 12px}
+.pill.trust{background:var(--gold-pill);color:var(--gold-text)}
+.stats{display:flex;justify-content:space-between;padding:18px 4px 16px;border-bottom:1px solid #F2F4F8}
+.stats .s{text-align:center}
+.stats .v{font-size:17px;font-weight:500;font-variant-numeric:tabular-nums}
+.stats .k{font-size:11px;color:var(--text-2);margin-top:2px}
+.rep-panel{background:var(--brand-050);border-radius:12px;padding:14px 16px;margin:14px 0}
+.rep-panel .h{font-size:13px;font-weight:500;color:var(--brand-700);margin-bottom:10px}
+.rep-panel .cols{display:flex}
+.rep-panel .c{flex:1;text-align:center}
+.rep-panel .v{font-size:15px;font-weight:500;color:var(--text-1);font-variant-numeric:tabular-nums}
+.rep-panel .k{font-size:10.5px;color:var(--text-2);margin-top:2px}
+.menu{margin-top:4px}
+.mi{display:flex;align-items:center;gap:12px;height:50px;border-bottom:1px solid #F2F4F8;font-size:14px}
+.mi:last-child{border-bottom:none}
+.mi .ic{width:30px;height:30px;border-radius:8px;background:var(--brand-050);color:var(--brand-600);display:flex;align-items:center;justify-content:center}
+.mi .sub2{margin-left:auto;font-size:12px;color:var(--text-3)}
+.mi .chev{color:var(--text-3)}
+</style>
+</head>
+<body>
+
+<div class="intro"><div class="bar"><b>小程序端设计稿 v0.1</b> · 三屏：社区广场（数之谜图 3/4 还原）· 开放问题（图 8 布局移植）· 我的（图 1 完整移植，金币→信任等级）· 令牌与《微信小程序视觉设计规范.md》§二逐项一致 · 文案图标原创</div></div>
+
+<div class="stage">
+
+  <!-- ============ 屏 1 · 社区广场 ============ -->
+  <div class="phone-wrap">
+    <div class="phone"><div class="notch"></div><div class="scroll">
+      <div class="pagenav">社区</div>
+      <div class="channel-tabs">
+        <span class="it">关注</span><span class="it on">学术</span><span class="it">杂谈</span><span class="it">精选</span>
+        <span class="filter"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 5.5h12M3 9h12M3 12.5h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+      </div>
+      <div class="searchbar"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5 14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>搜索帖子或用户昵称</div>
+      <div class="chipbar">
+        <span class="chip on">全部</span><span class="chip">讨论</span><span class="chip">证明尝试</span><span class="chip">反例</span><span class="chip">求文献</span>
+        <span class="sort">时间降序 ▾</span>
+      </div>
+      <div class="feed">
+        <div class="card">
+          <div class="card-hd">
+            <span class="av" style="background:#4A58E8">砚</span>
+            <span class="who"><span class="nm">沈砚</span><br><span class="tm">25 分钟前</span></span>
+            <span class="badge gold">精选</span>
+          </div>
+          <div class="txt">补一个初等情形：把密度引理的一致性常数显式写成 <span class="math">C₁(δ)</span> 之后，2.1 节式 (7) 不再依赖合并步骤，循环依赖解除。完整修订版已附 PDF……</div>
+          <a class="pstrip" href="#">
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none"><rect x="1.5" y="1.5" width="11" height="11" rx="3" stroke="currentColor" stroke-width="1.4"/><path d="M4.5 7h5M4.5 9.4h3.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            P-2026-0107 · 约束 Schur 谱的区间间隙
+          </a>
+          <div class="tagrow"><span class="mtag">初等证明</span><span class="mtag">谱理论</span></div>
+          <div class="acts">
+            <span class="a"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 12V6M7 6 4 8.5M7 6l3 2.5M3.5 2h7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>486</span>
+            <span class="a"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 6.8a4.8 4.8 0 1 1 1.7 3.7L2 11.5z" stroke="currentColor" stroke-width="1.3"/><path d="M5 6.8h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>97</span>
+            <span class="a"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 2.2l1.6 3.4 3.7.5-2.7 2.5.7 3.6L7 10.4l-3.3 1.8.7-3.6-2.7-2.5 3.7-.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>128</span>
+            <span class="a">⋯</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-hd">
+            <span class="av" style="background:#8A63E8">澹</span>
+            <span class="who"><span class="nm">李澹</span><br><span class="tm">2 小时前</span></span>
+            <span class="badge">置顶</span>
+          </div>
+          <div class="txt">P-2019-0311 的证据时间线更新：档案里补入了 1987 年 Deligne 讲义的一处动机陈述，特例证据不改变总体状态徽标，请协作组注意核对引用格式……</div>
+          <a class="pstrip" href="#">
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none"><rect x="1.5" y="1.5" width="11" height="11" rx="3" stroke="currentColor" stroke-width="1.4"/><path d="M4.5 7h5M4.5 9.4h3.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            P-2019-0311 · 朗兰兹对应函子性预想
+          </a>
+          <div class="acts">
+            <span class="a"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 12V6M7 6 4 8.5M7 6l3 2.5M3.5 2h7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>197</span>
+            <span class="a"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 6.8a4.8 4.8 0 1 1 1.7 3.7L2 11.5z" stroke="currentColor" stroke-width="1.3"/><path d="M5 6.8h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>61</span>
+            <span class="a"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 2.2l1.6 3.4 3.7.5-2.7 2.5.7 3.6L7 10.4l-3.3 1.8.7-3.6-2.7-2.5 3.7-.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>44</span>
+            <span class="a">⋯</span>
+          </div>
+        </div>
+        <div class="card" style="opacity:.55">
+          <div class="card-hd">
+            <span class="av" style="background:#3AA6A0">澜</span>
+            <span class="who"><span class="nm">顾之澜</span><br><span class="tm">刚刚</span></span>
+            <span class="badge" style="color:var(--text-3)">审核中</span>
+          </div>
+          <div class="txt" style="color:var(--text-2)">帖子正文进入审核队列后对他人隐藏，作者可见完整内容并可在通过前撤回修改……</div>
+        </div>
+      </div>
+      <div class="fabs">
+        <span class="fab top"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 12V4M8 4 4.5 7.5M8 4l3.5 3.5" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="fab pub"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 4v12M4 10h12" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span>
+      </div>
+      <div class="tabbar">
+        <span class="t"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="3" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.6"/><rect x="12" y="3" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="12" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.6"/><rect x="12" y="12" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.6"/></svg>新闻</span>
+        <span class="t on"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M3 10a8 8 0 1 1 2.8 6.1L3 17.5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 10h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>社区</span>
+        <span class="t"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="3" width="16" height="16" rx="4" stroke="currentColor" stroke-width="1.6"/><path d="M7 8.5h8M7 12h5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>问题</span>
+        <span class="t"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="7.5" r="3.5" stroke="currentColor" stroke-width="1.6"/><path d="M4 18.5c1.5-3.5 4.2-5 7-5s5.5 1.5 7 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>我的</span>
+      </div>
+    </div></div>
+    <div class="cap"><b>① 社区广场</b> · 频道 tab + 类型 chip + feed-card（关联题条）+ fab-stack</div>
+  </div>
+
+  <!-- ============ 屏 2 · 开放问题 ============ -->
+  <div class="phone-wrap">
+    <div class="phone"><div class="notch"></div><div class="scroll">
+      <div class="pagenav">开放问题</div>
+      <div class="searchbar"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5 14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>输入编号优先，如 P-2026-0107</div>
+      <div class="channel-tabs">
+        <span class="it on">全部</span><span class="it">数论</span><span class="it">代数几何</span><span class="it">分析</span><span class="it">组合</span>
+        <span class="filter"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 5h10l-4 5v4l-2 1.5V10z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+      </div>
+      <div style="height:10px"></div>
+      <div class="disclose">
+        <div class="hd"><span>数论 · 数论与谱理论</span><span class="tri" style="transform:rotate(180deg)"></span></div>
+        <div class="sub"><span class="no">P-2026-0107</span><span class="ti">约束 Schur 谱的区间间隙问题</span><span class="st prog">有进展</span></div>
+        <div class="sub"><span class="no">P-2021-0044</span><span class="ti">殆素数上的三维素变数指数和估计</span><span class="st open">待核验</span></div>
+        <div class="sub"><span class="no">P-2017-0042</span><span class="ti">正实数平方和表示的极小个数</span><span class="st solved">已解决</span></div>
+        <div class="sub"><span class="no">P-2015-0219</span><span class="ti">ζ 函数零点分布的一族加权估计</span><span class="st open">待核验</span></div>
+        <div class="sub"><span class="no">P-2012-0308</span><span class="ti">二次型表示数的渐近常数唯一定理</span><span class="st prog">有进展</span></div>
+      </div>
+      <div class="disclose">
+        <div class="hd"><span>代数几何 · 丛与模空间</span><span class="tri"></span></div>
+      </div>
+      <div class="disclose">
+        <div class="hd"><span>组合数学 · 极值与枚举</span><span class="tri"></span></div>
+      </div>
+      <div style="margin:2px 16px;font-size:12px;color:var(--text-3);text-align:center">已到底 · 共 9,856 个档案 · 今日 +12</div>
+      <div class="tabbar">
+        <span class="t"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="3" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.6"/><rect x="12" y="3" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="12" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.6"/><rect x="12" y="12" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.6"/></svg>新闻</span>
+        <span class="t"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M3 10a8 8 0 1 1 2.8 6.1L3 17.5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 10h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>社区</span>
+        <span class="t on"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="3" width="16" height="16" rx="4" stroke="currentColor" stroke-width="1.6"/><path d="M7 8.5h8M7 12h5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>问题</span>
+        <span class="t"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="7.5" r="3.5" stroke="currentColor" stroke-width="1.6"/><path d="M4 18.5c1.5-3.5 4.2-5 7-5s5.5 1.5 7 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>我的</span>
+      </div>
+    </div></div>
+    <div class="cap"><b>② 开放问题</b> · 数之谜题库布局移植：搜索 + 研究方向 tab + 折叠分组 + 状态徽标</div>
+  </div>
+
+  <!-- ============ 屏 3 · 我的 ============ -->
+  <div class="phone-wrap">
+    <div class="phone"><div class="notch"></div><div class="scroll">
+      <div class="me-head">
+        <div class="hicons">
+          <span><svg width="15" height="15" viewBox="0 0 15 15" fill="none"><circle cx="7.5" cy="7.5" r="2.2" stroke="#fff" stroke-width="1.4"/><path d="M7.5 1.8v1.6M7.5 11.6v1.6M1.8 7.5h1.6M11.6 7.5h1.6M3.4 3.4l1.1 1.1M10.5 10.5l1.1 1.1M11.6 3.4l-1.1 1.1M4.5 10.5l-1.1 1.1" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg></span>
+        </div>
+      </div>
+      <div class="me-card">
+        <div class="me-row1">
+          <span class="me-av">砚</span>
+          <span><span class="nmb">沈砚</span><br><span class="id">ID 8264 · 点击复制</span></span>
+          <span class="edit">编辑资料</span>
+        </div>
+        <div class="pillrow"><span class="pill trust">信任等级 Lv.3</span></div>
+        <div class="stats">
+          <span class="s"><span class="v">42</span><br><span class="k">发表</span></span>
+          <span class="s"><span class="v">318</span><br><span class="k">获赞</span></span>
+          <span class="s"><span class="v">15</span><br><span class="k">关注</span></span>
+          <span class="s"><span class="v">28</span><br><span class="k">粉丝</span></span>
+        </div>
+        <div class="rep-panel">
+          <div class="h">风评与申诉 <span style="float:right;font-weight:400;font-size:11px;color:var(--text-2)">仅本人可见</span></div>
+          <div class="cols">
+            <span class="c"><span class="v">98</span><br><span class="k">当前风评</span></span>
+            <span class="c"><span class="v">0</span><br><span class="k">有效扣分</span></span>
+            <span class="c"><span class="v">1</span><br><span class="k">进行中申诉</span></span>
+          </div>
+        </div>
+        <div class="menu">
+          <div class="mi"><span class="ic"><svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M2.5 7a4.5 4.5 0 1 1 1.6 3.5L2.5 11.5z" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 7h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>我的互动<span class="chev">›</span></div>
+          <div class="mi"><span class="ic"><svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M7.5 2.2l1.7 3.6 3.9.5-2.8 2.7.7 3.8-3.5-1.9-3.5 1.9.7-3.8-2.8-2.7 3.9-.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></span>我的收藏<span class="sub2">36</span><span class="chev">›</span></div>
+          <div class="mi"><span class="ic"><svg width="15" height="15" viewBox="0 0 15 15" fill="none"><rect x="2.5" y="2.5" width="10" height="10" rx="2.5" stroke="currentColor" stroke-width="1.4"/><path d="M5 7.5h5M5 9.5h3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>我的发布<span class="sub2">待审 1 · 已公开 40</span><span class="chev">›</span></div>
+          <div class="mi"><span class="ic"><svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M2.5 6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v3.4a2 2 0 0 1-2 2H6l-2.6 1.8V6z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></span>我的消息<span class="sub2">2 条未读</span><span class="chev">›</span></div>
+          <div class="mi"><span class="ic"><svg width="15" height="15" viewBox="0 0 15 15" fill="none"><circle cx="7.5" cy="7.5" r="5" stroke="currentColor" stroke-width="1.4"/><path d="M7.5 4.8v2.9l1.8 1.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>浏览历史<span class="chev">›</span></div>
+          <div class="mi"><span class="ic"><svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M7.5 12.5c0-4 1.8-9 4.5-9 1.2 0 1.8.9 1.8 2 0 2.6-3 4.4-6.3 4.4M7.5 12.5c0-4-1.8-9-4.5-9-1.2 0-1.8.9-1.8 2 0 2.6 3 4.4 6.3 4.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>意见反馈<span class="chev">›</span></div>
+          <div class="mi"><span class="ic"><svg width="15" height="15" viewBox="0 0 15 15" fill="none"><circle cx="7.5" cy="7.5" r="5" stroke="currentColor" stroke-width="1.4"/><path d="M4.8 4.8l5.4 5.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>黑名单<span class="chev">›</span></div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <span class="t"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="3" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.6"/><rect x="12" y="3" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="12" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.6"/><rect x="12" y="12" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.6"/></svg>新闻</span>
+        <span class="t"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M3 10a8 8 0 1 1 2.8 6.1L3 17.5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 10h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>社区</span>
+        <span class="t"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="3" width="16" height="16" rx="4" stroke="currentColor" stroke-width="1.6"/><path d="M7 8.5h8M7 12h5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>问题</span>
+        <span class="t on"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="7.5" r="3.5" stroke="currentColor" stroke-width="1.6" fill="currentColor" fill-opacity=".15"/><path d="M4 18.5c1.5-3.5 4.2-5 7-5s5.5 1.5 7 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>我的</span>
+      </div>
+    </div></div>
+    <div class="cap"><b>③ 我的</b> · 数之谜图 1 完整移植：渐变头部 + 白卡叠盖 + 金胶囊（金币→信任等级）</div>
+  </div>
+
+</div>
+</body>
+</html>

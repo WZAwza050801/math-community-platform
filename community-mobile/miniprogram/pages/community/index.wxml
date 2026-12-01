@@ -1,0 +1,15 @@
+<import src="../../templates/search-entry.wxml" />
+<view class="wrap">
+  <template is="search-entry" data="{{scope: 'discussion', label: '搜索讨论（可切换范围）'}}" />
+  <view class="title">专题</view>
+  <view wx:if="{{state === 'error'}}" class="state" bindtap="reload">{{message}} 点此重试。</view>
+  <view wx:if="{{state === 'empty'}}" class="empty">还没有公开专题。</view>
+  <view wx:if="{{state === 'ok'}}" class="panel" wx:for="{{groups}}" wx:for-item="group" wx:key="name">
+    <button size="mini" data-name="{{group.name}}" bindtap="toggleGroup">{{group.name}} · {{group.expanded ? '收起' : '展开'}}</button>
+    <block wx:if="{{group.expanded}}">
+      <view class="row" wx:for="{{group.communities}}" wx:for-item="community" wx:key="slug" data-slug="{{community.slug}}" bindtap="open">
+        <text class="board">[{{community.name}}]</text>
+      </view>
+    </block>
+  </view>
+</view>

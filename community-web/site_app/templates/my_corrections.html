@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}我的楼层更正 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}{% endblock %}
+{% block body %}
+{% set private_label = '我的楼层更正' %}{% set private_reopen = '/account/corrections' %}
+{% include "_private_session_status.html" %}
+<article class="reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <h1 tabindex="-1">我的楼层更正</h1>
+  {% for item in items %}
+  <section>
+    <h2>讨论 {{ item.topicId }} · 第 {{ item.postNumber }} 楼</h2>
+    <p>{% if item.state == 'pending' %}待审核，原楼保持不变{% elif item.state == 'published' %}已发布{% elif item.state == 'returned' %}已退回{% else %}状态待核对{% endif %}</p>
+    <p>更正理由：{{ item.reason }}</p>
+    {% if item.reviewReason %}<p>审核说明：{{ item.reviewReason }}</p>{% endif %}
+    {% if item.sourceMarkdown %}<label>已提交的正文 <textarea readonly>{{ item.sourceMarkdown }}</textarea></label>{% endif %}
+    <p><a href="/discussions/{{ item.topicId }}?postNumber={{ item.postNumber }}#post-{{ item.postNumber }}">查看原楼</a></p>
+  </section>
+  {% else %}<p class="empty">还没有楼层更正。</p>{% endfor %}
+</article>
+{% endblock %}

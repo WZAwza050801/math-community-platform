@@ -1,0 +1,42 @@
+{
+  "pages": [
+    "pages/news/index",
+    "pages/news/detail",
+    "pages/news/submit",
+    "pages/community/index",
+    "pages/community/detail",
+    "pages/problems/index",
+    "pages/problems/detail",
+    "pages/published/detail",
+    "pages/discussion/detail",
+    "pages/source/index",
+    "pages/user/index",
+    "pages/me/index",
+    "pages/search/index",
+    "pages/auth/index",
+    "pages/auth/register",
+    "pages/auth/verify",
+    "pages/composer/index",
+    "pages/correction/index",
+    "pages/report/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "数学社区",
+    "navigationBarBackgroundColor": "#2aa8c4",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#e8eaed"
+  },
+  "tabBar": {
+    "color": "#6a737d",
+    "selectedColor": "#1c86a0",
+    "backgroundColor": "#ffffff",
+    "list": [
+      { "pagePath": "pages/news/index", "text": "新闻" },
+      { "pagePath": "pages/community/index", "text": "社区" },
+      { "pagePath": "pages/problems/index", "text": "开放问题" },
+      { "pagePath": "pages/me/index", "text": "我的" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

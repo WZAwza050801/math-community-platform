@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}更正未提交 · 数学社区{% endblock %}
+{% block body %}
+<article class="reading">
+  <h1>更正未提交</h1>
+  <p class="state error">{{ message }}</p>
+  <p>请复制以下内容，确认账号和原楼最新版本后重新提交。</p>
+  <label>已输入的正文 <textarea readonly>{{ body }}</textarea></label>
+  <label>已输入的理由 <textarea readonly>{{ reason }}</textarea></label>
+</article>
+{% endblock %}

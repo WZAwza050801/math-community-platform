@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}投稿新闻 · 数学社区{% endblock %}
+{% block body %}
+<article class="reading">
+  <h1>投稿新闻</h1>
+  <p>稿件先进入编辑草稿，不会直接出现在首页。</p>
+  {% if message %}<p class="state">{{ message }}</p>{% endif %}
+  {% if saved %}<p>稿件编号 {{ saved.newsId }}{% if saved.duplicate %}，与已有来源是同一条。{% endif %}</p>{% endif %}
+  {% if blocked %}
+  <p><a href="/demo/mailbox">去验证邮箱</a></p>
+  {% else %}
+  <form class="stack" method="post" action="/account/news">
+    <input type="hidden" name="intentId" value="{{ intent }}">
+    <label>标题 <input name="title" required value="{{ title }}"></label>
+    <label>摘要 <input name="summary" required value="{{ summary }}"></label>
+    <label>正文 <textarea name="body" required>{{ body }}</textarea></label>
+    <label>来源名称 <input name="sourceName" required value="{{ sourceName }}"></label>
+    <label>来源地址 <input name="sourceUrl" required value="{{ sourceUrl }}"></label>
+    <button type="submit">提交给编辑</button>
+  </form>
+  {% endif %}
+</article>
+{% endblock %}

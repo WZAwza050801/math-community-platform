@@ -1,0 +1,7 @@
+.discussion-list-title { min-width: 0; }
+.discussion-list-title .meta { display: block; margin-top: .3rem; }
+.topic-table.is-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; background: transparent; border: 0; }
+.topic-table.is-card .topic-row { display: flex; flex-direction: column; gap: .5rem; align-items: stretch; background: white; border-top: 3px solid var(--cyan); }
+.topic-table.is-card .side { border: 0; padding: 0; }
+.discussion-thumbnail { width: 100%; max-width: 320px; max-height: 180px; object-fit: contain; align-self: start; }
+@media (max-width: 800px) { .topic-table.is-card { grid-template-columns: 1fr; } }

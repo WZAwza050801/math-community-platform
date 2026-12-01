@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}数学新闻 · 数学社区{% endblock %}
+{% block body %}
+<div class="wrap sheet">
+  <section>
+    {% if notices %}
+    <div class="panel" style="overflow-wrap: anywhere"><h2>全站公告</h2>
+      {% for notice in notices %}<article><h3>{{ notice.title }}</h3><p style="white-space: pre-wrap">{{ notice.body }}</p></article>{% endfor %}
+    </div>
+    {% endif %}
+    <h1 class="panel-title">数学新闻</h1>
+    <div class="panel">
+      {% for item in home.news[:6] %}
+      <article class="story">
+        {% if item.imageUrl %}
+        <img src="{{ item.imageUrl }}" alt="">
+        {% endif %}
+        <time class="meta" datetime="{{ item.archiveDate if item.archiveDate and item.archiveDate != item.publishedDate else item.publishedAt }}">{{ item.archiveDate or item.publishedDate }}</time>
+        <div>
+          <h2><a href="/news/{{ item.slug }}">{{ item.title }}</a></h2>
+          <p>{{ item.summary }}</p>
+          <p class="meta">{{ item.sourceName }}</p>
+        </div>
+      </article>
+      {% else %}
+      <p class="state empty">暂时没有公开新闻。</p>
+      {% endfor %}
+    </div>
+    <p><a href="/news">更多数学新闻</a></p>
+  </section>
+  <aside>
+    {% if siteStats %}
+    <h2 class="panel-title">公开统计</h2>
+    <div class="panel">
+      {% if siteStats.communities is not none %}<p>公开专题：{{ siteStats.communities }}</p>{% else %}<p>专题数量暂时不能核对。</p>{% endif %}
+      {% if siteStats.problems is not none %}<p>公开问题：{{ siteStats.problems }}</p>{% else %}<p>公开问题数量暂时不能核对。</p>{% endif %}
+      <p class="meta">分别统计当前公开专题和问题列表项目，不代表问题已解决。</p>
+    </div>
+    {% endif %}
+    {% if features %}
+    {% set selected = features[featureIndex] %}
+    <h2 class="panel-title">推荐阅读</h2>
+    <div class="panel" id="featured-reading" style="overflow-wrap: anywhere">
+      <h3><a href="/discussions/{{ selected.id }}?window=1">{{ selected.title }}</a></h3>
+      <p>{{ selected.reason }}</p>
+      <p class="meta">来源：{{ selected.source }} · <a href="/communities/{{ selected.community_slug }}">{{ selected.community_name }}</a></p>
+      {% if features | length > 1 %}
+      <nav aria-label="切换推荐阅读">
+        {% for feature in features %}<a href="/?featured={{ loop.index0 }}#featured-reading" aria-label="推荐 {{ loop.index }}" {% if loop.index0 == featureIndex %}aria-current="page"{% endif %}>{{ loop.index }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
+        <a href="/?featured={{ (featureIndex + 1) % (features | length) }}#featured-reading">换一篇</a>
+      </nav>
+      {% endif %}
+    </div>
+    {% endif %}
+    <h2 class="panel-title">十大热帖</h2>
+    <div class="panel">
+      <p class="meta">{{ home.rankingNote }}。统计时点 {{ home.statsAsOf }}。</p>
+      <p><a href="/discussions/hot?period=week">七日热门</a> · <a href="/discussions/hot?period=month">三十日热门</a> · <a href="/discussions/hot?period=history">历史上的今天</a></p>
+      {% if home.topicsState != "ok" %}
+      <p class="state error">热帖暂时不能核对。</p>
+      <p><a href="/">重试</a></p>
+      {% elif not home.topTopics %}
+      <p class="state empty">暂无热帖。</p>
+      <p><a href="/communities">去看专题</a></p>
+      {% else %}
+      <ol class="hot-list">
+        {% for topic in home.topTopics %}
+        <li>
+          <span class="rank">{{ topic.rank }}</span>
+          <span>
+            <a class="board" href="/communities/{{ topic.communitySlug }}">{{ topic.communityName }}</a>
+            <a class="hot-title" href="/discussions/{{ topic.id }}">{{ topic.title }}</a>
+            <span class="meta">{% if topic.replyCount is none %}回复数待核对{% else %}{{ topic.replyCount }} 条回复{% endif %}</span>
+          </span>
+        </li>
+        {% endfor %}
+      </ol>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}

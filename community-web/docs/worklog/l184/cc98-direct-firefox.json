@@ -1,0 +1,9 @@
+{
+  "browser": {
+    "launchOptions": {
+      "firefoxUserPrefs": {
+        "network.proxy.type": 0
+      }
+    }
+  }
+}

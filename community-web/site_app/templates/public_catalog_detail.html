@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ catalog_item.identity.title }} · 数学社区{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/static/problem-page.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+<style>html.public-catalog-rechecking [data-public-catalog] { visibility: hidden; }</style>
+<script>document.documentElement.classList.add('public-catalog-rechecking');</script>
+<script defer src="/static/public-catalog-guard-l184.js"></script>
+{% endblock %}
+{% block body %}
+<p id="public-catalog-status" role="status" aria-live="polite">正在核对已发布内容…</p>
+<script type="application/json" id="public-catalog-initial">{{ {'kind': 'detail', 'item': catalog_item} | tojson }}</script>
+<article class="problem-page" data-public-catalog>
+  <p class="problem-breadcrumb"><a href="/published-problems">已批准问题</a><span aria-hidden="true"> / </span>问题详情</p>
+  {% set status_labels = {'confirmed_open': '标记为已确认开放', 'likely_open': '可能仍开放', 'status_uncertain': '状态待核对', 'partially_resolved': '部分解决', 'resolved': '已解决', 'withdrawn_or_malformed': '已撤回或记录异常'} %}
+  {% set confidence_labels = {'high': '高', 'moderate': '中', 'limited': '有限', 'none': '无'} %}
+  {% set evidence_labels = {'verified': '已核验', 'unverified': '未核验', 'disputed': '有争议', 'contradicted': '已被反驳', 'superseded': '已被取代'} %}
+  <header class="problem-header"><div class="problem-eyebrow"><span class="problem-eyebrow-mark"></span> OPEN PROBLEMS <span class="problem-eyebrow-slash">/</span> 已批准快照</div><h1 data-problem-math>{{ catalog_item.identity.title }}</h1><div class="problem-meta"><span class="problem-status">{{ status_labels.get(catalog_item.open_status.status, catalog_item.open_status.status or '状态未提供') }}</span><span>档案编号 {{ catalog_item.problem_id }} · 审校版本 {{ catalog_item.reviewed_version }}</span></div>{% if catalog_item.open_status.last_checked_at %}<p>记录核验时间：{{ catalog_item.open_status.last_checked_at }}</p>{% endif %}<p>{{ '已标记人工核验' if catalog_item.open_status.human_verified else '数学状态尚未标记人工核验' }}{% if catalog_item.open_status.confidence_level %} · 置信程度：{{ confidence_labels.get(catalog_item.open_status.confidence_level, catalog_item.open_status.confidence_level) }}{% endif %}</p></header>
+  {% if catalog_item.open_status.status == 'partially_resolved' %}<p class="problem-notice">已解决的具体范围尚未展示，请核对来源；不能据此推断问题整体已解决。</p>{% endif %}
+  <div class="problem-layout"><div class="problem-main">
+    {% if catalog_item.statements.reader_summary.one_sentence %}<section class="problem-section"><h2>简述</h2><p data-problem-math>{{ catalog_item.statements.reader_summary.one_sentence }}</p></section>{% endif %}
+    {% set statement_text = catalog_item.statements.normalized.text or catalog_item.statements.original.text %}
+    {% set statement_latex = catalog_item.statements.normalized.latex or catalog_item.statements.original.latex %}
+    <section class="problem-section"><h2>问题陈述</h2><div class="problem-prose" data-problem-math>{{ statement_text or ('$$' ~ statement_latex ~ '$$' if statement_latex else '暂无公开陈述。') }}</div>{% if supplementary_formula %}<div class="problem-prose" data-problem-math>$${{ statement_latex }}$$</div>{% endif %}<p class="problem-math-warning" data-math-warning hidden>部分公式需要检查，已保留源码。</p></section>
+    {% if catalog_item.statements.original.text %}<details class="problem-source"><summary>查看原始陈述</summary><pre data-problem-math>{{ catalog_item.statements.original.text }}</pre></details>{% endif %}
+    {% if catalog_item.statements.original.latex or catalog_item.statements.normalized.latex %}<details class="problem-source"><summary>查看 LaTeX 源码</summary><pre>{{ catalog_item.statements.normalized.latex or catalog_item.statements.original.latex }}</pre></details>{% endif %}
+    <section class="problem-section"><h2>来源与证据</h2>{% if catalog_item.provenance.original_work %}<p>{{ catalog_item.provenance.original_work }}</p>{% endif %}{% if catalog_item.provenance.exact_citation %}<p>{{ catalog_item.provenance.exact_citation }}</p>{% endif %}{% for url in catalog_item.provenance.source_urls %}<p><a href="{{ url }}" rel="noopener noreferrer">{{ url }}</a></p>{% else %}<p>暂无公开来源链接。</p>{% endfor %}{% for evidence in catalog_item.open_status.evidence %}<div><strong>{{ '支持线索' if evidence.kind == 'supporting_evidence' else '相反线索' }}</strong><p>{{ evidence.description }}</p>{% if evidence.source_location %}<p>{{ evidence.source_location }}</p>{% endif %}{% if evidence.verification_status %}<p>核验状态：{{ evidence_labels.get(evidence.verification_status, evidence.verification_status) }}</p>{% endif %}{% if evidence.url %}<p><a href="{{ evidence.url }}" rel="noopener noreferrer">查看来源</a></p>{% endif %}</div>{% endfor %}</section>
+    <section class="problem-section"><h2>相关讨论</h2><p>由讨论作者关联，不代表数学结论已被核验。</p>
+      <details><summary>发起讨论</summary>
+        <p>选择专题后使用现有发帖流程；投稿将关联当前批准快照，需审核的讨论公开后才会显示。公开快照编号与发帖表单中的问题编号属于不同系统，请不要将此编号填入该字段；提交时会重新核对快照。</p>
+        <ul>{% for community in discussion_communities %}<li><a href="/communities/{{ community.slug | urlencode }}/compose?publishedProblem={{ catalog_item.problem_id | urlencode }}&amp;publishedHash={{ catalog_item.projectionHash }}">{{ community.name }}</a>{% if community.topic_premod %}（发表前审核）{% endif %}</li>{% else %}<li>暂无可用的公开专题。</li>{% endfor %}</ul>
+      </details>
+      {% for discussion in catalog_item.discussions %}<p><a href="/discussions/{{ discussion.topicId }}">{{ discussion.title }}</a></p>{% else %}<p>暂未关联公开讨论。</p>{% endfor %}
+      {% if link_csrf %}<form method="post" action="/published-problems/{{ catalog_item.problem_id | urlencode }}/discussion-links">
+        <input type="hidden" name="csrf" value="{{ link_csrf }}"><input type="hidden" name="projectionHash" value="{{ catalog_item.projectionHash }}">
+        <label for="catalog-topic-id">本人已公开讨论的编号</label> <input id="catalog-topic-id" name="topicId" inputmode="numeric" pattern="[1-9][0-9]*" required>
+        <button type="submit" name="action" value="link">关联讨论</button> <button type="submit" name="action" value="unlink">取消关联</button>
+      </form>{% endif %}
+    </section>
+  </div></div>
+</article>
+{% endblock %}

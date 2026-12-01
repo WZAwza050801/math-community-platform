@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ item.title }} · 数学社区{% endblock %}
+{% block body %}
+<article class="reading">
+  <h1>{{ item.title }}</h1>
+  <p>{{ item.locator }}</p>
+  <p>{{ item.note }}</p>
+  {% if item.href %}
+  <p>来源地址：{{ item.href }}</p>
+  {% if item.safeHref and item.safeHref != '/sources/' + item.id %}
+  <p><a href="{{ item.safeHref }}" rel="noopener noreferrer">打开来源地址</a></p>
+  {% endif %}
+  {% endif %}
+  {% if problem %}
+  <p><a href="/problems/{{ problem.problemUid }}{% if originFloor %}?topicId={{ originFloor.topicId }}&amp;postNumber={{ originFloor.postNumber }}{% endif %}">{{ '返回问题' if returnToProblem else '查看关联问题' }} {{ problem.problemUid }}</a></p>
+  {% if item.problemUid and item.problemUid != problem.problemUid %}
+  <p>来源关联问题：<a href="/problems/{{ item.problemUid }}">{{ item.problemUid }}</a></p>
+  {% endif %}
+  {% elif problem is not defined and item.problemUid %}
+  <p><a href="/problems/{{ item.problemUid }}">返回问题 {{ item.problemUid }}</a></p>
+  {% endif %}
+  {% if originFloor %}
+  <p><a href="/discussions/{{ originFloor.topicId }}?postNumber={{ originFloor.postNumber }}#post-{{ originFloor.postNumber }}">返回讨论第 {{ originFloor.postNumber }} 楼</a></p>
+  {% else %}
+  {% for link in relatedDiscussions %}
+  <p><a href="/discussions/{{ link.topicId }}?postNumber={{ link.postNumber }}#post-{{ link.postNumber }}">查看相关讨论第 {{ link.postNumber }} 楼</a></p>
+  {% endfor %}
+  {% endif %}
+</article>
+{% endblock %}

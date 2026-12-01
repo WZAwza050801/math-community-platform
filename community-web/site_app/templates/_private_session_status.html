@@ -1,0 +1,12 @@
+<section class="wrap reading" data-private-session-status data-private-draft-kind="{{ private_draft_kind | default('申诉') }}" tabindex="-1" hidden>
+  <p data-private-session-message role="status"></p>
+  <button type="button" data-private-session-retry hidden>重试核对账号</button>
+  {% if private_draft_recovery | default(false) %}
+  <button type="button" data-private-draft-recover hidden>核对原账号并找回{{ private_draft_kind | default('申诉') }}</button>
+  <div data-private-draft-result hidden>
+    <p>请先复制尚未提交的文字，再在新标签页核对最新记录并提交。</p>
+    <div data-private-draft-items></div>
+  </div>
+  {% endif %}
+  <a href="{{ private_reopen }}" data-private-session-reopen hidden>重新打开{{ private_label }}</a>
+</section>

@@ -1,0 +1,18 @@
+[
+  {
+    "width": 1100,
+    "submitted_pending": true,
+    "approved": true,
+    "automatically_linked": true,
+    "backlink": true,
+    "keyboard_fallback": true
+  },
+  {
+    "width": 390,
+    "submitted_pending": true,
+    "approved": true,
+    "automatically_linked": true,
+    "backlink": true,
+    "keyboard_fallback": true
+  }
+]

@@ -1,0 +1,227 @@
+{
+  "schema_version": 1,
+  "started_at_utc": "2026-11-25T16:28:07.687412+00:00",
+  "finished_at_utc": "2026-11-25T16:33:07.806662+00:00",
+  "base_url": "http://127.0.0.1:8765",
+  "application_version": "0.1.0",
+  "source_sha256": "f037cfd8f534cec40d592d2589fcaa0e5e7d95be1ae9f68dc8bb6ace906e8f45",
+  "runtime": {
+    "python": "3.12.13",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "logical_cpu_count": 20
+  },
+  "load": {
+    "scheduled_seconds": 300,
+    "actual_seconds": 300.12,
+    "concurrency": 20,
+    "request_timeout_seconds": 10,
+    "dispatch_policy": "each worker rotates through the fixed endpoint list"
+  },
+  "dataset": {
+    "before": {
+      "database_bytes": 319488,
+      "row_counts": {
+        "users": 7,
+        "communities": 4,
+        "topics": 16,
+        "posts": 26,
+        "news": 4,
+        "problems": 2,
+        "sources": 3
+      }
+    },
+    "after": {
+      "database_bytes": 319488,
+      "row_counts": {
+        "users": 7,
+        "communities": 4,
+        "topics": 16,
+        "posts": 26,
+        "news": 4,
+        "problems": 2,
+        "sources": 3
+      }
+    },
+    "row_counts_unchanged": true
+  },
+  "first_read_after_process_ready": {
+    "note": "one request per endpoint before endpoint warmup; not a cold OS or database restart",
+    "endpoints": {
+      "home": {
+        "request_count": 1,
+        "request_error_count": 0,
+        "server_5xx_count": 0,
+        "privacy_leak_count": 0,
+        "error_rate_pct": 0.0,
+        "server_5xx_rate_pct": 0.0,
+        "latency_ms": {
+          "p50": 105.46,
+          "p95": 105.46
+        },
+        "response_body_bytes": {
+          "p50": 3726,
+          "max": 3726
+        },
+        "status_counts": {
+          "200": 1
+        },
+        "request_error_types": {}
+      },
+      "communities": {
+        "request_count": 1,
+        "request_error_count": 0,
+        "server_5xx_count": 0,
+        "privacy_leak_count": 0,
+        "error_rate_pct": 0.0,
+        "server_5xx_rate_pct": 0.0,
+        "latency_ms": {
+          "p50": 8.47,
+          "p95": 8.47
+        },
+        "response_body_bytes": {
+          "p50": 694,
+          "max": 694
+        },
+        "status_counts": {
+          "200": 1
+        },
+        "request_error_types": {}
+      },
+      "problem": {
+        "request_count": 1,
+        "request_error_count": 0,
+        "server_5xx_count": 0,
+        "privacy_leak_count": 0,
+        "error_rate_pct": 0.0,
+        "server_5xx_rate_pct": 0.0,
+        "latency_ms": {
+          "p50": 7.25,
+          "p95": 7.25
+        },
+        "response_body_bytes": {
+          "p50": 1632,
+          "max": 1632
+        },
+        "status_counts": {
+          "200": 1
+        },
+        "request_error_types": {}
+      },
+      "search": {
+        "request_count": 1,
+        "request_error_count": 0,
+        "server_5xx_count": 0,
+        "privacy_leak_count": 0,
+        "error_rate_pct": 0.0,
+        "server_5xx_rate_pct": 0.0,
+        "latency_ms": {
+          "p50": 14.45,
+          "p95": 14.45
+        },
+        "response_body_bytes": {
+          "p50": 718,
+          "max": 718
+        },
+        "status_counts": {
+          "200": 1
+        },
+        "request_error_types": {}
+      }
+    }
+  },
+  "hot_replay": {
+    "home": {
+      "request_count": 7147,
+      "request_error_count": 1,
+      "server_5xx_count": 0,
+      "privacy_leak_count": 0,
+      "error_rate_pct": 0.01,
+      "server_5xx_rate_pct": 0.0,
+      "latency_ms": {
+        "p50": 107.08,
+        "p95": 617.69
+      },
+      "response_body_bytes": {
+        "p50": 3726,
+        "max": 3726
+      },
+      "status_counts": {
+        "200": 7146,
+        "request_error": 1
+      },
+      "request_error_types": {
+        "RemoteProtocolError": 1
+      }
+    },
+    "communities": {
+      "request_count": 7147,
+      "request_error_count": 0,
+      "server_5xx_count": 0,
+      "privacy_leak_count": 0,
+      "error_rate_pct": 0.0,
+      "server_5xx_rate_pct": 0.0,
+      "latency_ms": {
+        "p50": 134.86,
+        "p95": 655.27
+      },
+      "response_body_bytes": {
+        "p50": 694,
+        "max": 694
+      },
+      "status_counts": {
+        "200": 7147
+      },
+      "request_error_types": {}
+    },
+    "problem": {
+      "request_count": 7147,
+      "request_error_count": 0,
+      "server_5xx_count": 0,
+      "privacy_leak_count": 0,
+      "error_rate_pct": 0.0,
+      "server_5xx_rate_pct": 0.0,
+      "latency_ms": {
+        "p50": 123.15,
+        "p95": 645.78
+      },
+      "response_body_bytes": {
+        "p50": 1632,
+        "max": 1632
+      },
+      "status_counts": {
+        "200": 7147
+      },
+      "request_error_types": {}
+    },
+    "search": {
+      "request_count": 7149,
+      "request_error_count": 0,
+      "server_5xx_count": 0,
+      "privacy_leak_count": 0,
+      "error_rate_pct": 0.0,
+      "server_5xx_rate_pct": 0.0,
+      "latency_ms": {
+        "p50": 131.44,
+        "p95": 637.07
+      },
+      "response_body_bytes": {
+        "p50": 718,
+        "max": 718
+      },
+      "status_counts": {
+        "200": 7149
+      },
+      "request_error_types": {}
+    }
+  },
+  "forum_degradation": {
+    "passed": true,
+    "home_http": 200,
+    "home_news_count": 2,
+    "home_topics_state": "unavailable",
+    "problem_http": 200,
+    "problem_uid": "Q-A",
+    "discussion_http": 503,
+    "discussion_error_code": "forum_unavailable"
+  }
+}

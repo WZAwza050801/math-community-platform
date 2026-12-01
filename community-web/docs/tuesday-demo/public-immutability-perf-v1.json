@@ -1,0 +1,70 @@
+{
+  "environment": "Windows; local PostgreSQL 17.12; same process; warm OS/database cache; sequential single client",
+  "dataset": "directly inserted synthetic projections, not real approvals or real cards",
+  "sampling": "one first request and three warmed requests per operation; service functions only, no HTTP",
+  "measurements": [
+    {
+      "published_snapshots": 100,
+      "search_no_match": {
+        "first_ms": 10.32,
+        "warm_ms": [
+          7.04,
+          6.83,
+          6.01
+        ],
+        "warm_median_ms": 6.83
+      },
+      "draw_ten": {
+        "first_ms": 6.97,
+        "warm_ms": [
+          6.3,
+          5.9,
+          5.51
+        ],
+        "warm_median_ms": 5.9
+      }
+    },
+    {
+      "published_snapshots": 1000,
+      "search_no_match": {
+        "first_ms": 52.4,
+        "warm_ms": [
+          47.54,
+          45.49,
+          44.2
+        ],
+        "warm_median_ms": 45.49
+      },
+      "draw_ten": {
+        "first_ms": 42.0,
+        "warm_ms": [
+          46.23,
+          45.56,
+          45.18
+        ],
+        "warm_median_ms": 45.56
+      }
+    },
+    {
+      "published_snapshots": 10000,
+      "search_no_match": {
+        "first_ms": 683.18,
+        "warm_ms": [
+          436.86,
+          464.61,
+          446.85
+        ],
+        "warm_median_ms": 446.85
+      },
+      "draw_ten": {
+        "first_ms": 444.52,
+        "warm_ms": [
+          417.14,
+          415.17,
+          420.58
+        ],
+        "warm_median_ms": 417.14
+      }
+    }
+  ]
+}

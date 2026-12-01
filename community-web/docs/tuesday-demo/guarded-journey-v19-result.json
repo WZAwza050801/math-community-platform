@@ -1,0 +1,88 @@
+{
+  "widths": [
+    {
+      "viewport": 1100,
+      "topic": 3,
+      "reply_floor": 2,
+      "pending_hidden": true,
+      "reviewer_source_link": true,
+      "member_candidate_blocked": true,
+      "quote_and_original": true,
+      "review_notification_to_floor": true,
+      "bookmark_and_follow": true,
+      "topic_activation": {
+        "method": "pointer"
+      },
+      "reply_activation": {
+        "method": "keyboard fallback after no POST",
+        "pointer_probe": {
+          "event": {
+            "submit": "not-fired",
+            "invalid": [],
+            "click": "not-fired"
+          },
+          "pointer": []
+        }
+      },
+      "dialogs": []
+    },
+    {
+      "viewport": 390,
+      "topic": 4,
+      "reply_floor": 2,
+      "pending_hidden": true,
+      "reviewer_source_link": true,
+      "member_candidate_blocked": true,
+      "quote_and_original": true,
+      "review_notification_to_floor": true,
+      "bookmark_and_follow": true,
+      "topic_activation": {
+        "method": "keyboard fallback after no POST",
+        "pointer_probe": {
+          "event": "not-fired",
+          "pointer": [
+            {
+              "type": "pointerdown",
+              "tag": "BUTTON",
+              "id": "",
+              "className": "",
+              "submit": true,
+              "x": 195,
+              "y": 826
+            },
+            {
+              "type": "pointerup",
+              "tag": "DIV",
+              "id": "",
+              "className": "editor-draft",
+              "submit": false,
+              "x": 195,
+              "y": 826
+            }
+          ]
+        }
+      },
+      "reply_activation": {
+        "method": "keyboard fallback after no POST",
+        "pointer_probe": {
+          "event": {
+            "submit": "not-fired",
+            "invalid": [],
+            "click": "not-fired"
+          },
+          "pointer": []
+        }
+      },
+      "dialogs": []
+    }
+  ],
+  "source_bundle": "verified-v53-restore-v2",
+  "mode": "isolated HTTPS, research-role guard enabled",
+  "source_sha256": {
+    "site_app/main.py": "ab358c9caefb15ad9ac6220c31e04b1e25fadd7ea0ed4b3cb76baa3fca55cdf2",
+    "site_app/internal_archive.py": "bff63b7e966c5f39fb5ab8ec0612a677d3c8c636ed2b75fd4d8ef732f6e39fe1",
+    "site_app/writes.py": "1d1abb2b6f0c4c898c515f8495a70015cadb8ac1eea1746696323826ff583d35",
+    "site_app/research_access_l184.py": "ee9ffa81aa9e304ba2d3bd2ef2b6ecd33a9ef21d4a38b9c619487eca5054209e",
+    "site_app/templates/problem.html": "dcca8b9c4b24c745f184e2d6a7d0903364723c8005a57f5d56952e303e07e9fd"
+  }
+}

@@ -1,0 +1,353 @@
+{
+  "checked_at_utc": "2026-11-30T00:00:23+00:00",
+  "environment": "local L184 v53 HTTPS demo; running process may predate current source",
+  "python": "3.13.1",
+  "candidate_uid": "op-2026-001622",
+  "candidate_is_approved_for_publication": false,
+  "observations": {
+    "guest": {
+      "problem_page": {
+        "status": 303,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "no-store"
+      },
+      "problem_api": {
+        "status": 401,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "no-store"
+      },
+      "problem_list_api": {
+        "status": 401,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "no-store"
+      },
+      "search_page": {
+        "status": 303,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "no-store"
+      },
+      "search_api": {
+        "status": 401,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "no-store"
+      },
+      "internal_index": {
+        "status": 303,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "no-store"
+      },
+      "editorial_draft": {
+        "status": 303,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "no-store"
+      },
+      "related_cards": {
+        "status": 303,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "no-store"
+      },
+      "discussion_api": {
+        "status": 401,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "no-store"
+      },
+      "home_page": {
+        "status": 303,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "no-store"
+      },
+      "source_page": {
+        "status": 303,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "no-store"
+      },
+      "source_api": {
+        "status": 401,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "no-store"
+      }
+    },
+    "member": {
+      "problem_page": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": true,
+        "contains_review_draft": true,
+        "cache_control": "private, no-store"
+      },
+      "problem_api": {
+        "status": 200,
+        "contains_reference_title": true,
+        "contains_reference_statement": true,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "problem_list_api": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "search_page": {
+        "status": 200,
+        "contains_reference_title": true,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "search_api": {
+        "status": 200,
+        "contains_reference_title": true,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "internal_index": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "editorial_draft": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": true,
+        "contains_review_draft": true,
+        "cache_control": "private, no-store"
+      },
+      "related_cards": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "discussion_api": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "home_page": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "source_page": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "source_api": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      }
+    },
+    "reviewer": {
+      "problem_page": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": true,
+        "contains_review_draft": true,
+        "cache_control": "private, no-store"
+      },
+      "problem_api": {
+        "status": 200,
+        "contains_reference_title": true,
+        "contains_reference_statement": true,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "problem_list_api": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "search_page": {
+        "status": 200,
+        "contains_reference_title": true,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "search_api": {
+        "status": 200,
+        "contains_reference_title": true,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "internal_index": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "editorial_draft": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": true,
+        "contains_review_draft": true,
+        "cache_control": "private, no-store"
+      },
+      "related_cards": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "discussion_api": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "home_page": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "source_page": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "source_api": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      }
+    },
+    "staff": {
+      "problem_page": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": true,
+        "contains_review_draft": true,
+        "cache_control": "private, no-store"
+      },
+      "problem_api": {
+        "status": 200,
+        "contains_reference_title": true,
+        "contains_reference_statement": true,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "problem_list_api": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "search_page": {
+        "status": 200,
+        "contains_reference_title": true,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "search_api": {
+        "status": 200,
+        "contains_reference_title": true,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "internal_index": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "editorial_draft": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": true,
+        "contains_review_draft": true,
+        "cache_control": "private, no-store"
+      },
+      "related_cards": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "discussion_api": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "home_page": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "source_page": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      },
+      "source_api": {
+        "status": 200,
+        "contains_reference_title": false,
+        "contains_reference_statement": false,
+        "contains_review_draft": false,
+        "cache_control": "private, no-store"
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+[Unit]
+Description=Verified SQLite backup for mathematics research staging
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Wholeworks/wanganan/math-research-platform/deploy/current/community-web
+ExecStart=/usr/bin/bash %h/Wholeworks/wanganan/math-research-platform/deploy/current/community-web/ops/staging/backup.sh
+UMask=0077
+NoNewPrivileges=yes
+CPUQuota=50%
+MemoryMax=512M

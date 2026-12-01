@@ -1,0 +1,162 @@
+[
+  {
+    "size": 100,
+    "viewer": "qiao-bei",
+    "window": false,
+    "floors": 98,
+    "permissionQueries": 97,
+    "allQueries": 101,
+    "medianMs": 9.283,
+    "digest": "2d564e91a129cd917edd0b3b39954301d50ff914d3fc24de8023bf15536d5ff9"
+  },
+  {
+    "size": 100,
+    "viewer": "qiao-bei",
+    "window": true,
+    "floors": 50,
+    "permissionQueries": 50,
+    "allQueries": 59,
+    "medianMs": 5.018,
+    "digest": "edee5480e9f52015a87534a9c26076db59db20dbb1fc7b3b0aea4410e4062aea"
+  },
+  {
+    "size": 100,
+    "viewer": "wei-wei",
+    "window": false,
+    "floors": 98,
+    "permissionQueries": 97,
+    "allQueries": 101,
+    "medianMs": 5.8,
+    "digest": "0d75617ed8c7568b51cd8275840b4fc682c6f6a3c03ed8b1499700972de2b444"
+  },
+  {
+    "size": 100,
+    "viewer": "wei-wei",
+    "window": true,
+    "floors": 50,
+    "permissionQueries": 50,
+    "allQueries": 59,
+    "medianMs": 3.422,
+    "digest": "2fef66870ad0a51421f969bd0aec83f6082e1605004547fc515506cce861300b"
+  },
+  {
+    "size": 100,
+    "viewer": "lin-an",
+    "window": false,
+    "floors": 98,
+    "permissionQueries": 0,
+    "allQueries": 4,
+    "medianMs": 8.729,
+    "digest": "2d564e91a129cd917edd0b3b39954301d50ff914d3fc24de8023bf15536d5ff9"
+  },
+  {
+    "size": 100,
+    "viewer": "lin-an",
+    "window": true,
+    "floors": 50,
+    "permissionQueries": 0,
+    "allQueries": 9,
+    "medianMs": 4.582,
+    "digest": "edee5480e9f52015a87534a9c26076db59db20dbb1fc7b3b0aea4410e4062aea"
+  },
+  {
+    "size": 100,
+    "viewer": "shen-yi",
+    "window": false,
+    "floors": 98,
+    "permissionQueries": 0,
+    "allQueries": 4,
+    "medianMs": 8.367,
+    "digest": "2d564e91a129cd917edd0b3b39954301d50ff914d3fc24de8023bf15536d5ff9"
+  },
+  {
+    "size": 100,
+    "viewer": "shen-yi",
+    "window": true,
+    "floors": 50,
+    "permissionQueries": 0,
+    "allQueries": 9,
+    "medianMs": 4.699,
+    "digest": "edee5480e9f52015a87534a9c26076db59db20dbb1fc7b3b0aea4410e4062aea"
+  },
+  {
+    "size": 1000,
+    "viewer": "qiao-bei",
+    "window": false,
+    "floors": 998,
+    "permissionQueries": 997,
+    "allQueries": 1001,
+    "medianMs": 91.081,
+    "digest": "a1fabce89b462f8181a4067c34f0cc18ee93f3bdc945fb7459c6cd1579b133ac"
+  },
+  {
+    "size": 1000,
+    "viewer": "qiao-bei",
+    "window": true,
+    "floors": 50,
+    "permissionQueries": 50,
+    "allQueries": 59,
+    "medianMs": 5.105,
+    "digest": "72e1165648ca5edc4cc727e5bd75492ba643af58a49ba6a5014ef1aac4cc8c29"
+  },
+  {
+    "size": 1000,
+    "viewer": "wei-wei",
+    "window": false,
+    "floors": 998,
+    "permissionQueries": 997,
+    "allQueries": 1001,
+    "medianMs": 134.871,
+    "digest": "580f45e2dbd6ef66042b891e4e3cc49270b061ac46d3b9344c7ad86e988fe220"
+  },
+  {
+    "size": 1000,
+    "viewer": "wei-wei",
+    "window": true,
+    "floors": 50,
+    "permissionQueries": 50,
+    "allQueries": 59,
+    "medianMs": 7.464,
+    "digest": "f83a650b4f150fb68fbb74721922ed26d3ece35221b71b0ea1a0ecdef9f67daf"
+  },
+  {
+    "size": 1000,
+    "viewer": "lin-an",
+    "window": false,
+    "floors": 998,
+    "permissionQueries": 0,
+    "allQueries": 4,
+    "medianMs": 83.841,
+    "digest": "a1fabce89b462f8181a4067c34f0cc18ee93f3bdc945fb7459c6cd1579b133ac"
+  },
+  {
+    "size": 1000,
+    "viewer": "lin-an",
+    "window": true,
+    "floors": 50,
+    "permissionQueries": 0,
+    "allQueries": 9,
+    "medianMs": 4.62,
+    "digest": "72e1165648ca5edc4cc727e5bd75492ba643af58a49ba6a5014ef1aac4cc8c29"
+  },
+  {
+    "size": 1000,
+    "viewer": "shen-yi",
+    "window": false,
+    "floors": 998,
+    "permissionQueries": 0,
+    "allQueries": 4,
+    "medianMs": 84.9,
+    "digest": "a1fabce89b462f8181a4067c34f0cc18ee93f3bdc945fb7459c6cd1579b133ac"
+  },
+  {
+    "size": 1000,
+    "viewer": "shen-yi",
+    "window": true,
+    "floors": 50,
+    "permissionQueries": 0,
+    "allQueries": 9,
+    "medianMs": 4.757,
+    "digest": "72e1165648ca5edc4cc727e5bd75492ba643af58a49ba6a5014ef1aac4cc8c29"
+  }
+]

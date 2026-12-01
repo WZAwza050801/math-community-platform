@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}申诉未提交 · 数学社区{% endblock %}
+{% block body %}
+<article class="reading">
+  <h1>申诉未提交</h1>
+  <p class="state error" role="alert">{{ message }}</p>
+  <p>请复制下面的理由，核对当前账号及已有申诉后再处理。处理决定：{{ decisionId }}</p>
+  <label for="preserved-appeal">本次填写的理由</label>
+  <textarea id="preserved-appeal" rows="10" readonly style="display:block; width:100%; box-sizing:border-box; font:inherit">{{ reason }}</textarea>
+  <p><a href="/account/reputation">返回风评与申诉</a></p>
+</article>
+{% endblock %}

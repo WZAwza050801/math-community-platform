@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}档案编辑 {{ item.problemUid }} · 数学社区{% endblock %}
+{% block body %}
+{% set draft = draft | default({}) %}
+<article class="reading">
+  <p class="crumb"><a href="/staff/problems">档案编辑</a> / {{ item.problemUid }}</p>
+  <h1>{{ item.title }}</h1>
+  <p class="state">{{ item.overallStatusLabel }}</p>
+  {% if message %}<p class="state">{{ message }}</p>{% endif %}
+  {% if discussionLinkSupported | default(false) %}
+  {% set linkDraft = linkDraft | default({}) %}
+  <h2>关联公开讨论</h2>
+  <p class="meta">将已编目的问题关联到原讨论楼层，保留已有链接。关联不代表数学结论已核验。</p>
+  <ul>
+    {% for link in item.discussions %}
+    <li><a href="{{ link.publicUrl }}">讨论 {{ link.topicId }} · 第 {{ link.postNumber }} 楼</a></li>
+    {% else %}<li class="empty">还没有公开讨论关联。</li>{% endfor %}
+  </ul>
+  <form class="stack" method="post" action="/staff/problems/{{ item.problemUid }}/discussion-links">
+    <input type="hidden" name="linkCsrf" value="{{ linkCsrf }}">
+    <label>讨论编号 <input name="topicId" inputmode="numeric" required value="{{ linkDraft.topicId | default('') }}"></label>
+    <label>原楼层 <input name="postNumber" inputmode="numeric" required value="{{ linkDraft.postNumber | default('') }}"></label>
+    <button type="submit">关联公开楼层</button>
+  </form>
+  {% set actionDraft = actionDraft | default({}) %}
+  <h3>核对已有的关联</h3>
+  {% for link in linkRows | default([]) %}
+  <form class="stack" method="post" action="/staff/problems/{{ item.problemUid }}/discussion-links/{{ link.topic_id }}/actions">
+    <p>讨论 {{ link.topic_id }} · 当前关联楼层 {{ link.post_number if link.post_number is not none else '未指定' }} · {{ '已撤回' if link.state == 'withdrawn' else '关联中' }} · 版本 {{ link.version }}</p>
+    <input type="hidden" name="linkCsrf" value="{{ linkCsrf }}">
+    <input type="hidden" name="intentId" value="{{ link.intent }}">
+    <input type="hidden" name="expectedVersion" value="{{ link.version }}">
+    <label>处理原因 <input name="reason" maxlength="500" required value="{{ actionDraft.reason | default('') if actionDraft.topicId == link.topic_id else '' }}"></label>
+    {% if link.state == 'visible' %}
+    <button type="submit" name="action" value="withdraw">撤回关联</button>
+    {% else %}
+    <button type="submit" name="action" value="restore">恢复关联</button>
+    <label>更正为楼层 <input name="postNumber" inputmode="numeric" value="{{ actionDraft.postNumber | default('') if actionDraft.topicId == link.topic_id else '' }}"></label>
+    <button type="submit" name="action" value="correct">更正楼层并恢复</button>
+    {% endif %}
+  </form>
+  {% endfor %}
+  {% if linkHistory | default([]) %}
+  <h3>关联处理记录</h3>
+  <ul>
+    {% for change in linkHistory %}
+    <li>讨论 {{ change.topic_id }} · {{ {'withdraw': '撤回', 'restore': '恢复', 'correct': '更正楼层'}.get(change.action, '处理') }} · 楼层 {{ change.old_post_number if change.old_post_number is not none else '未指定' }} → {{ change.new_post_number if change.new_post_number is not none else '未指定' }} · {{ change.actor_id }} · {{ change.created_at }} · {{ change.reason }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endif %}
+  <h2>已有事件</h2>
+  <ul>
+    {% for event in item.events %}
+    <li>{{ event.id }} {{ event.statementRef }} {{ event.sourceTitle }}</li>
+    {% else %}
+    <li class="empty">还没有公开事件。</li>
+    {% endfor %}
+  </ul>
+  <h2>追加证据</h2>
+  {% if evidenceChainSupported | default(false) %}
+  <form class="stack" method="post" action="/staff/problems/{{ item.problemUid }}/events">
+    <input type="hidden" name="intentId" value="{{ intent }}">
+    <label>类型
+      <select name="eventType">
+        <option value="author_claim" {% if draft.eventType == 'author_claim' %}selected{% endif %}>作者声明</option>
+        <option value="formal_verification" {% if draft.eventType == 'formal_verification' %}selected{% endif %}>形式化核验</option>
+        <option value="independent_review" {% if draft.eventType == 'independent_review' %}selected{% endif %}>独立评审</option>
+        <option value="paper_acceptance" {% if draft.eventType == 'paper_acceptance' %}selected{% endif %}>论文接收</option>
+        <option value="overall_verification" {% if draft.eventType == 'overall_verification' %}selected{% endif %}>总体核验</option>
+        <option value="retraction" {% if draft.eventType == 'retraction' %}selected{% endif %}>撤回</option>
+      </select>
+    </label>
+    <label>日期 <input name="occurredOn" required placeholder="2024 或 2026-11-24" value="{{ draft.occurredOn | default('') }}"></label>
+    <label>精度
+      <select name="datePrecision">
+        <option value="year" {% if draft.datePrecision == 'year' %}selected{% endif %}>只记年份</option>
+        <option value="month" {% if draft.datePrecision == 'month' %}selected{% endif %}>只记月份</option>
+        <option value="day" {% if draft.datePrecision == 'day' %}selected{% endif %}>精确到日</option>
+      </select>
+    </label>
+    <label>范围
+      <select name="scope">
+        <option value="special_case" {% if draft.scope == 'special_case' %}selected{% endif %}>特例</option>
+        <option value="overall" {% if draft.scope == 'overall' %}selected{% endif %}>原题总体</option>
+      </select>
+    </label>
+    <label>适用命题 <input name="statementRef" required value="{{ draft.statementRef | default('') }}"></label>
+    <label>记录核验状态
+      <select name="verificationStatus">
+        <option value="submitted" {% if draft.verificationStatus == 'submitted' %}selected{% endif %}>已提交，待核验</option>
+        <option value="accepted" {% if draft.verificationStatus == 'accepted' %}selected{% endif %}>已接纳</option>
+      </select>
+    </label>
+    <label>来源标题 <input name="sourceTitle" required value="{{ draft.sourceTitle | default('') }}"></label>
+    <label>来源地址 <input name="sourceHref" placeholder="/sources/source-01" value="{{ draft.sourceHref | default('') }}"></label>
+    <p class="meta">站内讨论证据请填写具体楼层，例如 /discussions/102#post-3；保存时记录当前楼层版本，正文变化后需重新核验。</p>
+    <label><input type="checkbox" name="affectsOverall" value="1" {% if draft.affectsOverall == '1' %}checked{% endif %}> 计入总体结论</label>
+    <label>总体核验的依据事件编号（多个用逗号分隔） <input name="basisEventIds" value="{{ draft.basisEventIds | default('') }}" placeholder="例如 E4,E5"></label>
+    <p class="meta">已接纳的总体核验须引用同题、原题总体范围、已接纳且仍有效的形式化核验、独立评审或论文接收记录；单篇作者声明不能作为依据。</p>
+    <label>更正所指向的事件 <input name="supersedesId" placeholder="E1" value="{{ draft.supersedesId | default('') }}"></label>
+    <button type="submit">记入时间线</button>
+  </form>
+  {% else %}
+  <p class="state">当前网站进程尚未加载最新的证据核验功能，请在方便时重启本地演示服务后再编辑。</p>
+  {% endif %}
+  <p><a href="/problems/{{ item.problemUid }}">查看公开档案</a></p>
+</article>
+{% endblock %}

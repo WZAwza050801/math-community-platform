@@ -1,0 +1,14 @@
+[
+  {
+    "viewport": 1100,
+    "research_search_and_review_form": true,
+    "public_quote_problem_and_export": true,
+    "staff_queues_and_candidate_denial": true
+  },
+  {
+    "viewport": 390,
+    "research_search_and_review_form": true,
+    "public_quote_problem_and_export": true,
+    "staff_queues_and_candidate_denial": true
+  }
+]

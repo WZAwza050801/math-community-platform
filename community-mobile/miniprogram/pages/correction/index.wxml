@@ -1,0 +1,35 @@
+<view class="wrap">
+  <view class="title">楼层更正</view>
+  <view wx:if="{{topicId && postNumber}}" class="meta">讨论 {{topicId}} · 第 {{postNumber}} 楼</view>
+  <view wx:if="{{message}}" class="{{done ? 'meta' : 'state'}}">{{message}}</view>
+  <button wx:if="{{!ready && topicId && postNumber}}" size="mini" bindtap="retryFloor">重新核对原楼</button>
+  <block wx:if="{{ready}}">
+    <view class="meta">需要预审时，原楼会保留，直到更正通过审核。</view>
+    <view class="field"><view class="meta">更正正文</view>
+      <textarea value="{{sourceMarkdown}}" data-field="sourceMarkdown" bindinput="edit" maxlength="50000" disabled="{{busy || submissionPending || done}}" />
+    </view>
+    <view class="field"><view class="meta">更正理由</view>
+      <textarea value="{{reason}}" data-field="reason" bindinput="edit" maxlength="500" disabled="{{busy || submissionPending || done}}" />
+    </view>
+    <button size="mini" bindtap="preview" disabled="{{previewLoading}}">{{previewLoading ? '预览中…' : '预览正文'}}</button>
+    <view wx:if="{{previewStatus}}" class="meta">{{previewStatus}}</view>
+    <block wx:for="{{preview}}" wx:for-item="content" wx:key="index">
+      <view wx:if="{{content.type === 'formula'}}" class="formula"><scroll-view wx:if="{{content.nodes}}" class="formula-scroll" scroll-x="{{true}}"><rich-text nodes="{{content.nodes}}" /></scroll-view><text wx:else selectable="{{true}}">{{content.text}}</text></view>
+      <view wx:elif="{{content.type === 'code'}}" class="code-block">{{content.text}}</view>
+      <view wx:else class="post-text"><rich-text wx:if="{{content.nodes}}" nodes="{{content.nodes}}" /><text wx:else selectable="{{true}}">{{content.text}}</text></view>
+    </block>
+    <button bindtap="submit" disabled="{{busy || done}}">{{busy ? '处理中…' : submissionPending ? '查询或重试上次提交' : done ? '已确认提交' : '提交更正'}}</button>
+    <button wx:if="{{hasDraft}}" size="mini" bindtap="discardDraft" disabled="{{busy}}">放弃本机草稿</button>
+  </block>
+  <button size="mini" bindtap="refreshHistory" disabled="{{historyState === 'loading'}}">查看我的更正记录</button>
+  <view wx:if="{{historyState === 'loading'}}" class="meta">正在读取…</view>
+  <view wx:elif="{{historyState === 'error'}}" class="state">记录暂不可用，请重试。</view>
+  <view wx:elif="{{historyState === 'ready' && !history.length}}" class="meta">还没有更正记录。</view>
+  <view wx:for="{{history}}" wx:key="correctionId" class="panel">
+    <view>讨论 {{item.topicId}} 第 {{item.postNumber}} 楼 · {{item.label}}</view>
+    <view class="meta">更正理由：{{item.reason}}</view>
+    <view wx:if="{{item.reviewReason}}" class="meta">审核说明：{{item.reviewReason}}</view>
+    <view wx:if="{{item.sourceMarkdown}}" class="post-text"><text selectable="{{true}}">{{item.sourceMarkdown}}</text></view>
+    <button size="mini" data-topic="{{item.topicId}}" data-floor="{{item.postNumber}}" bindtap="openFloor">查看原楼</button>
+  </view>
+</view>

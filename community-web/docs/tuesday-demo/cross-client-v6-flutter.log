@@ -1,0 +1,14 @@
+00:00 +0: loading D:/数学研究平台开发/_scratch/l184-v6-cross-client-v1/flutter/test/cross_client_v6_test.dart
+00:00 +0: attachment filter records old client limitation for guest
+00:00 +1: v6 mixed reading guest at 390.0
+00:01 +2: v6 mixed reading guest at 1100.0
+00:01 +3: attachment filter records old client limitation for pending
+00:01 +4: v6 mixed reading pending at 390.0
+00:01 +5: v6 mixed reading pending at 1100.0
+00:01 +6: attachment filter records old client limitation for author
+00:01 +7: v6 mixed reading author at 390.0
+00:01 +8: v6 mixed reading author at 1100.0
+00:02 +9: attachment filter records old client limitation for unlocked
+00:02 +10: v6 mixed reading unlocked at 390.0
+00:02 +11: v6 mixed reading unlocked at 1100.0
+00:02 +12: All tests passed!

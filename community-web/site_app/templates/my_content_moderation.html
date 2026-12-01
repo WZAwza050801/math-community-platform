@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}我的处理记录 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}{% endblock %}
+{% block body %}
+{% set private_label = '我的处理记录' %}{% set private_reopen = '/account/moderation-actions' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <p><a href="/account">返回我的</a></p>
+  <h1 tabindex="-1">我的处理记录</h1>
+  <p>这里只显示与你发表的主题或回复有关的撤下及恢复记录，详情仅本人和站务可见。</p>
+  {% for item in items %}
+  <section><h2>讨论 {{ item.topicId }}{% if item.postNumber %} · 第 {{ item.postNumber }} 楼{% endif %}</h2>
+    <p>{{ {'withdraw_topic':'主题撤下','restore_topic':'主题恢复','withdraw':'回复撤下','restore':'回复恢复'}.get(item.action, item.action) }} · {{ item.createdAt }}</p>
+    <p>理由：{{ item.reason }}</p></section>
+  {% else %}<p class="empty">暂无处理记录。</p>{% endfor %}
+</article>
+{% endblock %}

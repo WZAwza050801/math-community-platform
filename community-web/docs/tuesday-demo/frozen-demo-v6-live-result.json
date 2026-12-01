@@ -1,0 +1,26 @@
+{
+  "roles": {
+    "reviewer": "passed",
+    "reader": "passed",
+    "staff": "passed"
+  },
+  "browser": [
+    {
+      "width": 1100,
+      "topic_id": 3,
+      "pending_review": true,
+      "auto_link": true,
+      "return_link": true,
+      "keyboard_fallback": true
+    },
+    {
+      "width": 390,
+      "topic_id": 4,
+      "pending_review": true,
+      "auto_link": true,
+      "return_link": true,
+      "keyboard_fallback": true
+    }
+  ],
+  "synthetic_writes": true
+}

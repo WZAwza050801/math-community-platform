@@ -1,0 +1,18 @@
+<view class="wrap">
+  <view class="title">举报第 {{postNumber}} 楼</view>
+  <view class="meta">举报只进入站务队列，不会改变风评。数学上的质疑请用引用回复。</view>
+  <view class="meta">未提交草稿和结果未确认的举报保存在本机，草稿需要主动提交。</view>
+  <view wx:if="{{message}}" class="{{ok ? 'meta' : 'state'}}">{{message}}</view>
+  <button wx:if="{{storageReadFailed}}" bindtap="retryStorage">重试读取本机记录</button>
+  <view class="row" data-code="abuse" bindtap="choose">辱骂或人身攻击</view>
+  <view class="row" data-code="spam" bindtap="choose">垃圾信息</view>
+  <view class="row" data-code="unverified-batch" bindtap="choose">未核实的批量内容</view>
+  <view class="meta">已选：{{ruleCode || "未选"}}</view>
+  <view class="field">
+    <view class="meta">说明</view>
+    <textarea value="{{note}}" data-field="note" bindinput="edit" disabled="{{submitting || submissionPending || storageCorrupt || draftCorrupt || storageReadFailed || ok}}" />
+  </view>
+  <button bindtap="submit" disabled="{{submitting || storageCorrupt || storageReadFailed || (!submissionPending && draftCorrupt) || ok}}">{{submitting ? '提交中…' : submissionPending ? '确认上次举报' : ok ? '已提交' : '提交举报'}}</button>
+  <button wx:if="{{!submissionPending && (ruleCode || note || draftCorrupt || draftSaveFailed)}}" bindtap="discardDraft" disabled="{{submitting}}">清除未提交草稿</button>
+  <button wx:if="{{submissionPending || storageCorrupt}}" bindtap="discard" disabled="{{submitting}}">清除本机举报记录</button>
+</view>

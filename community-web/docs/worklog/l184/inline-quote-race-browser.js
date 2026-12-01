@@ -1,0 +1,33 @@
+async page => {
+  const base = 'http://127.0.0.1:18962', browser = page.context().browser();
+  const context = await browser.newContext({viewport: {width: 390, height: 844}}), p = await context.newPage();
+  await p.goto(base + '/login?next=%2Fdiscussions%2F102%2Freply');
+  await p.locator('form[action="/login"] [name=email]').fill('qiao.bei@outside.example');
+  await p.locator('form[action="/login"] [name=password]').fill('fixture-password');
+  await p.locator('form[action="/login"]').getByRole('button', {name: '登录'}).click();
+  await p.waitForURL('**/discussions/102/reply');
+  const input = p.locator('textarea[name=sourceMarkdown]');
+  await input.fill('核对期间继续输入');
+  await input.evaluate(el => {el.focus(); el.setSelectionRange(2, 2);});
+  await p.locator('[data-inline-quote-menu] summary').click();
+  await p.locator('[data-inline-quote-url]').fill('/discussions/102?postNumber=2#post-2');
+  await p.route('**/post-window?*', async route => {await new Promise(resolve => setTimeout(resolve, 800)); await route.continue();});
+  await p.locator('[data-inline-quote-insert]').click();
+  await input.fill('核对期间继续输入和修改');
+  await p.locator('[data-inline-quote-status]').getByText('正文、光标或链接已变化，请重新选择位置后插入。').waitFor();
+  if ((await input.inputValue()) !== '核对期间继续输入和修改') throw new Error('stale insert changed text');
+  await p.unroute('**/post-window?*');
+  await input.fill('https://example.org');
+  await input.evaluate(el => {el.focus(); el.setSelectionRange(el.value.length, el.value.length);});
+  await p.locator('[data-inline-quote-insert]').click();
+  await p.waitForFunction(() => document.querySelector('textarea[name=sourceMarkdown]').value.includes(' :floor[102:2:1]:'));
+  await p.getByRole('button', {name: '整篇预览'}).click();
+  await p.locator('[data-preview-output] a[href="/discussions/102?postNumber=2#post-2"]').waitFor();
+  await p.goto(base + '/discussions/102/reply?postNumber=2');
+  await p.getByRole('heading', {name: '引用第 2 楼'}).waitFor();
+  if (!(await p.locator('[data-inline-quote-menu]').isVisible())) throw new Error('quote reply lacks toolbar');
+  await p.goto(base + '/communities/number-theory/compose');
+  if (!(await p.locator('[data-inline-quote-menu]').isVisible())) throw new Error('topic lacks toolbar');
+  await context.close();
+  return {browser: browser.browserType().name(), delayedRequest: 'keeps changed text', quoteReply: true, newTopic: true};
+}

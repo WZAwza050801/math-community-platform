@@ -1,0 +1,17 @@
+<view class="wrap">
+  <view class="title">社区账号</view>
+  <view class="meta">微信 AppID 尚未提供，这里使用与网页相同的邮箱账号。取消后回到原来的页面。</view>
+  <view wx:if="{{message}}" class="state">{{message}}</view>
+  <view class="field">
+    <view class="meta">邮箱</view>
+    <input value="{{email}}" data-field="email" bindinput="edit" />
+  </view>
+  <view class="field">
+    <view class="meta">密码</view>
+    <input password="true" value="{{password}}" data-field="password" bindinput="edit" />
+  </view>
+  <view class="row" bindtap="submit">登录</view>
+  <view class="row" bindtap="goRegister">注册</view>
+  <view class="row" bindtap="goVerify">填写验证码</view>
+  <view class="row" bindtap="cancel">取消并返回</view>
+</view>

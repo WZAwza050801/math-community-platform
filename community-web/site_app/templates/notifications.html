@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}通知 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}{% endblock %}
+{% block body %}
+{% set private_label = '通知' %}{% set private_reopen = '/account/notifications' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading private-list" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <p class="crumb"><a href="/account">我的</a></p>
+  <h1 tabindex="-1">站内通知</h1>
+  {% if message %}<p class="state error">{{ message }}</p>{% endif %}
+  <nav class="notification-filters" aria-label="通知类型">
+    {% for value, label in [('all','全部'),('reply','回复'),('mention','提及'),('review','审核'),('system','系统')] %}
+    <a href="?kind={{ value }}&amp;unread={{ unread | default('0') }}" {% if kind | default('all') == value %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+    <a href="?kind={{ kind | default('all') }}&amp;unread={{ '0' if unread | default('0') == '1' else '1' }}">{{ '显示全部' if unread | default('0') == '1' else '只看未读' }}</a>
+  </nav>
+  {% for item in items %}
+  <section>
+    <p>{{ item.body }}{% if item.read %} · 已读{% else %} · 未读{% endif %}</p>
+    {% if item.kind == 'review' %}
+    <p><a href="{{ item.pageHref }}">{{ item.pageLabel }}</a></p>
+    {% elif item.topicId and item.postNumber %}
+    <p><a href="{{ item.pageHref | default('/discussions/' ~ item.topicId ~ '#post-' ~ item.postNumber) }}">打开第 {{ item.postNumber }} 楼</a></p>
+    {% endif %}
+    {% if not item.read %}
+    <form method="post" action="/account/notifications/{{ item.id }}/read" data-notification-read>
+      <input type="hidden" name="csrf" value="{{ csrf | default('') }}">
+      <button type="submit">{{ '标为已读并打开' if item.kind == 'review' or (item.topicId and item.postNumber) else '标为已读' }}</button>
+    </form>
+    {% endif %}
+  </section>
+  {% else %}
+  {% if not message %}<p class="empty">{% if unread | default('0') == '1' %}当前筛选条件下没有未读通知。{% elif kind | default('all') != 'all' %}当前筛选条件下没有通知。{% else %}还没有通知。{% endif %}</p>{% endif %}
+  {% endfor %}
+  {% if nextAfter %}<p><a href="?kind={{ kind }}&amp;unread={{ unread }}&amp;after={{ nextAfter }}">更早的通知</a></p>{% endif %}
+</article>
+{% endblock %}

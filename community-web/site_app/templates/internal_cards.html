@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}内部题卡索引 · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/vendor/katex/katex.min.css"><link rel="stylesheet" href="/static/problem-page.css"><script defer src="/static/vendor/katex/katex.min.js"></script><script defer src="/static/problem-math.js?v=ff654ec8127f"></script>{% endblock %}
+{% block body %}
+<div class="problem-page problem-list-page">
+  <p class="problem-breadcrumb"><a href="/problems">内部研究索引</a> / 题卡</p>
+  <header class="problem-header"><div class="problem-eyebrow">RESEARCH INDEX / CARD INDEX</div><h1>内部题卡索引</h1>
+    <p class="problem-list-intro">{{ '仅供学院内测核对' if request.app.state.research_access_mode == 'campus' else '仅供本机研究核对' }}；未归并题卡不是独立规范问题，也不代表已确认开放。</p>
+  </header>
+  <div class="problem-list-shell">
+    <div class="problem-list-heading"><div><h2>{{ '未归并题卡' if unlinked else '题卡记录' }}</h2><p class="problem-list-intro">共 {{ total }} 条{% if canonical %} · 规范编号 {{ canonical }}{% endif %}</p></div>
+      {% if not card_issue %}<a href="/internal/cards?{% if not unlinked %}unlinked=1&amp;{% endif %}{% if card_query %}q={{ card_query | urlencode }}&amp;{% endif %}{% if card_msc %}msc={{ card_msc | urlencode }}{% endif %}">{{ '查看全部题卡' if unlinked else '仅看未归并题卡' }}</a>{% endif %}
+    </div>
+    <form class="internal-card-search" method="get" action="/internal/cards">
+      {% if unlinked %}<input type="hidden" name="unlinked" value="1">{% endif %}
+      {% if canonical %}<input type="hidden" name="canonical" value="{{ canonical }}">{% endif %}
+      <label>按题卡编号、来源或陈述查找 <input name="q" value="{{ card_query }}" maxlength="160"></label>{% if metadata_configured %}<label>MSC 分类代码 <input name="msc" value="{{ card_msc }}" maxlength="12" placeholder="如 11 或 11M32"></label>{% endif %}{% if card_scan_configured %}<label>排版检查 <select name="issue"><option value="">全部</option>{% for value, label in [('any','有自动检查提示'),('math','公式排版提示'),('syntax','定界符待核对'),('bare','疑似裸 LaTeX 命令'),('format','格式或控制字符'),('raw','尚无匹配阅读稿'),('unscanned','当前内容待扫描')] %}<option value="{{ value }}"{% if card_issue == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endif %}<button type="submit">查找</button>
+    </form>
+    {% if card_msc %}<p class="meta">按原题卡主分类或次分类筛选；原文已变化的题卡不会使用旧分类。</p>{% endif %}
+    {% if card_issue %}<p class="meta">只筛选未归并题卡，按当前原文和阅读稿版本匹配自动扫描；提示是审校线索，不代表数学审核结论。</p>{% endif %}
+    {% if drafts_unavailable %}<p class="problem-notice">阅读稿标题暂不可用，以下显示来源标题。</p>{% endif %}
+    <ul class="problem-list">
+      {% for item in items %}<li><div><span class="problem-list-id">{{ item.id }}</span><a href="/internal/cards/{{ item.id | urlencode }}" data-problem-math>{{ item.display_title or '来源待核对' }}</a>{% if item.draft_label %}<span class="problem-muted">{{ item.draft_label }}</span>{% endif %}<span class="problem-card-preview" data-problem-math>{{ item.preview }}{% if item.preview | length == 180 %}…{% endif %}</span><span class="problem-muted">{% if item.card_msc %}题卡主分类：{{ item.card_msc }} · {% endif %}原库类型：{{ {'open_problem':'外部问题记录', 'real_open':'开放问题', 'solved_in_paper':'论文中解决', 'background_open':'背景中的开放问题', 'future_application':'未来应用方向', 'method_obstruction':'方法障碍', 'uncertain':'类型待核对'}.get(item.label, item.label or '未记录') }} · {{ '原库分类' if item.paper_status == 'external_open' else '论文时点' }}：{{ {'open_at_paper_time':'论文发表时开放', 'solved_in_paper':'论文中解决', 'background_known_open':'背景中记为开放', 'not_a_proposition':'非独立命题', 'external_open':'归类为开放（待核对）'}.get(item.paper_status, item.paper_status or '未记录') }}{% if item.flagged %} · 需人工复核{% endif %}</span></div><span class="problem-list-status">{{ '已关联' if item.canonical_uid else '未归并' }}</span></li>
+      {% else %}<li>没有符合条件的题卡。</li>{% endfor %}
+    </ul>
+    <nav class="problem-list-more" aria-label="题卡翻页">
+      {% if prev_offset is not none %}<a href="?offset={{ prev_offset }}{% if unlinked %}&amp;unlinked=1{% endif %}{% if canonical %}&amp;canonical={{ canonical | urlencode }}{% endif %}{% if card_query %}&amp;q={{ card_query | urlencode }}{% endif %}{% if card_msc %}&amp;msc={{ card_msc | urlencode }}{% endif %}{% if card_issue %}&amp;issue={{ card_issue | urlencode }}{% endif %}">上一页</a>{% endif %}
+      {% if next_offset is not none %}<a href="?offset={{ next_offset }}{% if unlinked %}&amp;unlinked=1{% endif %}{% if canonical %}&amp;canonical={{ canonical | urlencode }}{% endif %}{% if card_query %}&amp;q={{ card_query | urlencode }}{% endif %}{% if card_msc %}&amp;msc={{ card_msc | urlencode }}{% endif %}{% if card_issue %}&amp;issue={{ card_issue | urlencode }}{% endif %}">下一页</a>{% endif %}
+    </nav>
+  </div>
+</div>
+{% endblock %}

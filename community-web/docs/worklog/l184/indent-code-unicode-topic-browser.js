@@ -1,0 +1,58 @@
+async page => {
+  const browser = page.context().browser(), base = 'http://127.0.0.1:18939', results = [];
+  for (const width of [1100, 390]) {
+    const context = await browser.newContext({viewport: {width, height: 844}}), p = await context.newPage();
+    await p.goto(base + '/login?next=%2Fcommunities%2Fnumber-theory%2Fcompose');
+    await p.locator('form[action="/login"] [name=email]').fill('lin.an@campus.example');
+    await p.locator('form[action="/login"] [name=password]').fill('fixture-password');
+    await p.locator('form[action="/login"]').getByRole('button', {name: '登录'}).click();
+    await p.waitForURL('**/communities/number-theory/compose');
+    const title = `缩进代码主题 ${browser.browserType().name()} ${width}`;
+    const original = '    $$TOPIC-LITERAL$$\n    \\(notmath\\)\n\n公式 \\(x+1\\)';
+    const revised = '前文\u2028续行\n\n    $$TOPIC-REVISED$$\n    \\(notmath\\)\n\n公式 \\(x+1\\)';
+    await p.locator('input[name=title]').fill(title);
+    await p.locator('textarea[name=sourceMarkdown]').fill(original);
+    await p.getByRole('button', {name: '整篇预览'}).click();
+    await p.locator('[data-preview-output] pre.code-block').waitFor({state: 'visible'});
+    await p.getByRole('button', {name: '返回编辑'}).click();
+    await p.getByRole('button', {name: '提交主题'}).click();
+    await p.waitForURL(/\/account\/posts/);
+    const staffContext = await browser.newContext({viewport: {width, height: 844}}), staff = await staffContext.newPage();
+    await staff.goto(base + '/login?next=%2Fstaff%2Ftopics');
+    await staff.locator('form[action="/login"] [name=email]').fill('s1@campus.example');
+    await staff.locator('form[action="/login"] [name=password]').fill('fixture-password');
+    await staff.locator('form[action="/login"]').getByRole('button', {name: '登录'}).click();
+    await staff.waitForURL('**/staff/topics');
+    let section = staff.locator('section').filter({has: staff.getByRole('heading', {name: title})});
+    if (!(await section.locator('pre.code-block').textContent()).includes('$$TOPIC-LITERAL$$')) throw new Error('pending code changed');
+    const action = await section.locator('form').getAttribute('action');
+    const topic = Number(action.split('/')[3]);
+    await section.locator('textarea[name=reason]').fill('补充说明');
+    await section.getByRole('button', {name: '退回修改'}).click();
+    await staff.waitForURL('**/staff/topics');
+    await p.reload();
+    const row = p.locator('li').filter({hasText: title});
+    const editor = row.locator('textarea[name=sourceMarkdown]');
+    if ((await editor.inputValue()).replace(/\r\n/g, '\n') !== original) throw new Error('returned source changed');
+    await editor.fill(revised);
+    await row.getByRole('button', {name: '重新提交'}).click();
+    await p.waitForURL(/\/account\/posts/);
+    await staff.reload();
+    section = staff.locator('section').filter({has: staff.getByRole('heading', {name: title})});
+    if (!(await section.locator('pre.code-block').textContent()).includes('$$TOPIC-REVISED$$')) throw new Error('revision code changed');
+    await section.locator('textarea[name=reason]').fill('复核通过');
+    await section.getByRole('button', {name: '通过', exact: true}).click();
+    await staff.waitForURL('**/staff/topics');
+    await p.goto(base + '/discussions/' + topic);
+    const opening = p.locator('#post-1');
+    if ((await opening.locator('pre.code-block').count()) !== 1 || (await opening.locator('.formula-scroll').count()) !== 1) throw new Error('published code/math mismatch');
+    const response = await context.request.get(base + '/api/v1/discussions/' + topic);
+    const post = (await response.json()).posts.find(item => item.postNumber === 1);
+    if (!post || post.sourceMarkdown.replace(/\r\n/g, '\n') !== revised || !post.blocks.some(block => block.type === 'code')) throw new Error('published source mismatch');
+    await p.screenshot({path: `docs/worklog/l184/indent-code-unicode-topic-${browser.browserType().name()}-${width}.png`});
+    results.push({width, topic, submitted: true, returned: true, revised: true, approved: true});
+    await staffContext.close();
+    await context.close();
+  }
+  return results;
+}

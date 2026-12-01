@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "topic_kind.html" import topic_kind %}
+{% from "research_contribution_kind.html" import research_kind %}
+{% block title %}{{ item.name }} · 数学社区{% endblock %}
+{% block body %}
+{% set kind = kind | default('all') %}
+{% set hasCursor = hasCursor | default(false) %}
+{% set nextHref = nextHref | default(none) %}
+<div class="wrap reading">
+  <p class="crumb"><a href="/communities">专题</a> / {{ item.name }}</p>
+  <div class="thread-head">
+    <h1>{{ item.name }}</h1>
+    <p>{{ item.description }}</p>
+    <p class="meta">公开主题 {{ item.topicCount }}</p>
+    {% if followAvailable | default(false) %}
+    {% if followState %}<form action="/communities/{{ item.slug }}/follow" method="post">
+      <input type="hidden" name="csrf" value="{{ followState.csrf }}">
+      <input type="hidden" name="action" value="{{ 'unfollow' if followState.following else 'follow' }}">
+      <button type="submit">{{ '取消关注专题' if followState.following else '关注专题' }}</button>
+    </form>{% else %}<p><a href="/login?next=/communities/{{ item.slug }}">登录后关注专题</a></p>{% endif %}
+    {% endif %}
+    <p><a href="/communities/{{ item.slug }}/compose">在这个专题发表主题</a></p>
+    <p class="mode">
+      <a href="/communities/{{ item.slug }}?sort=new{% if kind != 'all' %}&amp;kind={{ kind | urlencode }}{% endif %}" {% if sort == "new" %}aria-current="page"{% endif %}>最新</a>
+      <a href="/communities/{{ item.slug }}?sort=activity{% if kind != 'all' %}&amp;kind={{ kind | urlencode }}{% endif %}" {% if sort == "activity" %}aria-current="page"{% endif %}>最近活动</a>
+    </p>
+    <form method="get" action="/communities/{{ item.slug }}">
+      <input type="hidden" name="sort" value="{{ sort }}">
+      <label>主题类型 <select name="kind">
+        {% for value, label in [('all', '全部类型'), ('discussion', '普通讨论'), ('proof_attempt', '证明尝试'), ('new_question', '新问题'), ('unlabeled', '未标注')] %}
+        <option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select></label>
+      <button type="submit">筛选</button>
+    </form>
+  </div>
+  {% if item.topicsState == 'expired' %}
+  <p class="state error">列表已更新，请<a href="{{ refreshHref }}">刷新列表</a>。</p>
+  {% elif item.topicsState != "ok" %}
+  <p class="state error">讨论暂时不能核对。<a href="">重试</a></p>
+  {% elif item.empty or (hasCursor and not item["items"]) %}
+  <p class="state empty">{% if nextHref %}本段内容已不可见，可以继续查看下一页。{% elif hasCursor %}没有更多主题。{% elif kind != 'all' %}该类型暂无公开主题。{% else %}这个专题还没有公开主题。{% endif %}</p>
+  <p><a href="/communities">返回专题目录</a></p>
+  {% else %}
+  <div class="topic-table" data-list-content>
+    {% if item.pinned and not hasCursor %}
+    {% for topic in item.pinned %}
+    <div class="topic-row" data-topic-id="{{ topic.id }}">
+      <a class="title-link" href="/discussions/{{ topic.id }}?window=1">{{ topic.title }}</a>{% if topic.topicKind %} <span class="meta">{{ topic_kind(topic.topicKind) }}</span>{% endif %}{% if topic.researchContributionKind %} <span class="meta">{{ research_kind(topic.researchContributionKind) }}</span>{% endif %}
+      <a class="side" href="/communities/{{ item.slug }}">置顶 · {{ item.name }}</a>
+    </div>
+    {% endfor %}
+    {% endif %}
+    {% for topic in item["items"] %}
+    <div class="topic-row" data-topic-id="{{ topic.id }}">
+      <a class="title-link" href="/discussions/{{ topic.id }}?window=1">{{ topic.title }}</a>{% if topic.topicKind %} <span class="meta">{{ topic_kind(topic.topicKind) }}</span>{% endif %}{% if topic.researchContributionKind %} <span class="meta">{{ research_kind(topic.researchContributionKind) }}</span>{% endif %}
+      <a class="side" href="/communities/{{ item.slug }}">{{ item.name }}</a>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if nextHref %}<p><a href="{{ nextHref }}" data-community-next data-list-more>下一页</a> <span role="status" aria-live="polite" data-list-status></span></p><script defer src="/static/list-more.js?v=l184-bd"></script>{% elif item['items'] or (item.pinned and not hasCursor) %}<p class="meta">没有更多了。</p>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+.help-page { max-width: 68rem; }
+html:not([data-color-scheme="dark"]) .help-page { --cyan-deep: #00657b; --muted: #56616b; }
+.help-heading { border-bottom: 2px solid var(--line); padding-bottom: 1rem; }
+.help-heading h1 { margin: .2rem 0; }
+.help-heading p { color: var(--muted); margin: .25rem 0; }
+.help-layout { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 2rem; padding-top: 1.25rem; }
+.help-nav h2 { font-size: 1rem; margin: 0 0 .5rem; }
+.help-nav ul { list-style: none; padding: 0; margin: 0; }
+.help-nav li { margin: .4rem 0; }
+.help-content { background: var(--panel); padding: .25rem 1.5rem; }
+.help-content section { padding: .8rem 0; border-bottom: 1px solid var(--line); scroll-margin-top: 1rem; }
+.help-content section:last-child { border-bottom: 0; }
+.help-content h2 { margin: .2rem 0; font-size: 1.2rem; }
+.help-content p { margin: .6rem 0; }
+.help-content code { overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .help-layout { grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+  .help-nav ul { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+  .help-nav li { margin: 0; }
+  .help-content { padding: .25rem 1rem; }
+}

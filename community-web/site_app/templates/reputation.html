@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}风评 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}{% endblock %}
+{% block body %}
+{% set private_label = '风评与申诉' %}{% set private_reopen = '/account/reputation' %}{% set private_draft_recovery = true %}
+{% include "_private_session_status.html" %}
+<article class="reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <p class="crumb"><a href="/account">我的</a></p>
+  <h1 tabindex="-1">风评与申诉</h1>
+  <p>公开等级是「{{ reputation.publicTrustLevel }}」。净分 {{ reputation.netPoints }}，只有你和有权限的站务能看到理由。</p>
+  {% if message %}<p class="state error">{{ message }}</p>{% endif %}
+  {% set appeal_labels = {'none': '未提交', 'open': '待复核', 'upheld': '已维持原决定', 'reversed': '已撤销原决定', 'adjusted': '已调整扣分'} %}
+  {% for entry in reputation.entries %}
+  <section>
+    <p>{{ entry.createdAt }}，分值 {{ entry.pointsDelta }}，申诉 {{ appeal_labels.get(entry.appealState, '状态待核对') }}</p>
+    {% if entry.appealState == 'adjusted' %}<p>复核后本条分值：{{ entry.effectivePointsDelta }}（原分值保留于上方）。</p>{% endif %}
+    <p>{{ entry.reason }}</p>
+    {% if entry.restrictionKind == 'posting' and entry.restrictionActive is defined %}
+    <p>{% if entry.restrictionEnforced is defined and not entry.restrictionEnforced %}历史记录，未执行发表限制{% elif entry.restrictionActive %}发表限制生效中{% else %}本条发表限制已结束{% endif %}{% if entry.restrictionEnforced is not defined or entry.restrictionEnforced %}{% if entry.expiresAt %}；截止时间：{{ entry.expiresAt }}{% else %}；无预设截止时间{% endif %}{% endif %}。</p>
+    {% endif %}
+    {% if entry.reviewReason %}<p>复核理由：{{ entry.reviewReason }}</p>{% endif %}
+    {% if entry.appealState == "none" %}
+    {% if appealCsrfSupported | default(false) and appealCsrf | default('') %}
+    <form class="stack" method="post" action="/account/appeals">
+      <input type="hidden" name="appealCsrf" value="{{ appealCsrf }}">
+      <input type="hidden" name="decisionId" value="{{ entry.decisionId }}">
+      <label>申诉理由 <textarea name="reason" required></textarea></label>
+      <button type="submit">提交申诉</button>
+    </form>
+    {% else %}
+    <p class="state error">当前服务尚未加载申诉保护，请保存当前内容后重启本机演示。</p>
+    {% endif %}
+    {% endif %}
+  </section>
+  {% else %}
+  <p class="empty">还没有风评记录。</p>
+  {% endfor %}
+</article>
+{% endblock %}

@@ -1,0 +1,22 @@
+:root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+body { margin: 0; background: #eef1f3; color: #18232b; }
+header { background: #28a4bd; color: white; padding: .75rem 1rem; display: flex; gap: 1rem; align-items: baseline; }
+header a { color: white; font-weight: 700; }
+h1 { font-size: 1.15rem; margin: 0; }
+main { max-width: 1100px; margin: auto; padding: 1rem; }
+.filename { overflow-wrap: anywhere; font-weight: 600; margin: 0 0 .5rem; }
+.status { min-height: 1.5em; margin: .5rem 0; }
+.controls { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin-bottom: .75rem; }
+button, .controls a { font: inherit; border-radius: .45rem; padding: .45rem .8rem; }
+button { color: white; background: #147f96; border: 1px solid #147f96; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+.controls a { color: #086b80; }
+:focus-visible { outline: 3px solid #e6a919; outline-offset: 2px; }
+.page { overflow: auto; text-align: center; min-height: 12rem; }
+.pdf-sheet { position: relative; margin: auto; }
+[data-pdf-sensitive][hidden] { display: none; }
+canvas { display: block; background: white; box-shadow: 0 1px 6px #0003; }
+@media (prefers-color-scheme: dark) {
+  body { background: #17232b; color: #ecf4f7; }
+  .controls a { color: #7bd5e5; }
+}

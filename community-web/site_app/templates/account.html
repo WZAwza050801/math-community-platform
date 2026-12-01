@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}我的 · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/account.css">{% include "_private_session_head.html" %}<script defer src="/static/recent-reading.js"></script>{% endblock %}
+{% block body %}
+{% set private_label = '个人中心' %}{% set private_reopen = '/account' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading account-home">
+  <header class="account-home__intro" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}" data-private-hidden-label="账号信息和账号操作">
+    <p class="account-home__eyebrow">我的社区</p>
+    <h1 tabindex="-1">{{ viewer.nickname }}</h1>
+    <p class="meta">@{{ viewer.handle }} · {% if viewer.emailVerified %}邮箱已验证{% else %}邮箱尚未验证，暂不能发帖{% endif %}</p>
+    <a href="/users/{{ viewer.handle | urlencode }}">查看公开资料</a>
+  </header>
+  <nav class="account-home__groups" aria-label="个人中心" data-private-session-part>
+    <section aria-labelledby="account-writing">
+      <h2 id="account-writing">我的内容</h2>
+      <ul>
+        <li><a href="/account/posts">我的发表</a></li>
+        {% if correctionSupported | default(false) %}<li><a href="/account/corrections">我的楼层更正</a></li>{% endif %}
+        {% if bookmarksSupported | default(false) %}<li><a href="/account/bookmarks">我的收藏</a></li>{% endif %}
+        {% if followingSupported | default(false) %}<li><a href="/account/following">关注动态</a></li>{% endif %}
+        <li><a href="/communities">选择专题发表主题</a></li>
+        {% if viewer.emailVerified %}<li><a href="/account/news">投稿新闻</a></li>{% endif %}
+      </ul>
+    </section>
+    <section aria-labelledby="account-messages">
+      <h2 id="account-messages">消息与反馈</h2>
+      <ul>
+        <li><a href="/account/notifications">站内通知{% if unread %}（{{ unread }} 条未读）{% endif %}</a></li>
+        <li><a href="/account/reports">我的举报</a></li>
+        <li><a href="/account/moderation-actions">我的处理记录</a></li>
+        <li><a href="/account/reputation">风评与申诉</a></li>
+      </ul>
+    </section>
+    <section aria-labelledby="account-settings">
+      <h2 id="account-settings">资料与账号</h2>
+      <ul>
+        <li><a href="/account/profile">资料设置</a></li>
+        <li><a href="/account/blocks">屏蔽管理</a></li>
+        <li><a href="/account/export">导出本人数据</a></li>
+        <li><a href="/help">使用帮助</a></li>
+        <li><a href="/account/closure">注销社区账号</a></li>
+      </ul>
+    </section>
+    {% if "news_editor" in viewer.roles or "archive_editor" in viewer.roles %}
+    <section aria-labelledby="account-editor">
+      <h2 id="account-editor">编辑工作</h2>
+      <ul>
+        {% if "news_editor" in viewer.roles %}<li><a href="/staff/news">新闻编辑</a></li>{% endif %}
+        {% if "archive_editor" in viewer.roles %}<li><a href="/staff/problems">档案编辑</a></li>{% endif %}
+      </ul>
+    </section>
+    {% endif %}
+  </nav>
+  <section class="account-home__appearance" aria-labelledby="appearance-title">
+    <h2 id="appearance-title">外观与隐私</h2>
+    <label>外观
+      <select data-appearance-mode disabled>
+        <option value="system">跟随系统</option>
+        <option value="light">亮色</option>
+        <option value="dark">暗色</option>
+      </select>
+    </label>
+    <label><input type="checkbox" data-appearance-privacy disabled> 在页头隐藏昵称和未读数</label>
+    <p class="meta">仅改变本浏览器显示，不改变登录状态或内容权限。</p>
+    <p class="meta" data-appearance-status role="status">启用浏览器脚本后可修改外观。</p>
+  </section>
+  <section class="account-home__recent" data-recent-reading data-owner="{{ viewer.handle }}" aria-labelledby="recent-reading-title">
+    <h2 id="recent-reading-title">最近阅读</h2>
+    <p class="meta">保存在当前标签页的会话存储中，可随时清空。</p>
+    <p class="meta" data-recent-status role="status" tabindex="-1">最近阅读需要浏览器脚本。</p>
+    <ul data-recent-list></ul>
+    <button type="button" data-recent-retry hidden>重试最近阅读</button>
+    <button type="button" data-recent-clear hidden>清空最近阅读</button>
+  </section>
+  <footer class="account-home__footer" data-private-session-part>
+    <p>支持联系 {{ supportEmail }}。{% if demoFixtures and not campusTrial %}演示环境不会向外发送邮件。{% endif %}</p>
+    <form method="post" action="/logout"><button type="submit">退出这一台设备</button></form>
+  </footer>
+</article>
+{% endblock %}

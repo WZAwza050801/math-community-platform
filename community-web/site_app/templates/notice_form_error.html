@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}公告尚未保存 · 数学社区{% endblock %}
+{% block body %}
+<article class="wrap reading">
+  <h1>公告尚未保存</h1>
+  <p class="state error">{{ message }}</p>
+  {% if not canRetry %}<p>内容保留在下方，请先复制，再返回公告管理刷新版本。</p>{% endif %}
+  <form class="stack" method="post" action="{{ request.url.path }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="intentId" value="{{ draft.intentId }}">
+    {% if draft.action is defined %}<input type="hidden" name="action" value="{{ draft.action }}">{% endif %}
+    {% if draft.expectedVersion is defined %}<input type="hidden" name="expectedVersion" value="{{ draft.expectedVersion }}">{% endif %}
+    <label>标题 <input name="title" value="{{ draft.title | default('') }}" maxlength="160" required></label>
+    <label>正文 <textarea name="body" maxlength="12000" required>{{ draft.body | default('') }}</textarea></label>
+    <label>生效时间 <input name="startsAt" value="{{ draft.startsAt | default('') }}"></label>
+    <label>结束时间 <input name="endsAt" value="{{ draft.endsAt | default('') }}"></label>
+    {% if canRetry %}<button type="submit">重新保存</button>{% endif %}
+  </form>
+  <p><a href="/staff/notices">返回公告管理</a></p>
+</article>
+{% endblock %}

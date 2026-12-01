@@ -1,0 +1,18 @@
+<view class="wrap">
+  <view wx:if="{{state === 'loading'}}" class="state">正在读取来源…</view>
+  <view wx:elif="{{state === 'error'}}" class="state">
+    {{message}}
+    <button size="mini" bindtap="reload">重试</button>
+  </view>
+  <block wx:else>
+    <view class="title">{{source.title}}</view>
+    <view class="meta">来源编号：{{source.id}}</view>
+    <view class="row">定位：{{source.locator}}</view>
+    <view class="row" wx:if="{{source.problemUid}}">关联问题：{{source.problemUid}}</view>
+    <view class="row" wx:if="{{source.href}}">来源地址：<text selectable="true">{{source.href}}</text></view>
+    <view>{{source.note}}</view>
+    <view wx:if="{{returnError}}" class="state">{{returnError}}</view>
+    <view wx:if="{{returnPostNumber}}" class="row" bindtap="back">返回讨论第 {{returnPostNumber}} 楼</view>
+    <view wx:else class="row" bindtap="back">返回上一页</view>
+  </block>
+</view>

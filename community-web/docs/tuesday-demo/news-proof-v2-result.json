@@ -1,0 +1,27 @@
+{
+  "browser": "Chrome headless",
+  "widths": [
+    {
+      "width": 1100,
+      "zip_downloaded": true,
+      "own_news_draft_verified": true,
+      "own_attachment_verified": true,
+      "no_horizontal_overflow": true
+    },
+    {
+      "width": 390,
+      "zip_downloaded": true,
+      "own_news_draft_verified": true,
+      "own_attachment_verified": true,
+      "no_horizontal_overflow": true
+    }
+  ],
+  "source_sha256": {
+    "site_app/main.py": "ab358c9caefb15ad9ac6220c31e04b1e25fadd7ea0ed4b3cb76baa3fca55cdf2",
+    "site_app/writes.py": "39517555482ad63e1d7fb28fe5df151c2c278ecab1f6892e1d6d1aa3cdf7c96f",
+    "site_app/account_export.py": "858f2b339c38996bb4b6390b457d354f51b6685b552085a0b0885229e6667f59",
+    "site_app/read_api.py": "7474981b7ddd68095402f60c522b21063f264f03ed02e3bcd648a55d12c78820",
+    "site_app/reply_visibility.py": "559ac3794427706a782047309ed257329421b0cbb67123d30f0bd3dfb4e5e391",
+    "site_app/templates/account_export.html": "1ca44823e881804c4f603c92fe01ba57a61c2efbb800a157fc95bd5b848a4d2e"
+  }
+}

@@ -1,0 +1,13 @@
+<nav class="discussion-pager" aria-label="楼层分页">
+  <a href="{{ item.firstHref }}">首段</a>
+  {% if item.previousHref %}<a href="{{ item.previousHref }}">上一段</a>{% else %}<span>上一段</span>{% endif %}
+  {% if item.nextHref %}<a href="{{ item.nextHref }}">下一段</a>{% else %}<span>下一段</span>{% endif %}
+  {% if item.latestHref %}<a href="{{ item.latestHref }}">最新楼</a>{% endif %}
+  <form method="get" action="/discussions/{{ item.topic.id }}#target-floor">
+    <input type="hidden" name="window" value="1">
+    <input type="hidden" name="order" value="{{ item.order }}">
+    <input type="hidden" name="author" value="{{ item.author }}">
+    <label>跳到楼层 <input name="postNumber" type="number" min="1" max="9223372036854775807" required inputmode="numeric"></label>
+    <button type="submit">前往</button>
+  </form>
+</nav>

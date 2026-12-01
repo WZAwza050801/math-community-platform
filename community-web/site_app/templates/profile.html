@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}资料设置 · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/profile-settings.css">{% endblock %}
+{% block body %}
+<article class="wrap reading profile-settings">
+  <p class="crumb"><a href="/account">我的</a></p>
+  <h1>资料设置</h1>
+  <p>公开资料显示头像、昵称、简介、方向和可选的校内标识。待审主题不会出现在公开页。</p>
+  <p><a href="/account/avatar">设置头像</a></p>
+  {% if message %}<p class="state error" role="alert">{{ message }}</p>{% endif %}
+  <form class="stack" method="post" action="/account/profile">
+    <input type="hidden" name="profileCsrf" value="{{ csrf }}">
+    <label>昵称 <input name="nickname" value="{{ profile.nickname }}" required></label>
+    <label>简介 <textarea name="bio">{{ profile.bio }}</textarea></label>
+    <label>研究方向（用逗号分隔） <input name="researchAreas" value="{{ profile.researchAreas }}"></label>
+    {% if profile.campusEligible %}
+    <label><input type="checkbox" name="campusBadgeVisible" value="on" {% if profile.campusBadgeVisible %}checked{% endif %}> 在公开资料显示校内标识</label>
+    {% else %}
+    <p>当前邮箱不是校内域名，不能显示校内标识。</p>
+    {% endif %}
+    {% if csrf %}<button type="submit">保存</button>{% else %}<p>输入内容仍在本页，请先复制保存，再<a href="/login?next=/account/profile">登录</a>。</p>{% endif %}
+  </form>
+</article>
+{% endblock %}

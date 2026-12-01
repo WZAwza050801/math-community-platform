@@ -1,0 +1,11 @@
+<view class="wrap">
+  <view class="title">验证邮箱</view>
+  <view class="meta">演示环境没有真实邮件。验证码可从本机收件箱读取，生产环境不提供这个入口。</view>
+  <view wx:if="{{message}}" class="{{ok ? 'meta' : 'state'}}">{{message}}</view>
+  <view class="field"><view class="meta">验证码</view><input value="{{token}}" data-field="token" bindinput="edit" /></view>
+  <view class="row" bindtap="loadMailbox">读取演示收件箱</view>
+  <view class="row" wx:for="{{items}}" wx:key="token" data-token="{{item.token}}" bindtap="useToken">
+    {{item.email}} · {{item.purpose}}
+  </view>
+  <view class="row" bindtap="submit">确认验证</view>
+</view>

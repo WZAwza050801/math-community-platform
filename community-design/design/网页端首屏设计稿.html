@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数学社区 · 网页端首屏设计稿 v0.1</title>
+<style>
+/* ============ 设计令牌 · Design Tokens v0.1 ============ */
+:root{
+  --brand-600:#4A58E8; --brand-700:#3A46C4; --brand-400:#7B8AFF; --brand-050:#EAEDFD;
+  --gold-500:#F5A623; --gold-050:#FDF3E0; --pin-500:#FF5C38;
+  --link-600:#3E6FD8;
+  --bg-page:#F6F7FB; --bg-card:#FFFFFF; --bg-inset:#F0F2F7;
+  --text-1:#1A1D26; --text-2:#6A7180; --text-3:#A8AEBB;
+  --r-card:16px; --r-row:10px; --r-pill:999px;
+  --font-ui:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --font-math:"STIX Two Math","STIXGeneral",Georgia,"Times New Roman",serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg-page);color:var(--text-1);font-family:var(--font-ui);font-weight:400;font-size:14px;line-height:1.6}
+b,strong{font-weight:500}
+button{font-family:inherit;cursor:pointer;border:none;background:none}
+img{display:block;max-width:100%}
+.math{font-family:var(--font-math);font-style:italic;letter-spacing:.02em}
+.math .op{font-style:normal}
+
+/* ============ 稿件说明条 ============ */
+.spec-bar{max-width:1200px;margin:20px auto 0;padding:14px 20px;background:var(--brand-050);border-radius:var(--r-row);font-size:13px;color:var(--brand-700)}
+.spec-bar b{color:var(--brand-700)}
+
+/* ============ 顶栏（CC98 图1 骨架还原） ============ */
+.topnav{background:var(--bg-card);border-bottom:1px solid #EFF1F5;position:sticky;top:0;z-index:50}
+.topnav-in{max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:20px;height:60px;padding:0 24px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:500;font-size:17px;flex-shrink:0}
+.brand .logo{width:34px;height:34px;border-radius:9px;background:var(--brand-600);color:#fff;display:flex;align-items:center;justify-content:center;font-family:var(--font-math);font-size:20px;font-style:italic}
+.nav-links{display:flex;align-items:center;gap:2px}
+.nav-links a{padding:8px 14px;border-radius:8px;color:var(--text-1);text-decoration:none;font-size:14px}
+.nav-links a.on{color:var(--brand-600);background:var(--brand-050);font-weight:500}
+.nav-sep{width:1px;height:20px;background:#E3E6EE;margin:0 4px}
+.searchbar{flex:1;max-width:420px;margin-left:auto;display:flex;align-items:center;background:var(--bg-inset);border-radius:var(--r-pill);height:38px;padding:0 6px 0 16px}
+.searchbar .type{font-size:13px;color:var(--text-2);display:flex;align-items:center;gap:4px;padding-right:12px;border-right:1px solid #E3E6EE;margin-right:10px}
+.searchbar input{flex:1;border:none;background:none;font-size:13px;color:var(--text-1);outline:none}
+.searchbar input::placeholder{color:var(--text-3)}
+.searchbar .go{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--brand-600)}
+.auth{flex-shrink:0;display:flex;gap:8px;align-items:center}
+.auth .ghost{padding:7px 16px;border-radius:var(--r-pill);border:1px solid var(--brand-600);color:var(--brand-600);font-size:13px;font-weight:500}
+.auth .solid{padding:8px 16px;border-radius:var(--r-pill);background:var(--brand-600);color:#fff;font-size:13px;font-weight:500}
+
+/* ============ 布局骨架：主栏 976 侧栏 357（CC98 图1 比例） ============ */
+.page{max-width:1200px;margin:20px auto 80px;padding:0 24px;display:grid;grid-template-columns:1fr 340px;gap:24px;align-items:start}
+.panel{background:var(--bg-card);border-radius:var(--r-card);overflow:hidden}
+.panel + .panel{margin-top:20px}
+.panel-hd{display:flex;align-items:center;gap:8px;padding:16px 20px 4px;font-size:16px;font-weight:500}
+.panel-hd .horn{width:4px;height:16px;border-radius:2px;background:var(--brand-600)}
+.panel-hd .more{margin-left:auto;font-size:13px;color:var(--text-2);font-weight:400}
+.panel-bd{padding:12px 20px 18px}
+
+/* 全站公告（日期齐列 + 彩色重点） */
+.notice-row{display:flex;gap:16px;padding:9px 0;font-size:14px;border-bottom:1px solid #F2F4F8}
+.notice-row:last-child{border-bottom:none}
+.notice-row .d{color:var(--text-2);flex-shrink:0;font-variant-numeric:tabular-nums}
+.notice-row .t{color:var(--text-1);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notice-row .t:hover{color:var(--brand-600)}
+.notice-row .t.hot{color:var(--brand-600);font-weight:500}
+.notice-row .t.gold{color:#B07908;font-weight:500}
+
+/* 前沿新闻：标题/摘要/来源日期/关联问题条 */
+.news-item{padding:16px 0;border-bottom:1px solid #F2F4F8}
+.news-item:last-child{border-bottom:none}
+.news-item h3{font-size:16px;font-weight:500;line-height:1.45;margin-bottom:6px}
+.news-item h3 a{color:var(--text-1);text-decoration:none}
+.news-item h3 a:hover{color:var(--brand-600)}
+.news-item p{font-size:13px;color:var(--text-2);margin-bottom:10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.news-meta{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text-3)}
+.news-meta .src{color:var(--text-2)}
+.problem-strip{display:flex;align-items:center;gap:8px;margin-top:10px;background:var(--brand-050);border-radius:var(--r-row);padding:9px 14px;color:var(--link-600);font-size:13px;text-decoration:none}
+.problem-strip svg{flex-shrink:0}
+.problem-strip .pid{font-variant-numeric:tabular-nums}
+.problem-strip:hover{background:#E0E5FB}
+
+/* 专题目录（CC98 图3 分组横条 + 四列网格） */
+.topic-group{margin-top:16px}
+.topic-group-hd{display:flex;align-items:center;background:var(--brand-600);color:#fff;border-radius:8px 8px 0 0;padding:10px 16px;font-size:14px;font-weight:500}
+.topic-group-hd .owner{margin-left:auto;font-size:12px;font-weight:400;opacity:.85}
+.topic-grid{background:var(--bg-card);border:1px solid #EFF1F5;border-top:none;border-radius:0 0 8px 8px;display:grid;grid-template-columns:repeat(4,1fr)}
+.topic-cell{display:flex;align-items:center;gap:12px;padding:16px 18px;text-decoration:none;color:var(--text-1)}
+.topic-cell:hover{background:var(--brand-050)}
+.topic-cell .ic{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
+.topic-cell .nm{font-size:14px;font-weight:500;line-height:1.3}
+.topic-cell .ct{font-size:11px;color:var(--text-3);margin-top:3px;font-variant-numeric:tabular-nums}
+.c1{background:#5B8DEF}.c2{background:#4A58E8}.c3{background:#8A63E8}.c4{background:#3AA6A0}.c5{background:#5B8DEF}.c6{background:#E8A13A}.c7{background:#4A58E8}.c8{background:#8A63E8}
+
+/* ============ 侧栏 ============ */
+.hot-list{counter-reset:rank}
+.hot-item{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #F2F4F8;text-decoration:none}
+.hot-item:last-child{border-bottom:none}
+.hot-item .rk{width:26px;height:26px;border-radius:7px;background:var(--brand-050);color:var(--brand-600);font-size:13px;font-weight:500;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-variant-numeric:tabular-nums}
+.hot-item.top .rk{background:var(--gold-500);color:#fff}
+.hot-item .body{min-width:0}
+.hot-item .ti{font-size:13.5px;color:var(--text-1);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hot-item:hover .ti{color:var(--brand-600)}
+.hot-item .mt{font-size:11.5px;color:var(--text-3);margin-top:2px}
+.hot-item .mt .bk{color:var(--brand-400)}
+.tool-item{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #F2F4F8;text-decoration:none;color:var(--text-1);font-size:14px}
+.tool-item:last-child{border-bottom:none}
+.tool-item .ic{width:36px;height:36px;border-radius:10px;background:var(--brand-050);color:var(--brand-600);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.stat-row{display:flex;justify-content:space-between;padding:8px 0;font-size:13.5px;border-bottom:1px solid #F2F4F8}
+.stat-row:last-child{border-bottom:none}
+.stat-row .k{color:var(--text-2)}
+.stat-row .v{color:var(--text-1);font-weight:500;font-variant-numeric:tabular-nums}
+
+/* ============ 经典模式列表行（CC98 图4 三段式） ============ */
+.thread-row{display:flex;align-items:stretch;margin:0 0 10px;border-radius:var(--r-row);overflow:hidden;min-height:74px}
+.thread-row:last-child{margin-bottom:0}
+.thread-author{width:132px;flex-shrink:0;background:var(--brand-050);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px}
+.thread-author .av{width:40px;height:40px;border-radius:50%;background:var(--brand-600);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:500}
+.thread-author .nm{font-size:12.5px;color:var(--brand-700);font-weight:500}
+.thread-author .nm.anon{color:var(--text-2);font-weight:400}
+.thread-main{flex:1;background:var(--bg-card);padding:12px 16px;min-width:0;border-top:1px solid #EFF1F5;border-bottom:1px solid #EFF1F5}
+.thread-main .t1{display:flex;align-items:center;gap:8px}
+.thread-main .ti{font-size:15px;font-weight:500;color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thread-main .ti:hover{color:var(--brand-600)}
+.tag{flex-shrink:0;font-size:11px;padding:2px 9px;border-radius:var(--r-pill);background:var(--brand-050);color:var(--brand-600)}
+.tag.outline{background:#fff;border:1px solid var(--brand-400);color:var(--brand-600)}
+.tag.gold{background:var(--gold-050);color:#B07908}
+.thread-main .t2{display:flex;align-items:center;gap:14px;margin-top:7px;font-size:12px;color:var(--text-3)}
+.thread-main .t2 svg{vertical-align:-2px;margin-right:3px}
+.thread-main .t2 .last b{color:var(--text-2);font-weight:400}
+.thread-forum{width:96px;flex-shrink:0;background:var(--bg-card);border:1px solid #EFF1F5;border-left:none;border-radius:0 var(--r-row) var(--r-row) 0;display:flex;align-items:center;justify-content:center;font-size:12.5px;color:var(--text-2)}
+
+/* ============ 帖子详情楼层（CC98 图9/11 骨架，作者栏收窄） ============ */
+.floor{display:flex;margin-bottom:14px;border-radius:var(--r-row);overflow:hidden}
+.floor-rail{width:120px;flex-shrink:0;background:var(--brand-050);display:flex;flex-direction:column;align-items:center;padding:18px 10px;gap:6px}
+.floor-rail .av{width:44px;height:44px;border-radius:50%;background:var(--brand-600);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:500}
+.floor-rail .nm{font-size:13px;color:var(--brand-700);font-weight:500}
+.floor-rail .rl{font-size:11px;color:var(--text-2);background:#fff;border-radius:var(--r-pill);padding:2px 8px}
+.floor-rail .st{font-size:11px;color:var(--text-3);margin-top:4px;text-align:center;line-height:1.5}
+.floor-body{flex:1;background:var(--bg-card);border-top:1px solid #EFF1F5;border-bottom:1px solid #EFF1F5;padding:16px 22px;position:relative;min-width:0}
+.floor-no{position:absolute;top:14px;right:16px;font-size:11px;color:var(--text-3);background:var(--bg-inset);border-radius:var(--r-pill);padding:2px 10px}
+.floor-body .cnt{font-size:14.5px;color:var(--text-1);line-height:1.75}
+.floor-body .cnt p+p{margin-top:10px}
+.formula{background:var(--bg-inset);border-radius:var(--r-row);padding:14px 18px;margin:12px 0;font-size:15px;text-align:center;color:var(--text-1)}
+.floor-acts{display:flex;gap:8px;margin-top:14px}
+.floor-acts button{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-2);border:1px solid #E3E6EE;border-radius:var(--r-pill);padding:6px 14px}
+.floor-acts button:hover{border-color:var(--brand-600);color:var(--brand-600)}
+.floor-acts button .n{font-variant-numeric:tabular-nums}
+.floor-foot{margin-top:12px;font-size:11.5px;color:var(--text-3)}
+.reply-quote{background:var(--brand-050);border-left:3px solid var(--brand-400);border-radius:0 var(--r-row) var(--r-row) 0;padding:10px 14px;margin-bottom:12px;font-size:13px;color:var(--text-2)}
+.reply-quote .who{color:var(--brand-700);font-weight:500;margin-bottom:2px}
+
+/* 章节标题 */
+.sec-title{max-width:1200px;margin:36px auto 12px;padding:0 24px;display:flex;align-items:baseline;gap:12px}
+.sec-title h2{font-size:18px;font-weight:500}
+.sec-title span{font-size:12.5px;color:var(--text-3)}
+
+/* 响应式 */
+@media (max-width:960px){.page{grid-template-columns:1fr}.topic-grid{grid-template-columns:repeat(2,1fr)}.searchbar{display:none}}
+</style>
+</head>
+<body>
+
+<div class="spec-bar"><b>网页端首屏设计稿 v0.1</b> · 2026-11-25 · 骨架还原自 CC98 调研图 1/3/4/9/11，品牌色统一为小程序端的靛蓝 #4A58E8，金色仅作精选/热帖前三点缀 · 所有图标与文案为原创占位</div>
+
+<!-- ① 首页 -->
+<header class="topnav">
+  <div class="topnav-in">
+    <div class="brand"><span class="logo">∫</span>数学社区</div>
+    <nav class="nav-links">
+      <a class="on" href="#">首页</a><span class="nav-sep"></span>
+      <a href="#">问题库</a><a href="#">专题社区</a><a href="#">精选</a><a href="#">新帖</a>
+    </nav>
+    <div class="searchbar">
+      <span class="type">主题 ▾</span>
+      <input placeholder="搜索题名、帖子或问题编号，如 P-2017-0042">
+      <button class="go" aria-label="搜索"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="auth"><button class="ghost">登录</button><button class="solid">注册</button></div>
+  </div>
+</header>
+
+<main class="page">
+  <div><!-- 主栏 -->
+    <section class="panel">
+      <div class="panel-hd"><span class="horn"></span>全站公告<a class="more" href="#">全部 →</a></div>
+      <div class="panel-bd">
+        <div class="notice-row"><span class="d">11-24</span><a class="t hot" href="#">开放问题数据库首批 2,000 条档案上线公告</a></div>
+        <div class="notice-row"><span class="d">11-22</span><a class="t gold" href="#">「代数几何专题」版主招募中，欢迎自荐</a></div>
+        <div class="notice-row"><span class="d">11-20</span><a class="t" href="#">社区章程 v1.2：风评与申诉规则更新说明</a></div>
+        <div class="notice-row"><span class="d">11-18</span><a class="t" href="#">校园邮箱验证通道维护完成通知</a></div>
+        <div class="notice-row"><span class="d">11-15</span><a class="t" href="#">「数之谜」风格移动端内测报名入口开放</a></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-hd"><span class="horn"></span>前沿新闻<a class="more" href="#">更多 →</a></div>
+      <div class="panel-bd">
+        <article class="news-item">
+          <h3><a href="#">陶哲轩公开 Polymath 型协作新提议：约束 Schur 谱问题的小区间隙</a></h3>
+          <p>提议将离散区间上的谱间隙验证拆分为可并行的小问题，并给出三档参与门槛。已有两个研究组认领初等情形的验证……</p>
+          <div class="news-meta"><span class="src">来源 · MathOverflow 周报</span><span>2026-11-23</span></div>
+          <a class="problem-strip" href="#">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1.5" y="1.5" width="11" height="11" rx="3" stroke="currentColor" stroke-width="1.4"/><path d="M4.5 7h5M4.5 9.4h3.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            关联问题档案 <span class="pid">P-2026-0107</span> · 约束 Schur 谱的区间间隙
+          </a>
+        </article>
+        <article class="news-item">
+          <h3><a href="#">IHÉS 新一季讨论班日程公布：算术几何与朗兰兹纲领专场</a></h3>
+          <p>六个报告跨五周进行，讲义与录像按 CC BY 发布。第三讲与档案 P-2019-0311 的动机陈述直接相关……</p>
+          <div class="news-meta"><span class="src">来源 · IHÉS 官网</span><span>2026-11-21</span></div>
+          <a class="problem-strip" href="#">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1.5" y="1.5" width="11" height="11" rx="3" stroke="currentColor" stroke-width="1.4"/><path d="M4.5 7h5M4.5 9.4h3.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            关联问题档案 <span class="pid">P-2019-0311</span> · 朗兰兹对应函子性预想
+          </a>
+        </article>
+        <article class="news-item">
+          <h3><a href="#">国内高校联合成立组合数学开放课题基金，首轮征集 12 个方向</a></h3>
+          <p>首轮面向在读研究生开放，指南全文与历年资助清单已归档。截止日期为 2027 年 1 月 15 日……</p>
+          <div class="news-meta"><span class="src">来源 · 基金委公示</span><span>2026-11-19</span></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-hd"><span class="horn"></span>专题社区<a class="more" href="#">完整目录 →</a></div>
+      <div class="panel-bd">
+        <div class="topic-group">
+          <div class="topic-group-hd">置顶<span class="owner">主管 · 站务组</span></div>
+          <div class="topic-grid">
+            <a class="topic-cell" href="#"><span class="ic c1"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="3" y="3" width="14" height="14" rx="4" stroke="#fff" stroke-width="1.6"/><path d="M7 7.5h6M7 10.5h4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg></span><span><span class="nm">站务公告</span><br><span class="ct">今日 3 · 总数 486</span></span></a>
+            <a class="topic-cell" href="#"><span class="ic c2"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 3l7 3.2v4.3c0 3.6-2.9 6-7 6.5-4.1-.5-7-2.9-7-6.5V6.2z" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span><span class="nm">章程与申诉</span><br><span class="ct">今日 1 · 总数 132</span></span></a>
+            <a class="topic-cell" href="#"><span class="ic c3"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="6.5" stroke="#fff" stroke-width="1.6"/><path d="M10 6.5V10l2.4 2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg></span><span><span class="nm">新手入门</span><br><span class="ct">今日 5 · 总数 903</span></span></a>
+            <a class="topic-cell" href="#"><span class="ic c4"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M4 15.5V6a2 2 0 0 1 2-2h10v11.5z" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 15.5h10v2H6a1.8 1.8 0 0 1 0-2z" stroke="#fff" stroke-width="1.6"/></svg></span><span><span class="nm">使用帮助</span><br><span class="ct">今日 2 · 总数 611</span></span></a>
+          </div>
+        </div>
+        <div class="topic-group">
+          <div class="topic-group-hd">研究方向<span class="owner">主管 · 学术委员会</span></div>
+          <div class="topic-grid">
+            <a class="topic-cell" href="#"><span class="ic c2"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 16 10 4l7 12" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M6.2 12h7.6" stroke="#fff" stroke-width="1.6"/></svg></span><span><span class="nm">代数几何</span><br><span class="ct">今日 14 · 总数 2,318</span></span></a>
+            <a class="topic-cell" href="#"><span class="ic c5"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="7" cy="10" r="3.6" stroke="#fff" stroke-width="1.6"/><circle cx="14" cy="10" r="3.6" stroke="#fff" stroke-width="1.6"/></svg></span><span><span class="nm">数论</span><br><span class="ct">今日 21 · 总数 3,567</span></span></a>
+            <a class="topic-cell" href="#"><span class="ic c6"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 14c2-5 5-8 7-8s5 3 7 8" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg></span><span><span class="nm">分析</span><br><span class="ct">今日 9 · 总数 1,842</span></span></a>
+            <a class="topic-cell" href="#"><span class="ic c7"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="4" y="4" width="12" height="12" rx="2" stroke="#fff" stroke-width="1.6" transform="rotate(45 10 10)"/></svg></span><span><span class="nm">组合数学</span><br><span class="ct">今日 7 · 总数 1,265</span></span></a>
+            <a class="topic-cell" href="#"><span class="ic c8"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 10h6V4h8v12H9z" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 10v6h6" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span><span class="nm">拓扑</span><br><span class="ct">今日 4 · 总数 977</span></span></a>
+            <a class="topic-cell" href="#"><span class="ic c3"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M4 5h12M10 5v10" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg></span><span><span class="nm">概率与统计</span><br><span class="ct">今日 6 · 总数 1,104</span></span></a>
+            <a class="topic-cell" href="#"><span class="ic c1"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M4 16V4l12 6z" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span><span class="nm">数学物理</span><br><span class="ct">今日 3 · 总数 806</span></span></a>
+            <a class="topic-cell" href="#"><span class="ic c4"><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M5 4c5 0 5 6 10 6-5 0-5 6-10 6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg></span><span><span class="nm">开放问题协作</span><br><span class="ct">今日 12 · 总数 1,530</span></span></a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside><!-- 侧栏 -->
+    <section class="panel">
+      <div class="panel-hd"><span class="horn"></span>十大热帖<a class="more" href="#">本周 / 本月 ▾</a></div>
+      <div class="panel-bd hot-list">
+        <a class="hot-item top" href="#"><span class="rk">1</span><span class="body"><span class="ti">一个初等证明：正实数和表示问题的第 3 步引理</span><br><span class="mt"><span class="bk">[数论]</span> 回复 214 · 赞同 486</span></span></a>
+        <a class="hot-item top" href="#"><span class="rk">2</span><span class="body"><span class="ti">P-2026-0107 的案例验证怎么分工更有效率？</span><br><span class="mt"><span class="bk">[开放问题协作]</span> 回复 158 · 赞同 355</span></span></a>
+        <a class="hot-item top" href="#"><span class="rk">3</span><span class="body"><span class="ti">求批评：我这份稳性论证的第 2.3 节是否有循环？</span><br><span class="mt"><span class="bk">[代数几何]</span> 回复 97 · 赞同 301</span></span></a>
+        <a class="hot-item" href="#"><span class="rk">4</span><span class="body"><span class="ti">组合数学方向 2027 级导师选题清单（持续更新）</span><br><span class="mt"><span class="bk">[组合数学]</span> 回复 86 · 赞同 268</span></span></a>
+        <a class="hot-item" href="#"><span class="rk">5</span><span class="body"><span class="ti">朗兰兹纲领入门路径讨论：从哪本讲义开始</span><br><span class="mt"><span class="bk">[数论]</span> 回复 74 · 赞同 240</span></span></a>
+        <a class="hot-item" href="#"><span class="rk">6</span><span class="body"><span class="ti">档案勘误：P-2019-0311 的历史线索补充了一条 1987 年文献</span><br><span class="mt"><span class="bk">[开放问题协作]</span> 回复 61 · 赞同 197</span></span></a>
+        <a class="hot-item" href="#"><span class="rk">7</span><span class="body"><span class="ti">LaTeX 公式在回帖里的排版习惯小调查</span><br><span class="mt"><span class="bk">[站务公告]</span> 回复 58 · 赞同 176</span></span></a>
+        <a class="hot-item" href="#"><span class="rk">8</span><span class="body"><span class="ti">反例征集：有界区域上的一族非紧嵌入序列</span><br><span class="mt"><span class="bk">[分析]</span> 回复 47 · 赞同 154</span></span></a>
+        <a class="hot-item" href="#"><span class="rk">9</span><span class="body"><span class="ti">拓扑方向读书会第 7 期报名与讲义汇总</span><br><span class="mt"><span class="bk">[拓扑]</span> 回复 39 · 赞同 128</span></span></a>
+        <a class="hot-item" href="#"><span class="rk">10</span><span class="body"><span class="ti">随机图上的渗流阈值：一篇综述笔记分享</span><br><span class="mt"><span class="bk">[概率与统计]</span> 回复 33 · 赞同 115</span></span></a>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-hd"><span class="horn"></span>推荐功能</div>
+      <div class="panel-bd">
+        <a class="tool-item" href="#"><span class="ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><rect x="2.5" y="2.5" width="13" height="13" rx="3.5" stroke="currentColor" stroke-width="1.5"/><path d="M6 6.5h6M6 9.5h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>开放问题档案库</a>
+        <a class="tool-item" href="#"><span class="ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 2.5l1.8 4 4.4.5-3.3 3 .9 4.3L9 12.2l-3.8 2.1.9-4.3-3.3-3 4.4-.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>精选与年度回顾</a>
+        <a class="tool-item" href="#"><span class="ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 9a6 6 0 0 1 12 0v3.5A3 3 0 0 1 12 15.5H9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><rect x="2" y="8.5" width="3" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="13" y="8.5" width="3" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.5"/></svg></span>认证研究者申请</a>
+        <a class="tool-item" href="#"><span class="ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="6" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M3.5 15c1-3 3.2-4.5 5.5-4.5S13.5 12 14.5 15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>我的风评与申诉</a>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-hd"><span class="horn"></span>社区统计</div>
+      <div class="panel-bd">
+        <div class="stat-row"><span class="k">问题档案</span><span class="v">9,856</span></div>
+        <div class="stat-row"><span class="k">今日新帖</span><span class="v">118</span></div>
+        <div class="stat-row"><span class="k">累计讨论</span><span class="v">42,317</span></div>
+        <div class="stat-row"><span class="k">当前在线</span><span class="v">203</span></div>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<!-- ② 专题讨论列表（经典模式，CC98 图4 三段式还原） -->
+<div class="sec-title"><h2>② 专题讨论列表 · 经典模式</h2><span>左：色底作者栏 ｜ 中：标题+元数据 ｜ 右：专题名 —— 还原 CC98 图 4 的三段式行</span></div>
+<main class="page" style="grid-template-columns:1fr">
+  <section class="panel">
+    <div class="panel-bd" style="padding-top:18px">
+      <div class="thread-row">
+        <div class="thread-author"><span class="av">砚</span><span class="nm">沈砚</span></div>
+        <div class="thread-main">
+          <div class="t1"><span class="ti">全正实数和表示问题的初等证明（完整草稿 v3）</span><span class="tag gold">证明尝试</span></div>
+          <div class="t2"><span class="last">最后回复 <b>李澹</b> · 12 分钟前</span><span><svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M1.5 6.5a5 5 0 1 1 1.8 3.85L1.5 11.5z" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 6.5h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>872</span><span>发布 3 小时前</span></div>
+        </div>
+        <div class="thread-forum">数论</div>
+      </div>
+      <div class="thread-row">
+        <div class="thread-author"><span class="av" style="background:#8A63E8">澹</span><span class="nm">李澹</span></div>
+        <div class="thread-main">
+          <div class="t1"><span class="ti">关于 P-2026-0107 小区间隙验证的分工提议与进度看板</span><span class="tag">求协作</span></div>
+          <div class="t2"><span class="last">最后回复 <b>沈砚</b> · 41 分钟前</span><span><svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M1.5 6.5a5 5 0 1 1 1.8 3.85L1.5 11.5z" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 6.5h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>534</span><span>发布 昨天 22:10</span></div>
+        </div>
+        <div class="thread-forum">开放问题协作</div>
+      </div>
+      <div class="thread-row">
+        <div class="thread-author"><span class="nm anon">匿名用户</span></div>
+        <div class="thread-main">
+          <div class="t1"><span class="ti">求文献：带边曲面上丛的稳定性条件的最新结果</span><span class="tag outline">求文献</span></div>
+          <div class="t2"><span class="last">最后回复 <b>顾之澜</b> · 2 小时前</span><span><svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M1.5 6.5a5 5 0 1 1 1.8 3.85L1.5 11.5z" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 6.5h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>216</span><span>发布 昨天 15:37</span></div>
+        </div>
+        <div class="thread-forum">代数几何</div>
+      </div>
+      <div class="thread-row">
+        <div class="thread-author"><span class="av" style="background:#3AA6A0">澜</span><span class="nm">顾之澜</span></div>
+        <div class="thread-main">
+          <div class="t1"><span class="ti">【置顶】代数几何专题发帖规范与标签使用说明</span><span class="tag">置顶</span></div>
+          <div class="t2"><span class="last">最后回复 <b>版主组</b> · 5 天前</span><span><svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M1.5 6.5a5 5 0 1 1 1.8 3.85L1.5 11.5z" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 6.5h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>1,203</span><span>发布 2026-10-02</span></div>
+        </div>
+        <div class="thread-forum">代数几何</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ③ 帖子详情楼层（CC98 图9/11 骨架，作者栏收窄） -->
+<div class="sec-title"><h2>③ 帖子详情 · 楼层与引用回复</h2><span>作者栏收窄为 120px 身份区，给 Markdown/LaTeX 正文留完整行宽 —— 对应调研「用于数学社区」的结论</span></div>
+<main class="page" style="grid-template-columns:1fr;margin-top:0">
+  <section class="panel" style="padding:20px">
+    <div class="floor">
+      <div class="floor-rail">
+        <span class="av">砚</span><span class="nm">沈砚</span><span class="rl">信任 Lv.3</span>
+        <span class="st">发表 42<br>获赞 318</span>
+      </div>
+      <div class="floor-body">
+        <span class="floor-no">楼主 · 1F</span>
+        <div class="cnt">
+          <p>这份草稿给出了「任意正实数均可表示为不超过 4 个正实数之和的平方」命题的一个初等证明。证明分三步：先建立一个密度引理，再做区间覆盖，最后合并余项。</p>
+          <div class="formula math">∀ε&gt;0 ∃N ∈ <span class="op">ℕ</span> : &nbsp;sup<span class="op">ₖ≥N</span> | a<span class="op">ₖ</span> − S/k | &lt; ε</div>
+          <p>关键在第二步：覆盖时我把小区间收紧到 <span class="math">δ = ε/2</span>，此时合并步骤不再需要额外条件。欢迎对 2.3 节的循环依赖风险提出批评。</p>
+        </div>
+        <div class="floor-acts">
+          <button>▲ 赞同 <span class="n">486</span></button>
+          <button>❞ 引用</button>
+          <button>回复</button>
+          <button>追踪</button>
+        </div>
+        <div class="floor-foot">发布于 2026-11-25 08:14 · 最后编辑 2026-11-25 09:02 · 通过审核</div>
+      </div>
+    </div>
+    <div class="floor">
+      <div class="floor-rail">
+        <span class="av" style="background:#8A63E8">澹</span><span class="nm">李澹</span><span class="rl">信任 Lv.2</span>
+        <span class="st">发表 17<br>获赞 96</span>
+      </div>
+      <div class="floor-body">
+        <span class="floor-no">2F</span>
+        <div class="reply-quote">
+          <div class="who">引用 · 沈砚 1F</div>
+          覆盖时我把小区间收紧到 <span class="math">δ = ε/2</span>，此时合并步骤不再需要额外条件。
+        </div>
+        <div class="cnt">
+          <p>收紧到 <span class="math">ε/2</span> 之后，第一步密度引理的一致性常数也会跟着变——我推了一遍，2.1 节式 (7) 的 <span class="math">C₁</span> 实际依赖 δ，这里可能就是你说的循环点。建议把引理改成显式给出 <span class="math">C₁(δ)</span> 的形式。</p>
+        </div>
+        <div class="floor-acts">
+          <button>▲ 赞同 <span class="n">57</span></button>
+          <button>❞ 引用</button>
+          <button>回复</button>
+          <button>追踪</button>
+        </div>
+        <div class="floor-foot">发布于 2026-11-25 09:47</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+</body>
+</html>

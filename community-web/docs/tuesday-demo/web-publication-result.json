@@ -1,0 +1,14 @@
+{
+  "time_local": "2026-11-30 10:38 +08:00",
+  "environment": "Windows, Python 3.13.1, Chrome 158.0.8127.37 headless, 1100px and 390px simulated viewports",
+  "database": "PostgreSQL 17.12 dedicated loopback cluster-v35, new synthetic aimath_l184_webpublic_v3 database",
+  "browser_transport": "loopback HTTP test service; not production HTTPS or a physical phone",
+  "test_accounts": "synthetic reviewer and administrator sessions; not real OIDC login or human approval",
+  "checks": ["unpublished 404", "synthetic reviewer approval", "version-bound administrator publication", "domain search and draw", "formula rendering and source", "new draft does not change published projection", "stale approval rejected", "withdrawal removes detail, list and draw", "open page rechecks after simulated blur and focus"],
+  "targeted_result": "2 passed: synthetic fixture and real PostgreSQL API browser integration",
+  "prototype_full_result": "308 passed, 5 skipped before final version-label correction and additional assertions; final targeted suite passed",
+  "gold_set_validation": "30/30 structural checks passed; source files not modified",
+  "cluster_stopped_after_test": true,
+  "index_sha256": "1300e459d921b7dcdc0c7bc8b4c67de7f2f180cbfc5cab3e7fc7bc07be3c5b59",
+  "test_sha256": "f806dd6f2f79e4f3d06e76811611ddbfe2c422cf222b5136890f376220f0dccb"
+}

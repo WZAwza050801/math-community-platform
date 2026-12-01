@@ -1,0 +1,24 @@
+<view class="wrap">
+  <view wx:if="{{state === 'loading'}}" class="state">正在读取公开资料…</view>
+  <view wx:elif="{{state === 'error'}}" class="state">
+    {{message}}
+    <button size="mini" bindtap="reload">重试</button>
+  </view>
+  <block wx:else>
+    <view class="title">{{profile.nickname}}</view>
+    <view class="meta">@{{profile.handle}}<text wx:if="{{profile.campusBadge}}"> · 校内标识</text></view>
+    <view class="meta">公开信任等级：{{profile.publicTrustLevel}}</view>
+    <view class="panel">
+      <view class="hot-title">简介</view>
+      <view wx:if="{{profile.bio}}">{{profile.bio}}</view>
+      <view wx:else class="empty">暂无简介。</view>
+      <view wx:if="{{profile.researchAreas.length}}" class="meta">研究方向：<text wx:for="{{profile.researchAreas}}" wx:key="index">{{index ? '、' : ''}}{{item}}</text></view>
+    </view>
+    <view class="panel">
+      <view class="hot-title">公开发表</view>
+      <view wx:if="{{!profile.contributions.length}}" class="empty">还没有公开主题。</view>
+      <view wx:for="{{profile.contributions}}" wx:key="topicId" class="row" data-id="{{item.topicId}}" bindtap="openContribution">{{item.title}}</view>
+    </view>
+  </block>
+  <view class="row" bindtap="back">返回上一页</view>
+</view>

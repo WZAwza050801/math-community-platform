@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}我的举报 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}{% endblock %}
+{% block body %}
+{% set private_label = '我的举报' %}{% set private_reopen = '/account/reports' %}
+{% include "_private_session_status.html" %}
+<article class="reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <p class="crumb"><a href="/account">我的</a></p>
+  <h1 tabindex="-1">我的举报</h1>
+  <p>举报交由站务处理；受理不代表举报成立，举报本身不会自动改变风评。</p>
+  <ul>
+    {% for item in items %}
+    <li><a href="/account/reports/{{ item.reportId }}">举报 {{ item.reportId }}</a> · 讨论 {{ item.topicId }} 第 {{ item.postNumber }} 楼 · {{ '处理中' if item.status == 'processing' else '已处理' if item.status == 'processed' else '状态待核对' }}</li>
+    {% else %}<li class="empty">还没有举报记录。</li>{% endfor %}
+  </ul>
+</article>
+{% endblock %}

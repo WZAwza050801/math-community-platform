@@ -1,0 +1,10 @@
+<view class="wrap">
+  <view class="title">注册</view>
+  <view class="meta">只接受 campus.example 与 outside.example。验证前不能发表。</view>
+  <view wx:if="{{message}}" class="state">{{message}}</view>
+  <view class="field"><view class="meta">邮箱</view><input value="{{email}}" data-field="email" bindinput="edit" /></view>
+  <view class="field"><view class="meta">用户名</view><input value="{{handle}}" data-field="handle" bindinput="edit" /></view>
+  <view class="field"><view class="meta">昵称</view><input value="{{nickname}}" data-field="nickname" bindinput="edit" /></view>
+  <view class="field"><view class="meta">密码</view><input password="true" value="{{password}}" data-field="password" bindinput="edit" /></view>
+  <view class="row" bindtap="submit">提交注册</view>
+</view>

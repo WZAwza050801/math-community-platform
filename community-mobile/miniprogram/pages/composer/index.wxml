@@ -1,0 +1,36 @@
+<view class="wrap">
+  <view class="title">{{heading}}</view>
+  <view class="meta">{{hint}}</view>
+  <view wx:if="{{message}}" class="{{ok ? 'meta' : 'state'}}">{{message}}</view>
+  <view wx:if="{{mode === 'proof'}}" class="field">
+    <view class="meta">标题</view>
+    <input value="{{title}}" data-field="title" bindinput="edit" disabled="{{submitting || submissionPending}}" />
+  </view>
+  <view wx:if="{{mode === 'proof'}}" class="field">
+    <view class="meta">主题类型</view>
+    <picker range="{{topicKindLabels}}" value="{{topicKindIndex}}" bindchange="chooseTopicKind" disabled="{{submitting || submissionPending}}">
+      <view class="row">{{topicKind && topicKindIndex === 0 ? '类型未识别，请重新选择' : topicKindLabels[topicKindIndex]}}</view>
+    </picker>
+  </view>
+  <view wx:if="{{mode === 'proof'}}" class="field">
+    <view class="meta">关联已有问题编号，可留空</view>
+    <input value="{{problemUid}}" data-field="problemUid" bindinput="edit" disabled="{{submitting || submissionPending}}" />
+  </view>
+  <view wx:if="{{mode === 'question'}}" class="meta">引用 {{topicId}} 第 {{postNumber}} 楼：{{excerpt}}</view>
+  <view class="field">
+    <view class="meta">正文</view>
+    <textarea value="{{sourceMarkdown}}" data-field="sourceMarkdown" bindinput="edit" disabled="{{submitting || submissionPending || (ok && mode === 'revise')}}" />
+  </view>
+  <button size="mini" bindtap="preview" disabled="{{previewLoading}}">{{previewLoading ? '预览中…' : '预览正文'}}</button>
+  <view wx:if="{{previewStatus}}" class="meta">{{previewStatus}}</view>
+  <block wx:for="{{previewBlocks}}" wx:for-item="content" wx:key="index">
+    <view wx:if="{{content.type === 'formula'}}" class="formula">
+      <scroll-view wx:if="{{content.nodes}}" class="formula-scroll" scroll-x="{{true}}"><rich-text nodes="{{content.nodes}}" /></scroll-view>
+      <text wx:else selectable="{{true}}">{{content.text}}</text>
+    </view>
+    <view wx:elif="{{content.type === 'code'}}" class="code-block">{{content.text}}</view>
+    <view wx:else class="post-text"><rich-text wx:if="{{content.nodes}}" nodes="{{content.nodes}}" /><text wx:else selectable="{{true}}">{{content.text}}</text></view>
+  </block>
+  <view class="row" bindtap="submit">{{submitting ? '提交中' : submissionConflict ? '请先核对原发表' : submissionPending ? '查询 / 重试上次提交' : ok && mode === 'revise' ? '已提交，请在我的查看状态' : '提交'}}</view>
+  <view wx:if="{{submissionPending}}" class="row" bindtap="recoverPendingEdit">已核对，继续编辑</view>
+</view>

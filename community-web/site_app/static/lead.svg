@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" role="img" aria-label="合成配图">
+  <rect width="640" height="200" fill="#243556"/>
+  <circle cx="120" cy="100" r="48" fill="none" stroke="#f3c14b" stroke-width="6"/>
+  <path d="M220 140 L300 50 L380 140" fill="none" stroke="#e4edf1" stroke-width="6"/>
+  <path d="M420 60 H600 M420 100 H560 M420 140 H520" stroke="#e4edf1" stroke-width="4"/>
+</svg>

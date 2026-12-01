@@ -1,0 +1,14 @@
+<import src="../../templates/search-entry.wxml" />
+<view class="wrap">
+  <template is="search-entry" data="{{scope: 'problem', label: '搜索问题（可切换范围）'}}" />
+  <view class="title">开放问题</view>
+  <view class="panel">
+    <view class="row board" bindtap="reload">刷新问题列表</view>
+    <view wx:if="{{state === 'loading'}}" class="meta">正在读取。</view>
+    <view wx:elif="{{state === 'error'}}" class="state" bindtap="reload">{{message}} 点此重试。</view>
+    <view wx:elif="{{state === 'empty'}}" class="empty">还没有公开问题。</view>
+    <view wx:if="{{state === 'ok'}}" class="row" wx:for="{{items}}" wx:key="problemUid" data-uid="{{item.problemUid}}" bindtap="open"><text>{{item.problemUid}} </text><block wx:for="{{item.titleBlocks}}" wx:for-item="titlePart" wx:key="index"><rich-text wx:if="{{titlePart.nodes}}" nodes="{{titlePart.nodes}}" /><text wx:else>{{titlePart.text}}</text></block><text wx:if="{{!item.titleBlocks}}">{{item.title}}</text></view>
+    <view wx:if="{{moreError}}" class="state">{{moreError}}</view>
+    <button wx:if="{{nextCursor}}" bindtap="loadMore" disabled="{{loadingMore}}">{{loadingMore ? '正在加载…' : '加载更多'}}</button>
+  </view>
+</view>

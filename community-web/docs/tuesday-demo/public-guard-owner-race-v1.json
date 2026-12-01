@@ -1,0 +1,6 @@
+{
+  "result": "owner_replace_succeeded_before_rollback",
+  "operation_rolled_back": true,
+  "guard_rechecked_afterward": true,
+  "scope": "synthetic PostgreSQL; database owner; no API request"
+}

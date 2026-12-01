@@ -1,0 +1,10 @@
+.avatar-settings { max-width: 48rem; }
+.avatar-card { background: var(--panel); border-top: 3px solid var(--cyan); margin-top: 1rem; padding: 1rem 1.15rem; }
+.avatar-card h2 { font-size: 1rem; margin: 0 0 .75rem; }
+.avatar-card label { display: grid; gap: .3rem; }
+.avatar-card input { max-width: 100%; }
+.avatar-current, [data-avatar-preview] { width: 8rem; height: 8rem; border-radius: 50%; background: var(--cyan-soft); color: var(--cyan-deep); }
+.avatar-current { display: grid; place-items: center; font-size: 2.5rem; font-weight: 700; margin-bottom: .8rem; overflow: hidden; }
+.avatar-current object { display: block; width: 100%; height: 100%; }
+[data-avatar-preview] { display: block; max-width: 100%; }
+[data-avatar-preview][hidden] { display: none; }

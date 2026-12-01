@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ item.title }} · 数学社区{% endblock %}
+{% block body %}
+<article class="wrap reading news-article">
+  <p class="crumb"><a href="/">首页</a> / <a href="/news">新闻</a></p>
+  <h1>{{ item.title }}</h1>
+  <p class="meta">{{ item.byline }} · 来源 {{ item.sourceName }}{% if item.sourcePublishedOn %} · 原文 {{ item.sourcePublishedOn }}{% endif %}</p>
+  <p class="meta">
+    {% if item.archiveDate %}归档 <a href="/news?date={{ item.archiveDate }}"><time datetime="{{ item.archiveDate }}">{{ item.archiveDate }}</time></a>{% endif %}
+    {% if item.publishedDate %}{% if item.archiveDate %} · {% endif %}本站发布 <time datetime="{{ item.publishedAt }}">{{ item.publishedDate }}</time>{% endif %}
+    {% if item.updatedDate %} · 更新 <time datetime="{{ item.updatedAt }}">{{ item.updatedDate }}</time>{% endif %}
+  </p>
+  {% if item.imageUrl %}<img src="{{ item.imageUrl }}" alt="">{% endif %}
+  <p>{{ item.summary }}</p>
+  <div class="news-body">{{ item.body }}</div>
+  <p><a href="{{ item.sourceUrl }}">查看原始来源</a></p>
+  {% for uid in item.problemUids %}
+  <p><a href="/problems/{{ uid }}">查看相关问题 {{ uid }}</a></p>
+  {% endfor %}
+  {% if item.discussion %}
+  <p><a href="/discussions/{{ item.discussion.topicId }}#post-{{ item.discussion.postNumber }}">进入讨论第 {{ item.discussion.postNumber }} 楼</a></p>
+  {% endif %}
+  <p><a href="/news">返回新闻</a></p>
+</article>
+{% endblock %}

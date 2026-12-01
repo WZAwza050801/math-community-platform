@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}回复审核 · 数学社区{% endblock %}
+{% block body %}
+<article class="reading">
+  <p class="crumb"><a href="/staff/topics">返回站务</a></p>
+  <h1>待公开回复</h1>
+  <p>通过后回复会公开；若主题已锁定或引用来源变化，需要先核对。</p>
+  {% for item in items %}
+  <section>
+    <h2>{{ item.title }} · 第 {{ item.post_number }} 楼</h2>
+    <p>{{ item.nickname }} · {{ item.created_at }} · 版本 {{ item.version }}</p>
+    <pre class="own-reply-source">{{ item.source_markdown }}</pre>
+    {% for attachment in item.attachments %}
+    <p><a href="/staff/replies/{{ item.topic_id }}/{{ item.post_number }}/attachments/{{ attachment.id }}">下载待审附件：{{ attachment.name }}</a>{% if attachment.media_type == 'application/pdf' %} · <a href="/pdf-preview/staff-reply/{{ item.topic_id }}/{{ item.post_number }}/{{ attachment.id }}">站内预览 PDF</a>{% endif %}</p>
+    {% endfor %}
+    {% if item.reply_locked_at %}<p class="state error">主题已锁定，暂不能公开回复。</p>{% else %}
+    <form class="stack" method="post" action="/staff/replies/{{ item.topic_id }}/{{ item.post_number }}/approve">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="intentId" value="{{ intent }}-{{ item.id }}">
+      <input type="hidden" name="expectedPostVersion" value="{{ item.version }}">
+      <label>审核理由 <textarea name="reason" maxlength="500" required></textarea></label>
+      <button type="submit">通过并公开</button>
+    </form>{% endif %}
+  </section>
+  {% else %}<p class="empty">没有待公开回复。</p>{% endfor %}
+  {% if nextAfter %}<p><a href="?after={{ nextAfter }}">下一页</a></p>{% endif %}
+</article>
+{% endblock %}

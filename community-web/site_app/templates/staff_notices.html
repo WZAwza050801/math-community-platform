@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}管理全站公告 · 数学社区{% endblock %}
+{% block body %}
+<article class="wrap reading">
+  <p><a href="/staff/topics">返回站务</a></p>
+  <h1>管理全站公告</h1>
+  <p>先保存草稿，再发布。修改后请先保存修改，再发布或撤下。时间可以留空；填写时请带时区，例如 2026-12-01T09:00:00+08:00。</p>
+  <section>
+    <h2>新建公告</h2>
+    <form class="stack" method="post" action="/staff/notices">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="intentId" value="{{ intent }}">
+      <label>标题 <input name="title" maxlength="160" required></label>
+      <label>正文 <textarea name="body" maxlength="12000" required></textarea></label>
+      <label>生效时间 <input name="startsAt" placeholder="可留空，含时区"></label>
+      <label>结束时间 <input name="endsAt" placeholder="可留空，含时区"></label>
+      <button type="submit">保存草稿</button>
+    </form>
+  </section>
+  <h2>已有公告</h2>
+  {% for notice in items %}
+  <section>
+    <h3>{{ notice.title }}</h3>
+    <p>{{ {'draft':'草稿','published':'已发布','withdrawn':'已撤下'}.get(notice.state, notice.state) }} · 版本 {{ notice.version }}</p>
+    <details><summary>预览已保存内容</summary><h4>{{ notice.title }}</h4><p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ notice.body }}</p></details>
+    <form class="stack" method="post" action="/staff/notices/{{ notice.id }}/actions">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="intentId" value="{{ notice.intent }}-save">
+      <input type="hidden" name="expectedVersion" value="{{ notice.version }}">
+      <input type="hidden" name="action" value="save">
+      <label>标题 <input name="title" value="{{ notice.title }}" maxlength="160" required></label>
+      <label>正文 <textarea name="body" maxlength="12000" required>{{ notice.body }}</textarea></label>
+      <label>生效时间 <input name="startsAt" value="{{ notice.starts_at or '' }}"></label>
+      <label>结束时间 <input name="endsAt" value="{{ notice.ends_at or '' }}"></label>
+      <button type="submit">保存修改</button>
+    </form>
+    <form method="post" action="/staff/notices/{{ notice.id }}/actions">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="intentId" value="{{ notice.intent }}-state">
+      <input type="hidden" name="expectedVersion" value="{{ notice.version }}">
+      <button type="submit" name="action" value="{{ 'withdraw' if notice.state == 'published' else 'publish' }}">{{ '撤下公告' if notice.state == 'published' else '发布公告' }}</button>
+    </form>
+  </section>
+  {% else %}<p class="empty">暂无公告。</p>{% endfor %}
+</article>
+{% endblock %}

@@ -1,0 +1,14 @@
+.discussion-pager { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: 1rem 0; }
+.discussion-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: 1rem 0; }
+.discussion-pager form { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0; }
+.discussion-pager input { width: 6.5rem; max-width: 40vw; }
+.discussion-pager span { color: #6a737d; }
+.floor-target, .floor { scroll-margin-top: 1rem; }
+.floor-copy { color: var(--cyan-deep); background: transparent; border: 0; border-radius: 0; padding: 0; margin-right: .7rem; text-decoration: underline; }
+.floor-copy:hover { color: var(--ink); background: transparent; }
+.floor-copy-status { margin-right: .7rem; color: var(--muted); }
+.floor-copy-fallback { max-width: 100%; width: 24rem; }
+header .account[hidden],
+[data-discussion-guard] .floor[hidden],
+[data-discussion-guard] [data-discussion-projection][hidden],
+[data-discussion-guard] [data-discussion-guard-status][hidden] { display: none; }

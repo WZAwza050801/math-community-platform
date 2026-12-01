@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}正文整理队列 · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/problem-page.css">{% endblock %}
+{% block body %}
+<div class="problem-page problem-list-page">
+  <p class="problem-breadcrumb"><a href="/problems">内部研究索引</a> / 正文整理</p>
+  <header class="problem-header"><div class="problem-eyebrow">EDITORIAL / INTERNAL</div><h1>正文整理队列</h1>
+    <p class="problem-list-intro">机器生成内容需要数学核对；待审稿不会替换问题正文。</p>
+    <p class="problem-list-intro">待处理 {{ counts.get('pending', 0) }} · 机器稿待审 {{ counts.get('pending_review', 0) }} · 需重新整理 {{ counts.get('needs_revision', 0) }} · 来源变化 {{ counts.get('stale', 0) }}</p>
+  </header>
+  <div class="problem-list-shell"><div class="problem-list-heading"><h2>待核对记录</h2><span>共 {{ total }} 条</span></div>
+    <nav class="problem-list-more" aria-label="筛选整理队列"><a href="?view=all">全部</a><a href="?view=math">公式回退</a><a href="?view=review">模型有疑点</a><a href="?view=retry">需重做</a>{% if numeric_available %}<a href="?view=numeric_missing">原文数字待对照</a><a href="?view=numeric_added">稿件新增数字待对照</a>{% endif %}</nav>
+    {% if view in ('numeric_missing', 'numeric_added') %}<p class="meta">仅比较数字字面写法；分数、上下标或年份的不同写法都可能触发，不能据此判断数学错误。只显示与当前原文和稿件版本匹配的扫描结果。</p>{% endif %}
+    <ul class="problem-list">{% for item in items %}<li><div><span class="problem-list-id">{{ item.uid }}</span><a href="/internal/editorial/{{ item.uid | urlencode }}">{{ item.title or '需要重新整理' }}</a></div><span class="problem-list-status">{{ '需重做' if item.status == 'needs_revision' else ('模型有疑点' if item.findings else '待核对') }}</span></li>{% else %}<li>尚无待核对记录。</li>{% endfor %}</ul>
+    <nav class="problem-list-more" aria-label="整理队列翻页">{% if prev_offset is not none %}<a href="?view={{ view }}&amp;offset={{ prev_offset }}">上一页</a>{% endif %}{% if next_offset is not none %}<a href="?view={{ view }}&amp;offset={{ next_offset }}">下一页</a>{% endif %}</nav>
+  </div>
+</div>
+{% endblock %}

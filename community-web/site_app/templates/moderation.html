@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}举报与申诉 · 数学社区{% endblock %}
+{% block body %}
+<article class="reading">
+  <h1>举报与申诉</h1>
+  <p class="meta">仅站务可见。举报本身不会扣分；请区分数学争论与违规行为。可选择限制讨论主题、回复和修订，限制期间仍可阅读和申诉。</p>
+  <p><a href="/staff/topics">返回主题审核</a></p>
+  {% if message %}<p class="state error" role="alert">{{ message }}</p>{% endif %}
+  <h2>待处理举报</h2>
+  {% for report in reports %}
+  <section class="panel">
+    <h3>{{ report.topic_title or '讨论不可用' }} · 第 {{ report.post_number }} 楼</h3>
+    <p>举报人：{{ report.reporter or '未知' }}；被举报人：{{ report.subject or '未知' }}；规则：{{ report.rule_code }}</p>
+    <p>举报说明：{{ report.note }}</p>
+    {% if report.post_state == 'published' and report.topic_state == 'published' and report.topic_visibility == 'public' %}
+    <p><a href="/discussions/{{ report.topic_id }}?postNumber={{ report.post_number }}#post-{{ report.post_number }}">查看公开楼层</a></p>
+    {% else %}<p>原楼目前不可公开阅读。</p>{% endif %}
+    <form class="stack" method="post" action="/staff/reports/{{ report.id }}/decision">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="expectedVersion" value="{{ report.version }}">
+      <input type="hidden" name="intentId" value="{{ draft.intentId if draft.kind == 'report' and draft.id == report.id else report.intent }}">
+      <label>处理理由 <textarea name="reason" required>{{ draft.reason if draft.kind == 'report' and draft.id == report.id else '' }}</textarea></label>
+      <label>确认成立时扣分（负整数） <input name="pointsDelta" type="number" step="1" value="{{ draft.pointsDelta if draft.kind == 'report' and draft.id == report.id else '-3' }}"></label>
+      <label><input type="checkbox" name="restrictionKind" value="posting" {% if draft.kind == 'report' and draft.id == report.id and draft.restrictionKind == 'posting' %}checked{% endif %}> 限制发表讨论</label>
+      <label>限制截止时间（UTC，可留空；示例 2099-01-01T00:00:00Z） <input name="expiresAt" type="text" value="{{ draft.expiresAt if draft.kind == 'report' and draft.id == report.id else '' }}"></label>
+      <button type="submit" name="action" value="uphold">确认成立并记录风评</button>
+      <button type="submit" name="action" value="close">关闭举报，不扣分</button>
+    </form>
+  </section>
+  {% else %}<p class="empty">没有待处理举报。</p>{% endfor %}
+
+  <h2>待复核申诉</h2>
+  {% for appeal in appeals %}
+  <section class="panel">
+    <h3>{{ appeal.subject or '未知用户' }} 的申诉</h3>
+    <p>原处理人：{{ appeal.actor or '未知' }}；规则：{{ appeal.rule_code }}；原分值：{{ appeal.points_delta }}</p>
+    <p>原处理理由：{{ appeal.decision_reason }}</p>
+    <p>申诉理由：{{ appeal.appeal_reason }}</p>
+    {% if appeal.topic_id and appeal.post_number %}<p>关联楼层：{{ appeal.topic_id }} / {{ appeal.post_number }}</p>{% endif %}
+    {% if appeal.actor_id == staffId %}<p>原处理人不能复核这件申诉，请由另一名站务处理。</p>{% endif %}
+    <form class="stack" method="post" action="/staff/appeals/{{ appeal.id }}/decision">
+      <fieldset {% if appeal.actor_id == staffId %}disabled{% endif %}>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="expectedVersion" value="{{ appeal.version }}">
+        <input type="hidden" name="intentId" value="{{ draft.intentId if draft.kind == 'appeal' and draft.id == appeal.id else appeal.intent }}">
+        <label>复核理由 <textarea name="reason" required>{{ draft.reason if draft.kind == 'appeal' and draft.id == appeal.id else '' }}</textarea></label>
+        {% if appeal.points_delta < 0 %}<label>调整后的扣分（负整数，仅调整时填写） <input type="text" inputmode="numeric" name="adjustedPointsDelta" value="{{ draft.adjustedPointsDelta if draft.kind == 'appeal' and draft.id == appeal.id else '' }}"></label>{% endif %}
+        <button type="submit" name="outcome" value="uphold">维持原决定</button>
+        <button type="submit" name="outcome" value="reverse">撤销原决定</button>
+        {% if appeal.points_delta < 0 %}<button type="submit" name="outcome" value="adjust">调整扣分</button><p>调整可以增加或减少扣分，不会自动解除原有发表限制；如需撤销该决定，请选择撤销。</p>{% endif %}
+      </fieldset>
+    </form>
+  </section>
+  {% else %}<p class="empty">没有待复核申诉。</p>{% endfor %}
+</article>
+{% endblock %}

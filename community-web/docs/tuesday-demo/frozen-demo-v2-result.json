@@ -1,0 +1,21 @@
+{
+  "api": {
+    "reviewer": "passed",
+    "reader": "passed",
+    "staff": "passed"
+  },
+  "browser": [
+    {
+      "width": 1100,
+      "member_hidden": true,
+      "other_reviewer_hidden": true,
+      "draft_preserved": true
+    },
+    {
+      "width": 390,
+      "member_hidden": true,
+      "other_reviewer_hidden": true,
+      "draft_preserved": true
+    }
+  ]
+}

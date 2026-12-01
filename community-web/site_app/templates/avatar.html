@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}设置头像 · 数学社区{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/avatar.css?v=l184-bj">
+{% include "_private_session_head.html" %}
+<script defer src="/static/avatar.js?v=l184-bj"></script>
+{% endblock %}
+{% block body %}
+{% set private_label = '头像设置' %}{% set private_reopen = '/account/avatar' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading avatar-settings" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <p class="crumb"><a href="/account/profile">返回资料设置</a></p>
+  <h1 tabindex="-1">设置头像</h1>
+  <p>头像会显示在公开资料页。支持不超过 2 MB、宽高至少 160 像素的单张 PNG；注销后不再公开显示。</p>
+  {% if message %}<p class="state {% if '已更新' not in message %}error{% endif %}" role="status">{{ message }}</p>{% endif %}
+  <section class="avatar-card" aria-labelledby="avatar-current-heading">
+    <h2 id="avatar-current-heading">当前头像</h2>
+    <div class="avatar-current" aria-hidden="true">
+      {% if avatarPresent %}<object data="/users/{{ viewer.handle | urlencode }}/avatar.png" type="image/png">{{ viewer.nickname[:1] }}</object>{% else %}{{ viewer.nickname[:1] }}{% endif %}
+    </div>
+    {% if avatarPresent %}
+    <form method="post" action="/account/avatar/remove">
+      <input type="hidden" name="avatarCsrf" value="{{ avatarCsrf }}">
+      <input type="hidden" name="expectedVersion" value="{{ avatarVersion }}">
+      <button type="submit">恢复默认头像</button>
+    </form>
+    {% endif %}
+  </section>
+  {% if viewer.emailVerified %}
+  <form class="stack avatar-card" method="post" action="/account/avatar" enctype="multipart/form-data" data-avatar-form>
+    <h2>选择并裁剪</h2>
+    <input type="hidden" name="avatarCsrf" value="{{ avatarCsrf }}">
+    <input type="hidden" name="expectedVersion" value="{{ avatarVersion }}">
+    <label>选择 PNG 图片 <input type="file" name="avatar" accept="image/png,.png" required data-avatar-file></label>
+    <canvas width="256" height="256" data-avatar-preview hidden aria-label="头像裁剪预览"></canvas>
+    <p class="meta" data-avatar-status role="status">选择图片后可预览裁剪；未启用脚本时按下面的位置保存。</p>
+    <label>横向位置 <input type="range" name="cropX" min="0" max="1000" step="10" value="{{ crop.cropX }}" data-avatar-crop></label>
+    <label>纵向位置 <input type="range" name="cropY" min="0" max="1000" step="10" value="{{ crop.cropY }}" data-avatar-crop></label>
+    <label>缩放 <input type="range" name="zoom" min="100" max="300" step="5" value="{{ crop.zoom }}" data-avatar-crop></label>
+    <p class="meta">拖动或用方向键调整位置与缩放。保存失败后请重新选择图片。</p>
+    <button type="submit">保存头像</button>
+  </form>
+  {% else %}<p class="state">验证邮箱后可以上传头像；已有头像仍可恢复为默认头像。</p>{% endif %}
+</article>
+{% endblock %}

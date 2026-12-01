@@ -1,0 +1,10 @@
+{
+  "phase": "final",
+  "environment": "Windows, PostgreSQL 17.12, loopback, one warm connection",
+  "sample_count": 30,
+  "sql_statements_per_check": 2.0,
+  "median_ms": 1.442,
+  "p95_ms": 1.674,
+  "min_ms": 1.314,
+  "max_ms": 1.912
+}

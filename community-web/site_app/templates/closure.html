@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}注销 · 数学社区{% endblock %}
+{% block body %}
+<article class="wrap reading">
+  <p class="crumb"><a href="/account">我的</a></p>
+  <h1>注销社区账号</h1>
+  <p>{{ effect }}</p>
+  {% if message %}<p class="state error">{{ message }}</p>{% endif %}
+  <form class="stack" method="post" action="/account/closure">
+    <input type="hidden" name="intentId" value="{{ intent }}">
+    <label>邮箱 <input name="email" type="email" value="{{ email }}" required></label>
+    <label>密码 <input name="password" type="password" required></label>
+    <label>确认语 <input name="confirmation" required placeholder="{{ confirmation }}"></label>
+    <button type="submit">注销社区账号</button>
+  </form>
+  <p><a href="/account">返回我的，只退出这一台设备</a></p>
+</article>
+{% endblock %}

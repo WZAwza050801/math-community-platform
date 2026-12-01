@@ -1,0 +1,10 @@
+{
+  "phase": "locked_nowait",
+  "environment": "Windows, PostgreSQL 17.12, loopback, one warm connection",
+  "sample_count": 30,
+  "sql_statements_per_check": 2.0,
+  "median_ms": 1.473,
+  "p95_ms": 1.713,
+  "min_ms": 1.313,
+  "max_ms": 1.745
+}

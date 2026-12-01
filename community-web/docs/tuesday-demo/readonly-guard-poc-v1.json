@@ -1,0 +1,13 @@
+{
+  "private_table_select_insert_maintain": [
+    false,
+    false,
+    false
+  ],
+  "all_four_table_locks": true,
+  "concurrent_ddl_blocked": true,
+  "reader_direct_read_write_ddl_denied": true,
+  "outsider_helper_execute_denied": true,
+  "owner_is_nologin_non_superuser": true,
+  "scope": "new local PostgreSQL 17.12 cluster; synthetic objects and roles only"
+}

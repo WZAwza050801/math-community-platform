@@ -1,0 +1,38 @@
+{
+  "guest": {
+    "hidden": true,
+    "attachment_names": [],
+    "math": true,
+    "original_floor_link": true,
+    "emoji_alt": true
+  },
+  "pending": {
+    "hidden": true,
+    "attachment_names": [],
+    "math": true,
+    "original_floor_link": true,
+    "emoji_alt": true
+  },
+  "author": {
+    "hidden": false,
+    "attachment_names": [
+      "large.pdf",
+      "proof.tex",
+      "small.png"
+    ],
+    "math": true,
+    "original_floor_link": true,
+    "emoji_alt": true
+  },
+  "unlocked": {
+    "hidden": false,
+    "attachment_names": [
+      "large.pdf",
+      "proof.tex",
+      "small.png"
+    ],
+    "math": true,
+    "original_floor_link": true,
+    "emoji_alt": true
+  }
+}

@@ -1,0 +1,41 @@
+<view class="wrap">
+  <view wx:if="{{showNewsFallback}}" class="row" bindtap="goNews">去新闻首页</view>
+  <view wx:if="{{!item}}" class="state">{{message || '已批准问题暂不可用。'}}<button wx:if="{{!readLoading}}" size="mini" bindtap="reload">重试</button></view>
+  <block wx:else>
+    <view class="title">{{item.title}}</view>
+    <view class="meta">已批准快照 {{item.uid}} · 审校版本 {{item.version}}</view>
+    <view>{{item.status}} · {{item.humanVerified ? '已标记人工核验' : '数学状态尚未标记人工核验'}}</view>
+    <view wx:if="{{item.confidence}}" class="meta">记录的置信程度：{{item.confidence}}</view>
+    <view wx:if="{{item.lastChecked}}" class="meta">记录核验时间：{{item.lastChecked}}</view>
+    <view wx:if="{{item.partial}}" class="state">已解决的具体范围尚未展示，请核对来源。</view>
+    <view wx:if="{{item.summary}}" class="panel"><view class="title">简述</view><view>{{item.summary}}</view></view>
+    <view class="panel"><view class="title">问题陈述</view>
+      <block wx:for="{{item.statementBlocks}}" wx:for-item="content" wx:key="index">
+        <view wx:if="{{content.type === 'formula'}}" class="formula"><scroll-view wx:if="{{content.nodes}}" class="formula-scroll" scroll-x="{{true}}"><rich-text nodes="{{content.nodes}}" /></scroll-view><text wx:else selectable="{{true}}">{{content.text}}</text></view>
+        <view wx:elif="{{content.type === 'code'}}" class="code-block">{{content.text}}</view>
+        <view wx:else class="post-text"><rich-text wx:if="{{content.nodes}}" nodes="{{content.nodes}}" /><text wx:else selectable="{{true}}">{{content.text}}</text></view>
+      </block>
+      <block wx:for="{{item.supplementaryLatex}}" wx:for-item="content" wx:key="index">
+        <view class="formula"><scroll-view wx:if="{{content.nodes}}" class="formula-scroll" scroll-x="{{true}}"><rich-text nodes="{{content.nodes}}" /></scroll-view><text wx:else selectable="{{true}}">{{content.text}}</text></view>
+      </block>
+      <button size="mini" bindtap="copyStatement">复制问题陈述</button>
+      <view wx:if="{{item.latex}}" class="meta">LaTeX 源码：<text selectable="true">{{item.latex}}</text></view>
+    </view>
+    <view wx:if="{{item.original}}" class="panel"><view class="title">原始陈述</view>
+      <block wx:for="{{item.originalBlocks}}" wx:for-item="content" wx:key="index">
+        <view wx:if="{{content.type === 'formula'}}" class="formula"><scroll-view wx:if="{{content.nodes}}" class="formula-scroll" scroll-x="{{true}}"><rich-text nodes="{{content.nodes}}" /></scroll-view><text wx:else selectable="{{true}}">{{content.text}}</text></view>
+        <view wx:elif="{{content.type === 'code'}}" class="code-block">{{content.text}}</view>
+        <view wx:else class="post-text"><rich-text wx:if="{{content.nodes}}" nodes="{{content.nodes}}" /><text wx:else selectable="{{true}}">{{content.text}}</text></view>
+      </block>
+    </view>
+    <view class="panel"><view class="title">来源与证据</view>
+      <view wx:if="{{item.originalWork}}">{{item.originalWork}}</view><view wx:if="{{item.citation}}">{{item.citation}}</view>
+      <button wx:for="{{item.sources}}" wx:for-item="source" wx:key="*this" size="mini" class="content-link" data-url="{{source}}" bindtap="copySource">复制来源：{{source}}</button>
+      <view wx:for="{{item.evidence}}" wx:for-item="evidence" wx:key="index" class="row"><view>{{evidence.kind === 'supporting_evidence' ? '支持线索' : '相反线索'}}：{{evidence.description}}</view><view wx:if="{{evidence.sourceLocation}}">{{evidence.sourceLocation}}</view><view wx:if="{{evidence.verificationStatus}}" class="meta">核验状态：{{evidence.verificationStatus}}</view><text wx:if="{{evidence.url}}" selectable="{{true}}">{{evidence.url}}</text></view>
+    </view>
+    <view class="panel"><view class="title">相关讨论</view><view class="meta">由讨论作者关联，不代表数学结论已被核验。</view>
+      <view wx:if="{{returnFloor}}" class="row board" bindtap="openFloor">返回讨论 {{returnFloor.topicId}} 第 {{returnFloor.postNumber}} 楼</view>
+      <view wx:for="{{item.discussions}}" wx:for-item="discussion" wx:key="topicId" class="row board" data-topic="{{discussion.topicId}}" bindtap="openDiscussion">{{discussion.title}}</view>
+    </view>
+  </block>
+</view>

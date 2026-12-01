@@ -1,0 +1,24 @@
+.account-home__intro {
+  background: var(--panel);
+  border-top: 3px solid var(--cyan);
+  padding: 1rem 1.15rem;
+}
+.account-home__eyebrow { color: var(--cyan-deep); font-size: .85rem; font-weight: 700; margin: 0 0 .2rem; }
+.account-home__intro h1 { margin-bottom: .15rem; overflow-wrap: anywhere; }
+.account-home__intro .meta { margin-bottom: .5rem; }
+.account-home__groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.account-home__groups section { min-width: 0; background: var(--panel); padding: .9rem 1.15rem; }
+.account-home__groups h2 { font-size: 1rem; margin: 0 0 .4rem; }
+.account-home__groups ul { list-style: none; margin: 0; padding: 0; }
+.account-home__groups li + li { border-top: 1px solid var(--line); }
+.account-home__groups a { display: block; padding: .5rem 0; overflow-wrap: anywhere; }
+.account-home__footer { margin-top: 1rem; color: var(--muted); }
+.account-home__footer p { margin: 0 0 .5rem; }
+.account-home__recent { background: var(--panel); margin-top: 1rem; padding: .9rem 1.15rem; }
+.account-home__recent h2 { font-size: 1rem; margin: 0 0 .2rem; }
+.account-home__recent ul { list-style: none; padding: 0; margin: .5rem 0; }
+.account-home__recent li { padding: .4rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.account-home__recent li .meta { display: block; font-size: .85rem; }
+@media (max-width: 700px) {
+  .account-home__groups { grid-template-columns: 1fr; gap: .6rem; }
+}

@@ -1,0 +1,38 @@
+﻿### Result
+{"href":"/pdf-preview/draft/file-170a82553651a7e158bef8aaa8f5aa74","observation":{"status":"PDF 无法预览，文件可能损坏或浏览器不支持；可以下载原文件。","page":"—","canvas":[0,0],"viewport":[412,607]},"errors":[],"draftPreserved":true}
+### Ran Playwright code
+```js
+await (async page => {
+  const errors = [];
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text().slice(0, 180)); });
+  await page.reload();
+  const source = page.locator('textarea[name=sourceMarkdown]');
+  await page.waitForFunction(() => document.querySelector('textarea[name=sourceMarkdown]')?.value.includes('l184-browser-sample.pdf'));
+  await page.getByRole('button', {name: '整篇预览'}).click();
+  const link = page.locator('[data-preview-output] a').filter({hasText: 'l184-browser-sample.pdf'});
+  await link.waitFor();
+  const href = await link.getAttribute('href');
+  if (!href.startsWith('/pdf-preview/draft/')) throw new Error('draft viewer link missing');
+  const popupPromise = page.waitForEvent('popup', {timeout: 15000});
+  await link.click({noWaitAfter: true});
+  const viewer = await popupPromise;
+  await viewer.waitForLoadState('domcontentloaded');
+  await viewer.waitForFunction(() => {
+    const value = document.querySelector('[data-pdf-status]')?.textContent || '';
+    return value === '' || value.includes('无法预览') || value.includes('不可访问');
+  }, null, {timeout: 30000});
+  const observation = await viewer.evaluate(() => ({status: document.querySelector('[data-pdf-status]').textContent,
+    page: document.querySelector('[data-pdf-page]').textContent,
+    canvas: [document.querySelector('canvas').width, document.querySelector('canvas').height],
+    viewport: [innerWidth, innerHeight]}));
+  await viewer.screenshot({path: 'docs/worklog/l184/pdf-preview-android.png'});
+  return {href, observation, errors, draftPreserved: (await source.inputValue()).includes('中文移动回帖')};
+}
+)(page);
+```
+### Open tabs
+- 0: (current) [回复讨论 · 数学社区](http://10.0.2.2:18955/discussions/102/reply)
+- 1: [PDF 预览 · 数学社区](http://10.0.2.2:18955/pdf-preview/draft/file-170a82553651a7e158bef8aaa8f5aa74)
+### Page
+- Page URL: http://10.0.2.2:18955/discussions/102/reply
+- Page Title: 回复讨论 · 数学社区

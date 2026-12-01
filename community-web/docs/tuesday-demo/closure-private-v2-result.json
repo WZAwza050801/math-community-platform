@@ -1,0 +1,31 @@
+{
+  "browser": "Chrome headless",
+  "widths": [
+    {
+      "width": 1100,
+      "receipt_visible": true,
+      "session_revoked": true,
+      "scope_disclosed": true,
+      "no_horizontal_overflow": true
+    },
+    {
+      "width": 390,
+      "receipt_visible": true,
+      "session_revoked": true,
+      "scope_disclosed": true,
+      "no_horizontal_overflow": true
+    }
+  ],
+  "own_private_activity_removed": true,
+  "other_person_data_preserved": true,
+  "public_posts_and_identity_retained": true,
+  "source_sha256": {
+    "site_app/main.py": "fc1915654aa7c60b38e4375fe2e1764fdd4e8a9e0f46fe3218c6ea774633f49f",
+    "site_app/writes.py": "74181455765f4e8c96530ed210e697e895efba214c967368c217eb3a2028567b",
+    "site_app/db.py": "d97a5f5e92422057166aa81d61c2033aa4b3cf95036d24bfde34183452a60dfd",
+    "site_app/social_schema.py": "b85c6fc273067aace0e6646a198fde182fad41023db20d43ca29cbb4e30a0c9c",
+    "site_app/publication_notifications.py": "b248b089c35ed62084b0ec399bb8f2618e4df6abbca660c5a3a3651d3b4d6d38",
+    "site_app/templates/closure.html": "4eccd391ea22fecb0b5b7fe877a4632b6fe2ea9ee6ed9dbad394cc7dae7d8c49",
+    "site_app/templates/closed.html": "60bc5b5e399b90dc01165b6781ca7ada09c96ec8481812bc7edecab829e667c3"
+  }
+}

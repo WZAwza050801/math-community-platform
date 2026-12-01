@@ -1,0 +1,34 @@
+<view class="wrap">
+  <view wx:if="{{showNewsFallback}}" class="row" bindtap="goNews">去新闻首页</view>
+  <view wx:if="{{!item}}" class="state">{{message || '没有这个公开问题。'}}<button wx:if="{{!readLoading}}" size="mini" bindtap="reload">重试</button></view>
+  <block wx:else>
+    <view class="title"><text>{{item.problemUid}} </text><block wx:for="{{item.titleBlocks}}" wx:for-item="titlePart" wx:key="index"><rich-text wx:if="{{titlePart.nodes}}" nodes="{{titlePart.nodes}}" /><text wx:else>{{titlePart.text}}</text></block></view>
+    <view>{{item.overallStatusLabel}}</view>
+    <view wx:if="{{item.scopeKind === 'special_case'}}" class="meta">这是特例，不改变原题总体状态。</view>
+    <block wx:for="{{item.statementBlocks}}" wx:for-item="content" wx:key="index">
+      <view wx:if="{{content.type === 'formula'}}" class="formula">
+        <scroll-view wx:if="{{content.nodes}}" class="formula-scroll" scroll-x="{{true}}"><rich-text nodes="{{content.nodes}}" /></scroll-view>
+        <text wx:else selectable="{{true}}">{{content.text}}</text>
+      </view>
+      <view wx:else class="post-text"><rich-text wx:if="{{content.nodes}}" nodes="{{content.nodes}}" /><text wx:else selectable="{{true}}">{{content.text}}</text></view>
+    </block>
+    <button size="mini" bindtap="copyStatement">复制问题原文</button>
+    <view wx:if="{{item.assumptions}}">假设：{{item.assumptions}}</view>
+    <view wx:if="{{sourceId}}" class="row" bindtap="openSource">查看来源</view>
+    <view wx:if="{{floorTopic}}" class="row" bindtap="openFloor">{{returningToOrigin ? '返回' : '查看相关'}}讨论 {{floorTopic}} 第 {{floorPost}} 楼</view>
+    <view wx:for="{{otherDiscussions}}" wx:for-item="discussion" wx:key="key" class="row" data-topic="{{discussion.topicId}}" data-post="{{discussion.postNumber}}" bindtap="openRelatedFloor">查看相关讨论 {{discussion.topicId}} 第 {{discussion.postNumber}} 楼</view>
+    <view wx:if="{{item.events.length}}" class="meta">事件记录的接纳状态不等于原题总体已核验；请同时查看范围和后续更正。</view>
+    <view wx:for="{{item.events}}" wx:for-item="event" wx:key="id" class="panel">
+      <view>{{event.id}} · {{event.occurredOn || '日期未注明'}}（精度：{{event.datePrecisionLabel}}）· {{event.typeLabel}}</view>
+      <view>范围：{{event.scopeLabel}}；适用陈述：{{event.statementRef || '未注明'}}</view>
+      <view>核验状态：{{event.verificationStatusLabel}}</view>
+      <view wx:if="{{event.sourceVersionText}}">{{event.sourceVersionText}}</view>
+      <view wx:if="{{event.basisText}}">{{event.basisText}}</view>
+      <view wx:if="{{event.sourceTarget}}" class="row board" data-id="{{event.id}}" bindtap="openEventSource">来源：{{event.sourceTitle || '查看来源'}}</view>
+      <view wx:else>来源：{{event.sourceTitle || '未提供来源'}}</view>
+      <view wx:if="{{event.sourceHref}}" class="meta">来源地址：<text selectable="true">{{event.sourceHref}}</text></view>
+      <view wx:if="{{event.supersedesId}}">更正或撤回事件：{{event.supersedesId}}</view>
+      <view wx:if="{{event.supersededByText}}">后续更正或撤回：{{event.supersededByText}}</view>
+    </view>
+  </block>
+</view>

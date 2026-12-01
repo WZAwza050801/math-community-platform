@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ '内部研究索引' if request.app.state.internal_archive | default(false) else '开放问题' }} · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/vendor/katex/katex.min.css"><link rel="stylesheet" href="/static/problem-page.css"><script defer src="/static/vendor/katex/katex.min.js"></script><script defer src="/static/problem-math.js?v=ff654ec8127f"></script><script defer src="/static/problem-list.js"></script>{% endblock %}
+{% block body %}
+{% set internal = request.app.state.internal_archive | default(false) %}
+<div class="problem-page problem-list-page">
+  <p class="problem-breadcrumb"><a href="/">首页</a><span aria-hidden="true"> / </span>{{ '内部研究索引' if internal else '开放问题' }}</p>
+  <header class="problem-header"><div class="problem-eyebrow"><span class="problem-eyebrow-mark"></span> {{ 'RESEARCH INDEX' if internal else 'OPEN PROBLEMS' }} <span class="problem-eyebrow-slash">/</span> 问题档案</div><h1>{{ ('研究索引（学院内测）' if request.app.state.research_access_mode == 'campus' else '研究索引（仅本机）') if internal else '开放问题' }}</h1><p class="problem-list-intro">{% if internal %}包含已解决、非命题和待核对记录；原库索引状态不代表独立核验。<br><a href="/internal/problem-index">按研究方向和状态查找</a> · <a href="/internal/cards">浏览全部题卡及未归并题卡</a>{% if request.app.state.lookup_editorial is defined %} · <a href="/internal/editorial">正文整理队列</a>{% endif %}{% else %}浏览问题陈述，查阅来源与核验记录。{% endif %}</p></header>
+  <div class="problem-list-shell"><div class="problem-list-heading"><div><span class="problem-list-kicker">PROBLEM INDEX</span><h2>{{ '规范记录' if internal else '问题列表' }}</h2></div><span>{{ '内部待核对' if internal else '公开档案' }}</span></div>
+  <ul class="problem-list" data-problem-list>
+    {% for item in listing["items"] %}
+    <li><div><span class="problem-list-id">{{ item.problemUid }}</span><a href="/problems/{{ item.problemUid }}" data-problem-math>{{ item.title }}</a></div><span class="problem-list-status">{{ item.overallStatusLabel }}</span></li>
+    {% else %}
+    <li class="problem-muted">没有公开问题。</li>
+    {% endfor %}
+  </ul>
+  {% if listing.nextCursor %}<div class="problem-list-more" data-problem-pagination data-next-cursor="{{ listing.nextCursor }}"><button type="button">加载更多问题</button><span role="status" aria-live="polite"></span></div>{% endif %}
+  </div>
+</div>
+{% endblock %}

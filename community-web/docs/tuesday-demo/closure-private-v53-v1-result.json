@@ -1,0 +1,16 @@
+{
+  "source": "verified-v53-restore-v2",
+  "private_activity_removed": true,
+  "published_posts_unchanged": 2,
+  "published_attachment_preserved": true,
+  "other_user_data_preserved": true,
+  "research_reviews_retained": 1,
+  "email_and_password_hash_retained": true,
+  "integrity_and_foreign_keys_ok": true,
+  "source_sha256": {
+    "site_app/main.py": "fc1915654aa7c60b38e4375fe2e1764fdd4e8a9e0f46fe3218c6ea774633f49f",
+    "site_app/internal_archive.py": "bff63b7e966c5f39fb5ab8ec0612a677d3c8c636ed2b75fd4d8ef732f6e39fe1",
+    "site_app/writes.py": "1d1abb2b6f0c4c898c515f8495a70015cadb8ac1eea1746696323826ff583d35",
+    "site_app/db.py": "d97a5f5e92422057166aa81d61c2033aa4b3cf95036d24bfde34183452a60dfd"
+  }
+}

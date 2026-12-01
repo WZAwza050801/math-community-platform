@@ -1,0 +1,55 @@
+{
+  "widths": [
+    {
+      "width": 1100,
+      "member_direct_status": 404,
+      "old_title_visible_after_switch": false,
+      "reload_status": 404,
+      "title_element_visible_after_switch": false,
+      "guard_active": true,
+      "guard_status": "内容暂不可用，请核对账号权限后重试。",
+      "reviewer_restored": true,
+      "offline_hidden": true,
+      "extra_uid_visible_after_switch": {},
+      "extra_initial_load_and_recheck_ms": {},
+      "list_candidate_visible_after_switch": {
+        "problems": false,
+        "search": false
+      },
+      "draft_preserved": null,
+      "other_reviewer_hidden": null,
+      "old_title_visible_after_reload": false
+    },
+    {
+      "width": 390,
+      "member_direct_status": 404,
+      "old_title_visible_after_switch": false,
+      "reload_status": 404,
+      "title_element_visible_after_switch": false,
+      "guard_active": true,
+      "guard_status": "内容暂不可用，请核对账号权限后重试。",
+      "reviewer_restored": true,
+      "offline_hidden": true,
+      "extra_uid_visible_after_switch": {},
+      "extra_initial_load_and_recheck_ms": {},
+      "list_candidate_visible_after_switch": {
+        "problems": false,
+        "search": false
+      },
+      "draft_preserved": null,
+      "other_reviewer_hidden": null,
+      "old_title_visible_after_reload": false
+    }
+  ],
+  "source_bundle": "verified-v53-restore-v2",
+  "mode": "isolated HTTPS, research-role guard enabled",
+  "source_sha256": {
+    "site_app/main.py": "fc1915654aa7c60b38e4375fe2e1764fdd4e8a9e0f46fe3218c6ea774633f49f",
+    "site_app/internal_archive.py": "bff63b7e966c5f39fb5ab8ec0612a677d3c8c636ed2b75fd4d8ef732f6e39fe1",
+    "site_app/writes.py": "720fd8ae9537bbc64aede6f1c3aa21e6d167a1ca9f7a168ce119cddde8609902",
+    "site_app/research_access_l184.py": "ee9ffa81aa9e304ba2d3bd2ef2b6ecd33a9ef21d4a38b9c619487eca5054209e",
+    "site_app/templates/problem.html": "dcca8b9c4b24c745f184e2d6a7d0903364723c8005a57f5d56952e303e07e9fd",
+    "site_app/templates/base.html": "34074ce61c66b2670c635e6d939a09b7b86cde6b0e45abfdb4b6e73e4278a22e",
+    "site_app/static/research-page-guard-l184.js": "5502d0c7584e344359547d76020713b99379f2e5520a9d4ac8de19e4dc295035"
+  }
+}

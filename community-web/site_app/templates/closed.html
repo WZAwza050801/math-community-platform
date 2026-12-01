@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}注销回执 · 数学社区{% endblock %}
+{% block body %}
+<article class="wrap reading">
+  <h1>注销已受理</h1>
+  <p>回执 {{ receipt.closureId }}。</p>
+  <p>{{ receipt.effect }}</p>
+  <p>支持联系 {{ receipt.supportEmail }}。</p>
+</article>
+{% endblock %}

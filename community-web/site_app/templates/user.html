@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ profile.nickname }} · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/user-profile.css">{% endblock %}
+{% block body %}
+<article class="wrap reading public-profile">
+  <header class="public-profile__header">
+  <div class="public-profile__avatar" aria-hidden="true">{% if avatarPresent %}<object data="/users/{{ profile.handle | urlencode }}/avatar.png" type="image/png">{{ profile.nickname[:1] }}</object>{% else %}{{ profile.nickname[:1] }}{% endif %}</div>
+  <div>
+  <h1>{{ profile.nickname }}</h1>
+  <p class="meta">@{{ profile.handle }} · 公开等级「{{ profile.publicTrustLevel }}」{% if profile.campusBadge %} · 校内成员{% endif %}</p>
+  {% if followAvailable | default(false) %}
+  {% if followState %}<form action="/users/{{ profile.handle }}/follow" method="post">
+    <input type="hidden" name="csrf" value="{{ followState.csrf }}">
+    <input type="hidden" name="action" value="{{ 'unfollow' if followState.following else 'follow' }}">
+    <button type="submit">{{ '取消关注用户' if followState.following else '关注用户' }}</button>
+  </form>{% elif not viewer %}<p><a href="/login?next=/users/{{ profile.handle }}">登录后关注用户</a></p>{% endif %}
+  {% endif %}
+  {% if viewer and viewer.handle == profile.handle %}<a href="/account/profile">编辑我的资料</a>{% endif %}
+  </div>
+  </header>
+  <section class="public-profile__about" aria-label="公开简介">
+  {% if profile.bio %}<p class="public-profile__bio">{{ profile.bio }}</p>{% else %}<p class="meta">暂无公开简介。</p>{% endif %}
+  {% if profile.researchAreas %}
+  <p>方向：{{ profile.researchAreas | join("、") }}</p>
+  {% endif %}
+  </section>
+  <section class="public-profile__work">
+  <h2>公开贡献</h2>
+  {% for item in contributions %}
+  <p class="public-profile__item"><a href="{{ item.href }}">{{ item.title }}</a><span class="meta">{% if item.postNumber == 1 %}主题{% else %}回复 · {{ item.postNumber }} 楼{% endif %}</span></p>
+  {% else %}
+  <p class="empty">{% if after %}没有更多可见贡献。{% else %}还没有公开贡献。{% endif %}</p>
+  {% endfor %}
+  <nav aria-label="公开贡献分页">
+    {% if after %}<a href="/users/{{ profile.handle | urlencode }}">返回第一页</a>{% endif %}
+    {% if nextAfter %}<a href="/users/{{ profile.handle | urlencode }}?after={{ nextAfter }}">下一页</a>{% endif %}
+  </nav>
+  </section>
+</article>
+{% endblock %}

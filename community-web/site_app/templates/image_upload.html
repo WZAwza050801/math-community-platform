@@ -1,0 +1,13 @@
+{% if imageCsrf %}
+<div data-image-upload data-image-csrf="{{ imageCsrf }}">
+  <input type="hidden" name="attachmentId" value="{{ attachmentId | default('') }}" data-image-id>
+  <input type="hidden" name="attachmentIdsJson" value="{{ attachmentIdsJson | default('[]') }}" data-file-ids>
+  <input type="hidden" name="pendingAttachmentJson" value="[]" data-file-pending>
+  <label>添加图片或附件（单个最大 20 MB，最多 10 个）
+    <input type="file" multiple accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.docx,.tex,.txt,.md,.csv,.json,.yaml,.yml,.toml,.xml,.html,.css,.py,.js,.jsx,.ts,.tsx,.c,.h,.cpp,.hpp,.rs,.java,.go,.sh,.sql,.r,.m,.jl,.ipynb,.lean,.v,.agda,.thy,.sage,.wl,.f90,.bib,.zip" data-file-input>
+  </label>
+  <ul class="editor-file-list" data-file-list></ul>
+  <p class="meta" role="status" data-file-status>选择文件，或粘贴、拖到正文中上传；完成后可插入正文。</p>
+</div>
+<script src="/static/file-upload.js?v=l184-preview" defer></script>
+{% endif %}

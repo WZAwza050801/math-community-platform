@@ -1,0 +1,9 @@
+SQLite EXPLAIN QUERY PLAN on the isolated community-l184-hot-replies-v1.sqlite, topic 102:
+SEARCH t USING INTEGER PRIMARY KEY (rowid=?)
+SEARCH c USING INDEX sqlite_autoindex_communities_1 (id=?)
+SEARCH p USING INDEX sqlite_autoindex_posts_1 (topic_id=? AND post_number>?)
+SEARCH u USING COVERING INDEX sqlite_autoindex_users_1 (forum_user_id=?)
+SEARCH l USING INDEX likes_topic_post (topic_id=? AND post_number=?)
+USE TEMP B-TREE FOR ORDER BY
+
+This is a query-plan observation for the synthetic fixture, not a benchmark.

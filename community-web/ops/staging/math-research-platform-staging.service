@@ -1,0 +1,20 @@
+[Unit]
+Description=Mathematics research platform private staging
+
+[Service]
+Type=exec
+WorkingDirectory=%h/Wholeworks/wanganan/math-research-platform/deploy/current/community-web
+EnvironmentFile=%h/Wholeworks/wanganan/math-research-platform/deploy/staging.env
+ExecStart=%h/Wholeworks/wanganan/math-research-platform/deploy/current/community-web/.venv/bin/python -m uvicorn ops.staging.service:application --host 127.0.0.1 --port 18640 --workers 1 --limit-concurrency 256 --timeout-keep-alive 5 --timeout-graceful-shutdown 20 --no-access-log --no-proxy-headers --no-server-header
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+UMask=0077
+NoNewPrivileges=yes
+CPUQuota=400%
+MemoryMax=1G
+TasksMax=96
+LimitNOFILE=4096
+
+[Install]
+WantedBy=default.target

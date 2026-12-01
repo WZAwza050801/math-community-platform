@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}整理稿核对 · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/vendor/katex/katex.min.css"><link rel="stylesheet" href="/static/problem-page.css"><script defer src="/static/vendor/katex/katex.min.js"></script><script defer src="/static/problem-math.js?v=ff654ec8127f"></script><script defer src="/static/research-review-l188.js"></script>{% endblock %}
+{% block body %}
+<article class="problem-page problem-list-page">
+  <p class="problem-breadcrumb"><a href="/internal/editorial">正文整理队列</a> / {{ draft.uid }}</p>
+  <header class="problem-header"><div class="problem-eyebrow">EDITORIAL / REVIEW</div><h1>{{ draft.title or '需要重新整理' }}</h1><p class="problem-list-intro">{{ '内部人工排版稿' if draft.manual_source_format or draft.provenance.startswith('L188 source-faithful manual formatting') else ('内部机器稿' if draft.status == 'pending_review' else '内部阅读整理稿') }}，尚未经过数学审核；机器意见仅供参考。</p></header>
+  {% if draft.provenance.startswith('L188 quarantine:') %}<p class="problem-notice">此稿混入了模型的生成过程，已从问题详情中隔离。下面保留旧稿供追查，请对照原始陈述重新整理。</p>{% endif %}
+  <div class="problem-main">
+    <section class="problem-section"><div class="problem-section-heading"><h2 id="problem-statement">待核对阅读稿</h2></div>{% if draft.markdown %}<div class="problem-prose" data-problem-math data-problem-statement-source>{{ draft.markdown }}</div><p class="problem-math-warning" data-math-warning hidden>部分公式或定界符需要检查，已保留源码。</p>{% if research and research.macro_candidates %}<details class="problem-source"><summary>查看来源文件中的候选宏定义</summary><p>这些定义来自对应论文文件，默认不应用，仍需核对。</p><ul>{% for macro in research.macro_candidates %}<li><code>{{ macro.macro }} → {{ macro.definition }}</code></li>{% endfor %}</ul><button type="button" aria-pressed="false" data-source-macro-preview='{{ research.macro_definitions | tojson }}'>预览来源候选宏</button></details>{% endif %}<details class="problem-source"><summary>阅读稿源码</summary><pre>{{ draft.markdown }}</pre></details>{% else %}<p>本次生成未通过自动检查，尚无阅读稿。</p>{% endif %}</section>
+    <section class="problem-section"><h2>原始陈述</h2>{% if research and research.source_symbol_hint %}<p class="problem-notice">原始陈述包含图形字符，可能是正常文字，也可能影响数学符号；请对照原始论文核对，原文已保留。</p>{% endif %}<div class="problem-prose" data-problem-math>{{ original }}</div><details class="problem-source"><summary>原始陈述源码</summary><pre>{{ original }}</pre></details></section>
+    <section class="problem-section"><h2>机器核对意见</h2>{% if research and research.source_findings %}<div class="problem-notice"><strong>来源对照需复核</strong>{% for finding in research.source_findings %}<p>{{ finding.summary }}（论文 {{ finding.arxiv }}，{{ finding.location }}；记录时间 {{ finding.created_at }}{% if finding.stale %}；旧稿第 {{ finding.revision }} 版的线索，当前稿需重新核对{% endif %}）</p>{% endfor %}</div>{% endif %}{% if math_audit %}<p>公式排版检查：{{ math_audit.rendered }} 处成功，{{ math_audit.fallbacks }} 处回退源码{% if math_audit.warning %}；存在待检查内容{% endif %}。</p>{% else %}<p>公式排版尚未扫描。</p>{% endif %}{% if numeric_audit and (numeric_audit.missing or numeric_audit.added) %}<div><strong>数字字面值对照线索</strong><p>只比较数字写法；分数、上下标或年份的等价写法可能触发，不能据此判断错误或数学正确性。</p>{% if numeric_audit.missing %}<p>原文中出现、稿件中未直接出现：{{ numeric_audit.missing | join('、') }}。</p>{% endif %}{% if numeric_audit.added %}<p>稿件中出现、原文中未直接出现：{{ numeric_audit.added | join('、') }}。</p>{% endif %}</div>{% endif %}{% for review in reviews %}<p>{% if review.model == 'l188-targeted:deepseek-flash:overline-v1' %}DeepSeek 局部符号检查（仅上划线）{% else %}{{ review.model }}{% endif %} · {{ review.verdict }}</p><p>{{ review.notes }}</p>{% else %}<p>尚无机器核对意见。</p>{% endfor %}</section>
+    <section class="problem-section" aria-labelledby="human-reviews">
+      <h2 id="human-reviews">师生审校</h2>
+      <p>意见会记录当前原文和阅读稿版本。认为内容一致是审校者的意见，不会自动发布或改变问题状态。</p>
+      {% if review_message %}<p role="alert">{{ review_message }}</p>{% endif %}
+      {% if review_path_configured and review_user and not review_actor_changed %}
+      <form class="stack" method="post" action="/internal/editorial/{{ draft.uid | urlencode }}/review" data-review-draft="{{ review_user.draft_key }}">
+        <input type="hidden" name="csrf" value="{{ review_user.csrf }}">
+        <input type="hidden" name="reviewer" value="{{ review_user.actor_ref }}">
+        <input type="hidden" name="intent" value="{{ review_form.get('intent', review_user.intent) }}">
+        <input type="hidden" name="source_hash" value="{{ review_form.get('source_hash', draft.source_hash) }}">
+        <input type="hidden" name="revision" value="{{ review_form.get('revision', draft.revision) }}">
+        <p><label for="review-kind">意见类型</label><br><select id="review-kind" name="kind">
+          <option value="comment" {% if review_form.get('kind') == 'comment' %}selected{% endif %}>补充意见</option>
+          <option value="needs_revision" {% if review_form.get('kind') == 'needs_revision' %}selected{% endif %}>发现需要修改的问题</option>
+          <option value="consistent" {% if review_form.get('kind') == 'consistent' %}selected{% endif %}>已核对，认为内容与来源一致</option>
+        </select></p>
+        <p><label for="review-body">说明核对范围、依据或修改建议</label><br><textarea id="review-body" name="body" rows="5" maxlength="5000" required>{{ review_form.get('body', '') }}</textarea></p>
+        <p role="status" data-review-draft-status></p>
+        <button type="submit">提交审校意见</button>
+      </form>
+      {% for note in review_notes %}<article><h3>{{ note.author }} · {{ note.created_at }}</h3><p>{{ {'comment': '补充意见', 'needs_revision': '需要修改', 'consistent': '认为与来源一致'}.get(note.kind, '审校意见') }}{% if note.stale %} · 原文或稿件已更新，请重新核对{% endif %}</p><p style="white-space: pre-wrap">{{ note.body }}</p></article>{% else %}<p>{{ '审校记录暂时不可用。' if review_storage_error else '目前没有师生审校意见。' }}</p>{% endfor %}
+      {% elif review_path_configured %}<p>{{ '请切回原账号后重新核对并提交。' if review_actor_changed else '请使用已验证的校内账号登录后提交和查看审校意见。' }}</p>{% if review_form.get('body') %}<label for="saved-review">请复制以下尚未提交的意见</label><textarea id="saved-review" rows="5" readonly>{{ review_form.get('body') }}</textarea>{% endif %}
+      {% else %}<p>审校功能尚未配置。</p>{% endif %}
+    </section>
+  </div>
+</article>
+{% endblock %}

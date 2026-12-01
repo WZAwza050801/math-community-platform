@@ -1,0 +1,46 @@
+﻿### Result
+{"mobile":true,"platform":"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36","mathLiveLoadedOnDemand":true,"keyCount":96,"emoji":true,"restored":true,"formulaPreviewCount":2,"source":"中文移动回帖：:emoji[compass-cat-wave]: 直接输入 \\(x^2+y^2=1\\) \\(x\\)"}
+### Ran Playwright code
+```js
+await (async page => {
+  const requests = [];
+  page.on('request', request => { if (request.url().includes('/vendor/mathlive/')) requests.push(request.url()); });
+  await page.goto('http://10.0.2.2:18955/discussions/102/reply');
+  const input = page.locator('textarea[name=sourceMarkdown]');
+  await input.fill('');
+  await page.keyboard.insertText('中文移动回帖：');
+  if (await input.inputValue() !== '中文移动回帖：') throw new Error('Chinese insertion failed');
+  await page.locator('[data-emoji-menu] summary').click();
+  await page.locator('[data-emoji-grid] button').first().click();
+  if (!(await input.inputValue()).includes(':emoji[compass-cat-wave]:')) throw new Error('emoji missing');
+  await input.focus();
+  await page.keyboard.insertText(' 直接输入 \\(x^2+y^2=1\\) ');
+  if (requests.length) throw new Error('math keyboard loaded eagerly');
+  await input.evaluate(el => el.blur());
+  await page.locator('summary').filter({hasText: '公式'}).click();
+  await page.getByRole('button', {name: '数学键盘', exact: true}).click();
+  const field = page.locator('math-field');
+  await field.waitFor({state: 'visible'});
+  await page.waitForFunction(() => window.mathVirtualKeyboard?.visible);
+  const keyCount = await page.locator('[data-keycap-value]').count();
+  await page.locator('[data-keycap-value="x"]').first().click();
+  if (!String(await field.evaluate(el => el.value)).includes('x')) throw new Error('math key did not enter x');
+  await page.screenshot({path: 'docs/worklog/l184/android-browser-math-keyboard.png'});
+  await page.getByRole('button', {name: '插入行内公式'}).click();
+  const beforeReload = await input.inputValue();
+  if (!beforeReload.includes('\\(x\\)')) throw new Error('math insert failed');
+  await page.getByRole('status').filter({hasText: '草稿已保存在当前浏览器中'}).waitFor();
+  await page.reload();
+  await page.waitForFunction(value => document.querySelector('textarea[name=sourceMarkdown]').value === value, beforeReload);
+  await page.getByRole('button', {name: '整篇预览'}).click();
+  const preview = page.locator('[data-preview-output]');
+  await preview.locator('.katex').first().waitFor();
+  await preview.locator('img.community-emoji').waitFor();
+  const math = await preview.locator('.katex').count();
+  await page.screenshot({path: 'docs/worklog/l184/android-browser-preview.png'});
+  await page.getByRole('button', {name: '返回编辑'}).click();
+  return {mobile: true, platform: await page.evaluate(() => navigator.userAgent), mathLiveLoadedOnDemand: requests.length > 0,
+    keyCount, emoji: true, restored: true, formulaPreviewCount: math, source: await input.inputValue()};
+}
+)(page);
+```

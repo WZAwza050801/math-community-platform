@@ -1,0 +1,62 @@
+{
+  "browser": "Chrome headless",
+  "widths": [
+    {
+      "width": 1100,
+      "receipt_other_user": 404,
+      "reporter_staff_page": 403,
+      "original_reviewer_disabled": true,
+      "revoked_staff_page": 403,
+      "independent_review": "reversed",
+      "restriction_ended": true,
+      "private_reason_hidden_on_profile": true,
+      "page_errors": []
+    },
+    {
+      "width": 390,
+      "receipt_other_user": 404,
+      "reporter_staff_page": 403,
+      "original_reviewer_disabled": true,
+      "revoked_staff_page": 403,
+      "independent_review": "reversed",
+      "restriction_ended": true,
+      "private_reason_hidden_on_profile": true,
+      "page_errors": []
+    }
+  ],
+  "measurements": [
+    {
+      "width": 1100,
+      "label": "appeal",
+      "viewport": 1100,
+      "scroll": 1100
+    },
+    {
+      "width": 1100,
+      "label": "review",
+      "viewport": 1100,
+      "scroll": 1100
+    },
+    {
+      "width": 390,
+      "label": "appeal",
+      "viewport": 390,
+      "scroll": 390
+    },
+    {
+      "width": 390,
+      "label": "review",
+      "viewport": 390,
+      "scroll": 390
+    }
+  ],
+  "scope": "isolated synthetic governance",
+  "source_bundle": "online-v6-sqlite-backups",
+  "source_sha256": {
+    "site_app/main.py": "0aa1f462dfc3d88986fdb435ad6b1f5936da55802115e2b0a1889a3e5027e037",
+    "site_app/internal_archive.py": "ef1a64d8e3aa5ff256ce48eaa71986d903dfa2efe2bd9369f8ce84635ce5b099",
+    "site_app/writes.py": "b3499f48f8537f56f58ad88087f6f244e2c642ed7df0adaf3f92b61a79a75a36",
+    "site_app/templates/moderation.html": "a3fb9a68cdab48c2234be0a04a120c4dfa45302a718ab4dfaacdec1cd1307cac",
+    "site_app/templates/reputation.html": "fb27956197fbb5530e9f96dd57838d5bdde8e4f2941a31cb472ec3f7fe55f5c7"
+  }
+}

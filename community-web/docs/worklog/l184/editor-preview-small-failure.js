@@ -1,0 +1,36 @@
+async page => {
+  const browser = page.context().browser(), base = 'http://127.0.0.1:18934';
+  const context = await browser.newContext({viewport: {width: 320, height: 568}});
+  const p = await context.newPage();
+  await p.goto(base + '/login?next=%2Fdiscussions%2F102%2Freply');
+  await p.locator('form[action="/login"] [name=email]').fill('lin.an@campus.example');
+  await p.locator('form[action="/login"] [name=password]').fill('fixture-password');
+  await p.locator('form[action="/login"]').getByRole('button', {name: '登录'}).click();
+  await p.waitForURL('**/discussions/102/reply');
+  await p.goto(base + '/discussions/102/reply?postNumber=3');
+  const input = p.locator('textarea[name=sourceMarkdown]'), toggle = p.locator('[data-preview-toggle]');
+  const source = '中文初稿 \\(x+1\\)';
+  await input.fill(source);
+  const fail = route => route.fulfill({status: 503, contentType: 'application/json', body: '{}'});
+  await p.route('**/api/v1/content/preview', fail);
+  await toggle.press('Enter');
+  await p.getByText('暂时无法预览，正文仍在编辑框中。').waitFor();
+  if (!await input.isVisible() || await input.inputValue() !== source) throw new Error('failure lost source');
+  await p.unroute('**/api/v1/content/preview', fail);
+  await toggle.press('Enter');
+  await p.locator('[data-preview-output]').waitFor({state: 'visible'});
+  await toggle.press('Enter');
+  if (await input.inputValue() !== source) throw new Error('retry lost source');
+  let release, started;
+  const hold = new Promise(resolve => { release = resolve; });
+  const received = new Promise(resolve => { started = resolve; });
+  await p.route('**/api/v1/content/preview', async route => { started(); await hold; await route.continue(); });
+  await toggle.press('Enter');
+  await received;
+  await input.fill('更新后的中文草稿');
+  release();
+  await p.waitForTimeout(300);
+  if (await p.locator('[data-preview-output]').isVisible() || await input.inputValue() !== '更新后的中文草稿') throw new Error('stale preview or lost edit');
+  await context.close();
+  return {failedClosed: true, retry: true, staleResponseIgnored: true, draftRetained: true};
+}

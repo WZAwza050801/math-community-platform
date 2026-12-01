@@ -1,0 +1,47 @@
+{
+  "widths": [
+    {
+      "width": 1100,
+      "member_direct_status": 404,
+      "old_title_visible_after_switch": false,
+      "reload_status": 404,
+      "title_element_visible_after_switch": false,
+      "guard_active": true,
+      "guard_status": "内容暂不可用，请核对账号权限后重试。",
+      "reviewer_restored": true,
+      "offline_hidden": true,
+      "extra_uid_visible_after_switch": {},
+      "extra_initial_load_and_recheck_ms": {},
+      "draft_preserved": null,
+      "other_reviewer_hidden": null,
+      "old_title_visible_after_reload": false
+    },
+    {
+      "width": 390,
+      "member_direct_status": 404,
+      "old_title_visible_after_switch": false,
+      "reload_status": 404,
+      "title_element_visible_after_switch": false,
+      "guard_active": true,
+      "guard_status": "内容暂不可用，请核对账号权限后重试。",
+      "reviewer_restored": true,
+      "offline_hidden": true,
+      "extra_uid_visible_after_switch": {},
+      "extra_initial_load_and_recheck_ms": {},
+      "draft_preserved": null,
+      "other_reviewer_hidden": null,
+      "old_title_visible_after_reload": false
+    }
+  ],
+  "source_bundle": "verified-v53-restore-v2",
+  "mode": "isolated HTTPS, research-role guard enabled",
+  "source_sha256": {
+    "site_app/main.py": "fc1915654aa7c60b38e4375fe2e1764fdd4e8a9e0f46fe3218c6ea774633f49f",
+    "site_app/internal_archive.py": "bff63b7e966c5f39fb5ab8ec0612a677d3c8c636ed2b75fd4d8ef732f6e39fe1",
+    "site_app/writes.py": "c4cb0652efafde99eb34d6b8aa95b52522eb127887a0074fc01f30f03ae0a57d",
+    "site_app/research_access_l184.py": "ee9ffa81aa9e304ba2d3bd2ef2b6ecd33a9ef21d4a38b9c619487eca5054209e",
+    "site_app/templates/problem.html": "dcca8b9c4b24c745f184e2d6a7d0903364723c8005a57f5d56952e303e07e9fd",
+    "site_app/templates/base.html": "3299efe3af91ddfc611a758cce0711c35778a727842b5c54bb8b7119e877cb35",
+    "site_app/static/research-page-guard-l184.js": "89f2c27a77034a8ba9bc9f04adddeca6ed445d746812004eb8d8855ae5fcd5a7"
+  }
+}

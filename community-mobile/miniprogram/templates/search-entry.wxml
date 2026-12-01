@@ -1,0 +1,3 @@
+<template name="search-entry">
+  <navigator class="search-entry" url="/pages/search/index?scope={{scope}}">{{label}} ›</navigator>
+</template>

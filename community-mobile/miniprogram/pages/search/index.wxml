@@ -1,0 +1,18 @@
+<view class="wrap">
+  <view class="title">搜索</view>
+  <view class="field">
+    <input value="{{query}}" bindinput="edit" bindconfirm="submit" confirm-type="search" placeholder="问题、新闻或讨论" />
+  </view>
+  <view class="row">
+    <button size="mini" data-scope="all" bindtap="setScope" disabled="{{scope === 'all'}}">全部</button>
+    <button size="mini" data-scope="problem" bindtap="setScope" disabled="{{scope === 'problem'}}">问题</button>
+    <button size="mini" data-scope="news" bindtap="setScope" disabled="{{scope === 'news'}}">新闻</button>
+    <button size="mini" data-scope="discussion" bindtap="setScope" disabled="{{scope === 'discussion'}}">讨论</button>
+  </view>
+  <view class="row" bindtap="submit">搜索</view>
+  <view wx:if="{{state === 'error' || state === 'loading'}}" class="state">{{message}}</view>
+  <view wx:elif="{{state === 'empty'}}" class="empty">{{message}}</view>
+  <view wx:if="{{state === 'ok' || state === 'loadingMore'}}" class="row search-result" id="search-row-{{index}}" wx:for="{{items}}" wx:key="_searchKey" data-index="{{index}}" bindtap="open">{{item.title}}</view>
+  <view wx:if="{{(state === 'ok' || state === 'loadingMore') && message}}" class="state">{{message}}</view>
+  <button wx:if="{{nextCursor}}" size="mini" disabled="{{readLoading}}" bindtap="loadMore">{{readLoading ? '正在加载…' : '加载更多'}}</button>
+</view>

@@ -1,0 +1,23 @@
+{
+  "time_local": "2026-11-30 11:31 +08:00",
+  "service": "https://127.0.0.2:18966",
+  "source": "verified-v53-restore-v2 copied to a new dedicated local demo",
+  "code": "frozen site_app tree with per-file SHA-256 manifest; five key files match guarded-journey-v15",
+  "credentials": "new synthetic passwords; credential values excluded from this receipt",
+  "checks": {
+    "guest_candidate_status": 401,
+    "reviewer_candidate_status": 200,
+    "ordinary_member_candidate_status": 404,
+    "staff_without_research_role_candidate_status": 404,
+    "three_roles_can_read_public_discussion": true,
+    "ordinary_member_and_staff_research_links_hidden": true,
+    "staff_moderation_page_available": true,
+    "self_signed_https_certificate_verified_by_http_client": true,
+    "browser_login_and_problem_page": true,
+    "synthetic_cookie_on_127_0_0_1_remains_separate": true,
+    "test_sessions_revoked_after_checks": true,
+    "own_stop_and_restart_verified": true,
+    "old_127_0_0_1_18965_listener_unchanged_during_stop": true
+  },
+  "limitations": "Private loopback demo only. Role guard remains experimental; no public snapshots, real OIDC identities or physical phone testing. Existing editor pointer activation is intermittent."
+}
