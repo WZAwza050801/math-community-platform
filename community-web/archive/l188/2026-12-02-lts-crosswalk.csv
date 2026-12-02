@@ -1,0 +1,21 @@
+our_uid,our_title,our_msc,lts_id,lts_title,lts_source,lts_kind,lts_fields,lts_difficulty,lts_solved,method,score
+op-2026-000650,Green's Conjecture,14H51,wp-green-s-conjecture,Green's conjecture,Wikipedia list (not formalized),open,General Algebra,60,False,title_exact,1.0
+op-2026-001839,Sogge's local smoothing conjecture,35L05,wpc-local-smoothing-conjecture,Sogge's local smoothing conjecture,Wikipedia (not formalized),open,Harmonic Analysis,90,False,title_exact,1.0
+op-2026-002289,The Hilbert–Smith Conjecture,57S10,Hilbert5.hilbert_smith_conjecture,Hilbert–Smith conjecture,Hilbert's Problems,open,Global Analysis;Manifolds;Topological Groups,78,False,title_fuzzy,0.923
+op-2026-003568,Thomas-Yau Conjecture,53D12,wpc-thomas-yau-conjecture,Thomas–Yau conjecture,Wikipedia (not formalized),unformalized,Differential Geometry,90,False,title_exact,1.0
+op-2026-004233,Chowla's Conjecture,11N37,ChowlaLiouvilleConjecture.chowla_liouville_conjecture,Chowla's Conjecture,Wikipedia,open,Number Theory,60,False,title_exact,1.0
+op-2026-005326,Bombieri-Lang Conjecture,14G05,wp-bombieri-lang-conjecture,Bombieri–Lang conjecture,Wikipedia list (not formalized),open,Number Theory,60,False,title_exact,1.0
+op-2026-006916,Borel Conjecture,,wp-borel-conjecture,Borel conjecture,Wikipedia list (not formalized),open,General Topology,60,False,title_exact,1.0
+op-2026-008032,Leopoldt's Conjecture,,wp-leopoldt-s-conjecture,Leopoldt's conjecture,Wikipedia list (not formalized),open,Number Theory,60,False,title_exact,1.0
+op-2026-008219,The Nearby Lagrangian Conjecture,,wp-nearby-lagrangian-conjecture,Nearby Lagrangian conjecture,Wikipedia list (not formalized),open,General Topology,60,False,title_fuzzy,0.933
+op-2026-008972,Zilber-Pink Conjecture,,wp-zilber-pink-conjecture,Zilber–Pink conjecture,Wikipedia list (not formalized),unformalized,Number Theory,60,False,title_exact,1.0
+op-2026-009223,Status of Resolution of Singularities in Positive Characteristic,,AlgebraicGeometry.resolution_of_singularities,Resolution of singularities in positive characteristic.,Wikipedia,open,Algebraic Geometry,59,False,title_fuzzy,0.915
+op-2026-009953,The Erdős–Szekeres Conjecture,,opg-erdos-szekeres-conjecture,Erdös-Szekeres conjecture,Open Problem Garden,open,Geometry,78,False,title_fuzzy,0.926
+op-2026-010415,The Grothendieck--Katz $p$-curvature Conjecture,,wp-grothendieck-katz-p-curvature-conjecture,Grothendieck–Katz p-curvature conjecture,Wikipedia list (not formalized),open,General Algebra,60,False,title_fuzzy,0.952
+op-2026-010460,Potential Automorphy of GSp_4-type Abelian Varieties,,mo-286482,Potential automorphy of abelian varieties,MathOverflow (not formalized),unformalized,Uncategorised,55,False,title_fuzzy,0.882
+op-2026-010482,Mahler's Conjecture,,wp-mahler-s-conjecture,Mahler's conjecture,Wikipedia list (not formalized),known,Geometry,60,True,title_exact,1.0
+op-2026-010533,Fujita Conjecture,,wp-fujita-conjecture,Fujita conjecture,Wikipedia list (not formalized),open,Algebraic Geometry,60,False,title_exact,1.0
+op-2026-011077,The Weight-Monodromy Conjecture,,wp-weight-monodromy-conjecture,Weight monodromy conjecture,Wikipedia list (not formalized),open,Algebraic Geometry,60,False,title_fuzzy,0.931
+op-2026-011893,Chowla's Conjecture,,ChowlaLiouvilleConjecture.chowla_liouville_conjecture,Chowla's Conjecture,Wikipedia,open,Number Theory,60,False,title_exact,1.0
+op-2026-012437,Birch-Swinnerton-Dyer Conjecture,,wp-birch-and-swinnerton-dyer-conjecture,Birch and Swinnerton-Dyer conjecture,Wikipedia list (not formalized),open,Number Theory,60,False,title_fuzzy,0.941
+op-2026-012785,Novikov Conjecture,,wp-novikov-conjecture,Novikov conjecture,Wikipedia list (not formalized),open,General Topology,60,False,title_exact,1.0
