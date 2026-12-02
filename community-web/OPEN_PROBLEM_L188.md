@@ -953,3 +953,6 @@ umeric-hints-v78／	itle-math-v56（正文回退 301 份／866 处）。人工�
 
 
 2026-12-02 结构补全第五批（累计 5,489 条）：继续从有 MSC 薄稿池取 80 条，覆盖 53C23／53D12／11G05／22E46／57M50／18E30／53C20 等；产出 80 条，filter 80/80、render 79/80（1 条渲染被拒），**apply 79 条**；`verified-v288-after-structure16` 已建，重放新增 0；扫描重建至 `body-audit-v112`／`numeric-hints-v82`／`title-math-v60`；站点 **5,489 条**、健康 200、**已完成方向 219 个**、未开始 97 个、正文回退 297 份／864 处、原库警告 317 条。同日另建 `portable-v57`（461 MiB，基于 `verified-v287`，verify 与同机恢复通过），它早于本批 79 条。本批沿用上一轮教训：构建候选包时把 `manual_changes` 每项截断到 200 字，避免 `Invalid candidate fields`。人工数学审核通过仍 0 条。
+
+
+2026-12-02 结构补全第六批（累计 5,569 条）：有分类薄稿池取 80 条，覆盖 53C23／53D12／11G05／22E46／57M50 等；filter 80/80、render **80/80**（本批无渲染拒稿）、**apply 80 条**；建 `verified-v289-after-structure17`，重放新增 0；扫描重建至 `body-audit-v113`／`numeric-hints-v83`／`title-math-v61`；站点 **5,569 条**、健康 200、**已完成方向 234 个**、未开始 96 个、正文回退 292 份／849 处、原库警告 320 条。同日建 `portable-v58`（461 MiB，基于 `verified-v288`，verify 与同机恢复通过），它早于本批 80 条。人工数学审核通过仍 0 条。
