@@ -15,28 +15,41 @@
         tab.tabIndex = i === index ? 0 : -1;
       });
       grid.replaceChildren();
+      let unlicensed = 0;
       group.items.forEach((item, i) => {
         if (!/^[a-z0-9-]{1,80}$/.test(item.id) || !/^[a-z0-9-]+\.(png|webp|gif)$/.test(item.file)) return;
+        // W8-07：缺许可或来源时不静默丢弃素材，保留可用按钮但标出缺口，
+        // 由服务端启动校验（emoji.py 缺项即 ValueError）负责拦在部署前。
+        const licensed = Boolean(item.license && item.source);
+        if (!licensed) unlicensed++;
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'emoji-item';
-        button.setAttribute('aria-label', group.name + '：' + item.name);
-        button.title = item.alt;
+        button.setAttribute('aria-label', group.name + '：' + (item.name || item.id));
+        button.title = (item.alt || item.name || item.id) + '（' + (licensed ? item.license : '许可信息缺失') + '）';
         button.tabIndex = i === 0 ? 0 : -1;
         const image = document.createElement('img');
         image.src = '/static/emoji/' + item.file;
         image.alt = '';
         image.loading = 'lazy';
+        // W8-07：图片不可用时保留可读替代文字，不留空白按钮。
+        image.addEventListener('error', () => {
+          image.remove();
+          const label = document.createElement('span');
+          label.className = 'emoji-fallback';
+          label.textContent = item.name;
+          button.append(label);
+        }, { once: true });
         button.append(image);
         button.addEventListener('click', () => {
+          const editor = window.EditorVisual?.get(form);
+          if (!editor?.canCommand()) { status.textContent = '请返回源码编辑后插入表情。'; return; }
           const cursor = input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd;
           const before = input.value.slice(0, cursor);
           let start = before.length;
           while (start > 0 && !/[\s<>，。！？；：、（）【】《》「」『』“”‘’]/.test(before[start - 1])) start--;
           const precedingUrl = /https?:\/\//i.test(before.slice(start));
-          input.focus();
-          input.setSelectionRange(cursor, cursor);
-          if (!document.execCommand('insertText', false, (precedingUrl ? ' ' : '') + ':emoji[' + item.id + ']:')) {
+          if (!editor.replaceRange((precedingUrl ? ' ' : '') + ':emoji[' + item.id + ']:', cursor, cursor)) {
             status.textContent = '插入失败，请重试。';
             return;
           }
@@ -44,7 +57,9 @@
         });
         grid.append(button);
       });
-      status.textContent = '方向键选择表情，回车插入。';
+      status.textContent = unlicensed
+        ? '方向键选择表情，回车插入；本组有 ' + unlicensed + ' 项缺许可信息，请站务核对清单。'
+        : '方向键选择表情，回车插入。';
     }
 
     async function openMenu() {
@@ -57,7 +72,20 @@
         const data = await loading;
         if (!Array.isArray(data.groups) || !data.groups.length || data.groups.some(group => !Array.isArray(group.items))) throw new Error('manifest');
         manifest = data;
-        credit.textContent = data.credit || '';
+        // W8-07：署名行带上许可名称与许可链接；逐文件来源与作者在清单中登记。
+        credit.replaceChildren();
+        credit.append(document.createTextNode(data.credit || ''));
+        if (data.license) {
+          credit.append(document.createTextNode(' · 许可 ' + data.license));
+        }
+        if (data.licenseUrl) {
+          const link = document.createElement('a');
+          link.href = data.licenseUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = '许可全文';
+          credit.append(document.createTextNode(' '), link);
+        }
         data.groups.forEach((group, index) => {
           const tab = document.createElement('button');
           tab.type = 'button';

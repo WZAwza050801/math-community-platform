@@ -8,7 +8,7 @@
   {% for item in items %}
   <section>
     <h2>{{ item.title }} · 第 {{ item.post_number }} 楼</h2>
-    <p>{{ item.nickname }} · {{ item.created_at }} · 版本 {{ item.version }}</p>
+    <p>{{ item.nickname }}{% if item.anonymous %} · <span class="anonymous-badge">匿名回复</span>{% endif %} · {{ item.created_at }} · 版本 {{ item.version }}</p>
     <pre class="own-reply-source">{{ item.source_markdown }}</pre>
     {% for attachment in item.attachments %}
     <p><a href="/staff/replies/{{ item.topic_id }}/{{ item.post_number }}/attachments/{{ attachment.id }}">下载待审附件：{{ attachment.name }}</a>{% if attachment.media_type == 'application/pdf' %} · <a href="/pdf-preview/staff-reply/{{ item.topic_id }}/{{ item.post_number }}/{{ attachment.id }}">站内预览 PDF</a>{% endif %}</p>
@@ -20,6 +20,13 @@
       <input type="hidden" name="expectedPostVersion" value="{{ item.version }}">
       <label>审核理由 <textarea name="reason" maxlength="500" required></textarea></label>
       <button type="submit">通过并公开</button>
+    </form>
+    <form class="stack" method="post" action="/staff/replies/{{ item.topic_id }}/{{ item.post_number }}/return">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="intentId" value="{{ intent }}-{{ item.id }}-return">
+      <input type="hidden" name="expectedPostVersion" value="{{ item.version }}">
+      <label>退回理由（不超过 500 字，将告知作者） <textarea name="reason" maxlength="500" required></textarea></label>
+      <button type="submit">退回并告知作者</button>
     </form>{% endif %}
   </section>
   {% else %}<p class="empty">没有待公开回复。</p>{% endfor %}

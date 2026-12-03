@@ -16,6 +16,7 @@ const retry = root.querySelector('[data-pdf-retry]');
 const url = root.dataset.pdfUrl;
 let documentPdf = null;
 let currentPage = 1;
+let requestedPage = 1;
 let zoom = 1;
 let busy = false;
 let generation = 0;
@@ -51,6 +52,7 @@ async function renderPage(number) {
     needsRefresh = true;
     return;
   }
+  requestedPage = number;
   needsRefresh = false;
   busy = true;
   const current = ++generation;
@@ -137,7 +139,7 @@ async function renderPage(number) {
     if (page) page.cleanup();
     renderTask = null;
     busy = false;
-    if (needsRefresh && pageActive && document.visibilityState === 'visible' && documentPdf) void renderPage(currentPage);
+    if (needsRefresh && pageActive && document.visibilityState === 'visible' && documentPdf) void renderPage(requestedPage);
   }
 }
 
@@ -157,7 +159,7 @@ function invalidate() {
 }
 function recheck() {
   invalidate();
-  if (pageActive && document.visibilityState === 'visible' && documentPdf && !busy) void renderPage(currentPage);
+  if (pageActive && document.visibilityState === 'visible' && documentPdf && !busy) void renderPage(requestedPage);
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') recheck();
@@ -166,7 +168,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => { pageActive = false; invalidate(); });
 window.addEventListener('pageshow', event => { pageActive = true; if (event.persisted) recheck(); });
 window.addEventListener('focus', () => { if (pageActive && document.visibilityState === 'visible') recheck(); });
-retry.addEventListener('click', () => { if (documentPdf) void renderPage(currentPage); else void start(); });
+retry.addEventListener('click', () => { if (documentPdf) void renderPage(requestedPage); else void start(); });
 
 async function start() {
   if (!/^\/api\/v1\/(?:attachments|me\/file-drafts)\/[A-Za-z0-9_-]{1,80}\/content$/.test(url) &&

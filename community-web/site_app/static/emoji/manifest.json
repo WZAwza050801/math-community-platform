@@ -1,34 +1,182 @@
 {
   "version": 1,
-  "credit": "原创素材：OpenAI imagegen 生成，数学社区整理（2026）",
+  "credit": "原创素材：OpenAI imagegen 生成，数学社区整理（2026），CC0-1.0 放弃权利",
   "groups": [
     {
-      "id": "compass-cat", "name": "圆规猫",
+      "id": "compass-cat",
+      "name": "圆规猫",
       "items": [
-        {"id":"compass-cat-wave","name":"打招呼","alt":"圆规猫挥手打招呼","file":"compass-cat-wave.png"},
-        {"id":"compass-cat-laugh","name":"大笑","alt":"圆规猫开心大笑","file":"compass-cat-laugh.png"},
-        {"id":"compass-cat-think","name":"思考","alt":"圆规猫认真思考","file":"compass-cat-think.png"},
-        {"id":"compass-cat-surprised","name":"惊讶","alt":"圆规猫感到惊讶","file":"compass-cat-surprised.png"},
-        {"id":"compass-cat-approve","name":"赞同","alt":"圆规猫竖起大拇指","file":"compass-cat-approve.png"},
-        {"id":"compass-cat-sleepy","name":"困了","alt":"圆规猫困得睡着了","file":"compass-cat-sleepy.png"},
-        {"id":"compass-cat-shy","name":"害羞","alt":"圆规猫害羞脸红","file":"compass-cat-shy.png"},
-        {"id":"compass-cat-celebrate","name":"庆祝","alt":"圆规猫庆祝","file":"compass-cat-celebrate.png"},
-        {"id":"compass-cat-proved","name":"证明完成","alt":"圆规猫展示完成的证明","file":"compass-cat-proved.png"}
+        {
+          "id": "compass-cat-wave",
+          "name": "打招呼",
+          "alt": "圆规猫挥手打招呼",
+          "file": "compass-cat-wave.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/compass-cat-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        },
+        {
+          "id": "compass-cat-laugh",
+          "name": "大笑",
+          "alt": "圆规猫开心大笑",
+          "file": "compass-cat-laugh.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/compass-cat-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        },
+        {
+          "id": "compass-cat-think",
+          "name": "思考",
+          "alt": "圆规猫认真思考",
+          "file": "compass-cat-think.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/compass-cat-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        },
+        {
+          "id": "compass-cat-surprised",
+          "name": "惊讶",
+          "alt": "圆规猫感到惊讶",
+          "file": "compass-cat-surprised.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/compass-cat-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        },
+        {
+          "id": "compass-cat-approve",
+          "name": "赞同",
+          "alt": "圆规猫竖起大拇指",
+          "file": "compass-cat-approve.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/compass-cat-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        },
+        {
+          "id": "compass-cat-sleepy",
+          "name": "困了",
+          "alt": "圆规猫困得睡着了",
+          "file": "compass-cat-sleepy.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/compass-cat-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        },
+        {
+          "id": "compass-cat-shy",
+          "name": "害羞",
+          "alt": "圆规猫害羞脸红",
+          "file": "compass-cat-shy.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/compass-cat-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        },
+        {
+          "id": "compass-cat-celebrate",
+          "name": "庆祝",
+          "alt": "圆规猫庆祝",
+          "file": "compass-cat-celebrate.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/compass-cat-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        },
+        {
+          "id": "compass-cat-proved",
+          "name": "证明完成",
+          "alt": "圆规猫展示完成的证明",
+          "file": "compass-cat-proved.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/compass-cat-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        }
       ]
     },
     {
-      "id": "proof-monster", "name": "证明小怪兽",
+      "id": "proof-monster",
+      "name": "证明小怪兽",
       "items": [
-        {"id":"proof-monster-wave","name":"打招呼","alt":"证明小怪兽挥手打招呼","file":"proof-monster-wave.png"},
-        {"id":"proof-monster-laugh","name":"大笑","alt":"证明小怪兽开心大笑","file":"proof-monster-laugh.png"},
-        {"id":"proof-monster-think","name":"思考","alt":"证明小怪兽认真思考","file":"proof-monster-think.png"},
-        {"id":"proof-monster-surprised","name":"惊讶","alt":"证明小怪兽感到惊讶","file":"proof-monster-surprised.png"},
-        {"id":"proof-monster-approve","name":"赞同","alt":"证明小怪兽竖起大拇指","file":"proof-monster-approve.png"},
-        {"id":"proof-monster-sleepy","name":"困了","alt":"证明小怪兽困得睡着了","file":"proof-monster-sleepy.png"},
-        {"id":"proof-monster-shy","name":"害羞","alt":"证明小怪兽害羞脸红","file":"proof-monster-shy.png"},
-        {"id":"proof-monster-celebrate","name":"庆祝","alt":"证明小怪兽庆祝","file":"proof-monster-celebrate.png"},
-        {"id":"proof-monster-proved","name":"证明完成","alt":"证明小怪兽展示完成的证明","file":"proof-monster-proved.png"}
+        {
+          "id": "proof-monster-wave",
+          "name": "打招呼",
+          "alt": "证明小怪兽挥手打招呼",
+          "file": "proof-monster-wave.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/proof-monster-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        },
+        {
+          "id": "proof-monster-laugh",
+          "name": "大笑",
+          "alt": "证明小怪兽开心大笑",
+          "file": "proof-monster-laugh.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/proof-monster-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        },
+        {
+          "id": "proof-monster-think",
+          "name": "思考",
+          "alt": "证明小怪兽认真思考",
+          "file": "proof-monster-think.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/proof-monster-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        },
+        {
+          "id": "proof-monster-surprised",
+          "name": "惊讶",
+          "alt": "证明小怪兽感到惊讶",
+          "file": "proof-monster-surprised.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/proof-monster-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        },
+        {
+          "id": "proof-monster-approve",
+          "name": "赞同",
+          "alt": "证明小怪兽竖起大拇指",
+          "file": "proof-monster-approve.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/proof-monster-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        },
+        {
+          "id": "proof-monster-sleepy",
+          "name": "困了",
+          "alt": "证明小怪兽困得睡着了",
+          "file": "proof-monster-sleepy.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/proof-monster-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        },
+        {
+          "id": "proof-monster-shy",
+          "name": "害羞",
+          "alt": "证明小怪兽害羞脸红",
+          "file": "proof-monster-shy.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/proof-monster-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        },
+        {
+          "id": "proof-monster-celebrate",
+          "name": "庆祝",
+          "alt": "证明小怪兽庆祝",
+          "file": "proof-monster-celebrate.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/proof-monster-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        },
+        {
+          "id": "proof-monster-proved",
+          "name": "证明完成",
+          "alt": "证明小怪兽展示完成的证明",
+          "file": "proof-monster-proved.png",
+          "license": "CC0-1.0",
+          "source": "OpenAI imagegen 生成，数学社区整理（2026）；母版 docs/worklog/l184/emoji-masters/proof-monster-generated.png",
+          "author": "数学社区（AI 生成，无第三方角色）"
+        }
       ]
     }
-  ]
+  ],
+  "license": "CC0-1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
 }

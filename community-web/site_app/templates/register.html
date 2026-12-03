@@ -3,7 +3,9 @@
 {% block head %}<link rel="stylesheet" href="/static/auth-form.css?v=l184"><script defer src="/static/auth-form.js?v=l184"></script>{% endblock %}
 {% block body %}
 <article class="wrap reading auth-page">
+  <p class="auth-kicker">加入数学社区</p>
   <h1>注册</h1>
+  <p class="auth-intro">用一个账号参与讨论，积累问题与阅读记录。</p>
   {% if registrationUnavailable | default(false) %}
   <p class="state">当前环境尚未开放邮箱验证，暂时不能在网页注册。</p>
   <p><a href="/login">返回登录</a></p>
@@ -17,14 +19,15 @@
   {% set draft = draft | default({}) %}
   <form class="stack" method="post" action="/register" data-auth-form data-pending="正在注册…">
     <label>邮箱 <input name="email" type="email" autocomplete="email" value="{{ draft.email | default('') }}" required></label>
-    <label>用户名 <input name="handle" autocomplete="username" value="{{ draft.handle | default('') }}" required></label>
+    <label>用户名 <input name="handle" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="register-guidance{% if message %} auth-error{% endif %}" value="{{ draft.handle | default('') }}" required></label>
     <label>昵称 <input name="nickname" autocomplete="nickname" value="{{ draft.nickname | default('') }}" required></label>
     <label>密码 <input name="password" type="password" autocomplete="new-password" minlength="{{ 12 if campusTrial else 8 }}" {% if campusTrial %}maxlength="256"{% endif %} required></label>
-    <p class="meta">用户名使用 3–32 位小写字母、数字或连字符；密码至少 {{ 12 if campusTrial else 8 }} 位。</p>
+    <p class="meta" id="register-guidance">用户名使用 3–32 位小写字母、数字或连字符；密码至少 {{ 12 if campusTrial else 8 }} 位。</p>
     <button type="submit">注册</button>
     <span role="status" aria-live="polite" data-auth-status></span>
   </form>
   {% if campusTrial %}<p><a href="/verify">已有账号，前往验证或重发验证码</a></p>{% endif %}
   {% endif %}
+  <nav class="auth-links" aria-label="账号帮助"><a href="/login">已有账号，返回登录</a><a href="/help">社区使用帮助</a></nav>
 </article>
 {% endblock %}

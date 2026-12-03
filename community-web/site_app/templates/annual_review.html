@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}年度回顾 · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/annual-review.css?v=l189-w811">{% include "_private_session_head.html" %}{% endblock %}
+{% block body %}
+{% set private_label = '年度回顾' %}{% set private_reopen = '/account/annual-review' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading annual-review" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <p class="crumb"><a href="/account">我的</a> / 年度回顾</p>
+  <h1 tabindex="-1">{{ review.year }} 年度回顾</h1>
+  <p class="meta">这是只给你自己看的汇总，不会出现在公开资料、搜索、榜单或其他人的页面上。</p>
+
+  {% if review.enabled and review.snapshot %}
+  {% set s = review.snapshot %}
+  <p class="annual-review__stamp">统计区间 {{ s.year }}-01-01 至 {{ s.year }}-12-31（UTC）· 生成时间 {{ review.generatedAt | replace('T', ' ') | replace('Z', ' UTC') }}</p>
+  <ul class="annual-review__figures">
+    <li><strong>{{ s.topics }}</strong><span>公开发表的主题</span></li>
+    <li><strong>{{ s.replies }}</strong><span>在公开主题里发表的回复</span></li>
+    <li><strong>{{ s.likesReceived }}</strong><span>收到的赞同</span></li>
+    <li><strong>{{ s.repliesReceived }}</strong><span>主题里收到的回复</span></li>
+    <li><strong>{{ s.activeDays }}</strong><span>有公开发表的天数</span></li>
+  </ul>
+  <section aria-labelledby="annual-review-communities">
+    <h2 id="annual-review-communities">常去的专题</h2>
+    {% if s.communities %}
+    <p>{{ s.communities | join('、') }}</p>
+    {% else %}
+    <p class="empty">这一年还没有公开发表。</p>
+    {% endif %}
+  </section>
+  {% if s.topTopics %}
+  <section aria-labelledby="annual-review-top">
+    <h2 id="annual-review-top">这一年被读得最多的主题</h2>
+    <ol class="annual-review__top">
+      {% for topic in s.topTopics %}
+      <li><a href="/discussions/{{ topic.topicId }}">{{ topic.title }}</a>
+        <span class="meta">{{ topic.likes }} 赞同 · {{ topic.replies }} 回复</span></li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+  {% else %}
+  <section class="annual-review__intro" aria-labelledby="annual-review-off">
+    <h2 id="annual-review-off">还没有开启</h2>
+    <p>开启后按你本人已公开发表的内容生成一份汇总。默认关闭，随时可以关闭；关闭时已生成的汇总会被删除。</p>
+  </section>
+  {% endif %}
+
+  <section class="annual-review__scope" aria-labelledby="annual-review-scope">
+    <h2 id="annual-review-scope">统计范围</h2>
+    <p>{{ review.scopeNote }}</p>
+    {% if review.enabled %}<p>{{ review.correctionNote }}</p>{% endif %}
+  </section>
+
+  <div class="annual-review__actions">
+    {% if review.enabled %}
+    <form method="post" action="/account/annual-review/regenerate">
+      <input type="hidden" name="csrf" value="{{ annualCsrf | default('') }}">
+      <button type="submit">重新生成</button>
+    </form>
+    <form method="post" action="/account/annual-review/disable">
+      <input type="hidden" name="csrf" value="{{ annualCsrf | default('') }}">
+      <button type="submit" class="annual-review__quiet">关闭年度回顾</button>
+    </form>
+    {% else %}
+    <form method="post" action="/account/annual-review/enable">
+      <input type="hidden" name="csrf" value="{{ annualCsrf | default('') }}">
+      <button type="submit">开启年度回顾</button>
+    </form>
+    {% endif %}
+  </div>
+</article>
+{% endblock %}

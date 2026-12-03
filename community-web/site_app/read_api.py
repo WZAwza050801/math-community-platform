@@ -12,7 +12,8 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from site_app.errors import ApiError
 from site_app.ranking import ranked_topics, top_ten
-from site_app.reply_visibility import can_reveal, has_restricted, visible_post_source, visible_quote_segments
+from site_app.reply_visibility import (has_restricted, restriction_spans as _restriction_spans, reveals_all,
+                                      visible_post_source, visible_quote_segments, visibility_policy)
 from site_app.textutil import format_occurred, normalize_query, parse_blocks
 
 KIND_ORDER = {"problem": 0, "news": 1, "discussion": 2}
@@ -192,9 +193,16 @@ def community_detail(
     limit: int,
     forum_ok: bool,
     kind: str | None = None,
+    research_contribution_kind: str | None = None,
 ) -> dict:
+    from site_app.research_contributions import RESEARCH_CONTRIBUTIONS
+
+    kind = None if kind == 'all' else kind
+    research_contribution_kind = None if research_contribution_kind == 'all' else research_contribution_kind
     if kind not in {None, 'discussion', 'proof_attempt', 'new_question', 'unlabeled'}:
         raise ApiError(422, 'invalid_field', '主题类型筛选无效。')
+    if research_contribution_kind is not None and research_contribution_kind not in RESEARCH_CONTRIBUTIONS:
+        raise ApiError(422, 'invalid_field', '研究贡献筛选无效。')
     row = conn.execute("SELECT * FROM communities WHERE slug = ?", (slug,)).fetchone()
     if row is None or row["visibility"] != "public":
         raise ApiError(404, "not_found", "这个专题不存在或尚未公开。")
@@ -204,28 +212,29 @@ def community_detail(
     payload["items"] = []
     payload["nextCursor"] = None
     payload["sort"] = sort
+    payload["matchedTopicCount"] = None
     if not forum_ok:
         return payload
-    pinned_ids = json.loads(row["pinned_topic_ids"])
+    # Apply both filters once, before splitting pins from the paginated list.
+    matched = {
+        topic['id']: topic for topic in _public_topics(conn)
+        if topic['community_id'] == row['id']
+        and (kind is None or (topic['topic_kind'] is None if kind == 'unlabeled' else topic['topic_kind'] == kind))
+        and (research_contribution_kind is None or topic['research_contribution_kind'] == research_contribution_kind)
+    }
+    payload['matchedTopicCount'] = len(matched)
     seen_pins = set()
-    for topic_id in pinned_ids:
+    for topic_id in json.loads(row["pinned_topic_ids"]):
         if topic_id in seen_pins:
             continue
         seen_pins.add(topic_id)
-        topic = _public_topic(conn, topic_id)
-        if (topic and topic["community_id"] == row["id"] and
-                (kind is None or (topic['topic_kind'] is None if kind == 'unlabeled' else topic['topic_kind'] == kind))):
-            payload["pinned"].append(_topic_summary(topic, origin))
-    pinned_set = {item["id"] for item in payload["pinned"]}
-    topics = [
-        topic
-        for topic in _public_topics(conn)
-        if topic["community_id"] == row["id"] and topic["id"] not in pinned_set
-        and (kind is None or (topic['topic_kind'] is None if kind == 'unlabeled' else topic['topic_kind'] == kind))
-    ]
-    topics = _sort_topics(topics, sort)
+        if topic_id in matched:
+            payload["pinned"].append(_topic_summary(matched[topic_id], origin))
+    topics = _sort_topics([topic for topic_id, topic in matched.items() if topic_id not in seen_pins], sort)
     keys = [f"discussion:{topic['id']}" for topic in topics]
     signature = f"community:{slug}:{sort}" + (f':kind:{kind}' if kind else '')
+    if research_contribution_kind:
+        signature += f':researchContributionKind:{research_contribution_kind}'
     chosen, next_cursor = _page(conn, signature, keys, cursor, limit)
     by_id = {topic["id"]: topic for topic in topics}
     payload["items"] = [
@@ -354,8 +363,14 @@ def discussion_detail(
             target_state = "visible"
     attachments = _topic_attachments(conn, topic_id)
     reply_cache = {}
+    topic_payload = _topic_summary(topic, origin)
+    # W8-12：标签是可选字段，旧客户端不认识就忽略；其余字段一个不动。
+    from site_app.taxonomy import topic_tags
+    tags = topic_tags(conn, topic_id)
+    if tags is not None:
+        topic_payload['tags'] = tags
     return {
-        "topic": _topic_summary(topic, origin),
+        "topic": topic_payload,
         "posts": [_post_payload(conn, row, origin, attachments.get(row["post_number"], []), viewer, reply_cache=reply_cache) for row in posts],
         "targetPostNumber": post_number,
         "targetState": target_state,
@@ -940,6 +955,9 @@ def _public_floor(conn: sqlite3.Connection, topic_id: int, post_number: int | No
 
 
 def _rank_topics(conn: sqlite3.Connection):
+    fixture = conn.execute("SELECT value FROM meta WHERE key = 'stats_as_of'").fetchone()
+    frozen = parse_time(fixture["value"]) if fixture is not None else None
+    now = datetime.now(UTC)
     rows = conn.execute(
         """
         SELECT t.id, t.state, t.visibility, t.last_public_activity_at, t.views, t.views_known,
@@ -951,15 +969,17 @@ def _rank_topics(conn: sqlite3.Connection):
     )
     result = []
     for row in rows:
+        activity = parse_time(row["last_public_activity_at"]) if row["last_public_activity_at"] else None
+        # Keep the fixture ranking's historical convention without freezing stored timestamps.
+        if frozen is not None and activity is not None and activity.tzinfo is not None and frozen < activity <= now:
+            activity = frozen
         result.append(
             _RankView(
                 id=row["id"],
                 public_and_approved=row["state"] == "published"
                 and row["visibility"] == "public"
                 and row["community_visibility"] == "public",
-                last_public_activity=parse_time(row["last_public_activity_at"])
-                if row["last_public_activity_at"]
-                else None,
+                last_public_activity=activity,
                 views=row["views"] if row["views_known"] else None,
                 replies=row["reply_count"],
                 likes=row["like_count"],
@@ -999,6 +1019,9 @@ def _topic_summary(row: sqlite3.Row, origin: str, rank: int | None = None) -> di
         item["rank"] = rank
     if 'research_contribution_kind' in row.keys() and row['research_contribution_kind'] is not None:
         item['researchContributionKind'] = row['research_contribution_kind']
+    # W8-13：高亮只输出受控色板内的值，历史或脏数据一律当作未高亮。
+    if 'highlight' in row.keys() and row['highlight'] in {'amber', 'teal', 'indigo'}:
+        item['highlight'] = row['highlight']
     return item
 
 
@@ -1032,26 +1055,54 @@ def _topic_attachments(conn: sqlite3.Connection, topic_id: int) -> dict[int, lis
     return attachments
 
 
+def _negative_feedback_payload(conn: sqlite3.Connection, row: sqlite3.Row, viewer, cache: dict) -> dict:
+    viewer_id = viewer['forum_user_id'] if viewer is not None and not viewer['closed'] else None
+    key = ('negative-feedback', row['topic_id'], viewer_id)
+    if key not in cache:
+        records = conn.execute(
+            "SELECT p.post_number,COUNT(f.user_id) AS count,COALESCE(MAX(f.user_id=?),0) AS mine "
+            "FROM posts p JOIN topics t ON t.id=p.topic_id JOIN communities c ON c.id=t.community_id "
+            "LEFT JOIN post_negative_feedback f ON f.topic_id=p.topic_id AND f.post_number=p.post_number "
+            "WHERE p.topic_id=? AND p.state='published' AND t.state='published' "
+            "AND t.visibility='public' AND c.visibility='public' GROUP BY p.post_number",
+            (viewer_id, row['topic_id']),
+        ).fetchall()
+        cache[key] = {record['post_number']: record for record in records}
+    record = cache[key].get(row['post_number'])
+    if record is None:
+        return {}
+    result = {'negativeFeedbackCount': record['count']}
+    if viewer_id is not None:
+        result['negativeFeedbackByViewer'] = bool(record['mine'])
+    return result
+
+
 def _post_payload(conn: sqlite3.Connection, row: sqlite3.Row, origin: str, attachments: list[dict], viewer=None, *, reply_cache=None) -> dict:
     from site_app.inline_quotes import resolve_inline_quotes
+    from site_app.anonymity import author_view, is_anonymous
     restricted = has_restricted(row['source_markdown'])
-    reveal = not restricted or can_reveal(conn, viewer, row['topic_id'], row['author_id'], reply_cache=reply_cache)
-    source = row['source_markdown'] if reveal else visible_post_source(
-        conn, row['source_markdown'], False, row['topic_id'], row['post_number'], attachments)
+    reveal = visibility_policy(conn, viewer, row['topic_id'], row['author_id'], reply_cache=reply_cache)
+    visible = not restricted or reveals_all(row['source_markdown'], reveal)
+    source = row['source_markdown'] if visible else visible_post_source(
+        conn, row['source_markdown'], reveal, row['topic_id'], row['post_number'], attachments)
     display = source
+    anonymous = is_anonymous(row)
     return {
         "postId": row["id"],
         "topicId": row["topic_id"],
         "postNumber": row["post_number"],
         "version": row["version"],
         "correctionCount": row["correction_count"],
-        "author": {"handle": row["author_handle"], "nickname": row["author_nickname"]},
+        "author": author_view(row["author_handle"], row["author_nickname"], anonymous),
+        # W8-04：新增可选字段；旧客户端忽略它，默认语义（公开身份）不变。
+        "anonymous": anonymous,
         "createdAt": row["created_at"],
         "sourceMarkdown": source,
         "blocks": resolve_inline_quotes(conn, parse_blocks(display), viewer, reply_cache=reply_cache),
         "attachments": [{key: value for key, value in item.items() if key != '_state'}
-                        for item in attachments if item.get('_state', 'published') == 'published'] if reveal else [],
+                        for item in attachments if item.get('_state', 'published') == 'published'] if visible else [],
         "likeCount": row["like_count"],
+        **_negative_feedback_payload(conn, row, viewer, reply_cache if reply_cache is not None else {}),
         "quoteRef": _quote_ref(conn, row, origin, viewer, reply_cache=reply_cache),
         "publicUrl": _floor_url(origin, row["topic_id"], row["post_number"]),
     }
@@ -1072,7 +1123,12 @@ def public_attachment(conn: sqlite3.Connection, attachment_id: str, *, forum_ok:
              AND t.state = 'published' AND t.visibility = 'public' AND c.visibility = 'public'""",
         (attachment_id,),
     ).fetchone()
-    if row is None or (has_restricted(row['source_markdown']) and not can_reveal(conn, viewer, row['topic_id'], row['author_id'])):
+    if row is not None and has_restricted(row['source_markdown']):
+        policy = visibility_policy(conn, viewer, row['topic_id'], row['author_id'])
+        for part in _restriction_spans(row['source_markdown']):
+            if not policy.allows(part):
+                raise ApiError(404, "not_found", "附件已撤下或不存在。")
+    if row is None:
         raise ApiError(404, "not_found", "附件已撤下或不存在。")
     return row
 
@@ -1081,7 +1137,7 @@ def _quote_ref(conn: sqlite3.Connection, row: sqlite3.Row, origin: str, viewer=N
     if not row["quote_topic_id"] or not row["quote_post_number"]:
         return None
     target = conn.execute(
-        """SELECT p.state, p.source_markdown, p.version, p.created_at, p.author_id,
+        """SELECT p.state, p.source_markdown, p.version, p.created_at, p.author_id, p.anonymous,
                   u.handle AS author_handle, u.nickname AS author_nickname
            FROM posts p JOIN users u ON u.forum_user_id = p.author_id
            WHERE p.topic_id = ? AND p.post_number = ?""",
@@ -1093,8 +1149,13 @@ def _quote_ref(conn: sqlite3.Connection, row: sqlite3.Row, origin: str, viewer=N
     source_changed = bool(visible and excerpt and (excerpt not in target["source_markdown"] or
                           (source_version is not None and source_version != target["version"])))
     source_unverified = bool(visible and excerpt and source_version is None and not source_changed)
-    reveal = bool(visible and (not has_restricted(target['source_markdown']) or
-                  can_reveal(conn, viewer, row['quote_topic_id'], target['author_id'], reply_cache=reply_cache)))
+    if not visible:
+        reveal = False
+    elif has_restricted(target['source_markdown']):
+        reveal = visibility_policy(conn, viewer, row['quote_topic_id'], target['author_id'],
+                                   reply_cache=reply_cache)
+    else:
+        reveal = True
     excerpt_allowed = bool(visible and excerpt and any(excerpt in part for part in visible_quote_segments(
         conn, target['source_markdown'], reveal, row['quote_topic_id'], row['quote_post_number'])))
     result = {
@@ -1105,7 +1166,8 @@ def _quote_ref(conn: sqlite3.Connection, row: sqlite3.Row, origin: str, viewer=N
         "state": "visible" if visible else "withdrawn",
     }
     if visible:
-        result["author"] = {"handle": target["author_handle"], "nickname": target["author_nickname"]}
+        from site_app.anonymity import author_view, is_anonymous
+        result["author"] = author_view(target["author_handle"], target["author_nickname"], is_anonymous(target))
         result["createdAt"] = target["created_at"]
     if source_changed:
         result["sourceChanged"] = True

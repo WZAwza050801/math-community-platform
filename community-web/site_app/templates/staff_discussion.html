@@ -21,7 +21,7 @@
   {% else %}<p>无法核对此前撤下记录，暂不能自动恢复。</p>{% endif %}
   {% else %}
   <p>当前状态：{{ '已锁定' if topic.reply_locked_at else '可回复' }} · 版本 {{ topic.version }}</p>
-  <p>{{ '已在专题置顶' if pinned else '未置顶' }} · {{ '不进入热门' if topic.exclude_from_hot else '可进入热门' }}</p>
+  <p>{{ '已在专题置顶' if pinned else '未置顶' }} · {{ '不进入热门' if topic.exclude_from_hot else '可进入热门' }} · 高亮：{{ {'amber':'琥珀','teal':'青蓝','indigo':'靛蓝'}.get(topic.highlight, '无') }}</p>
   <form class="stack" method="post" action="/staff/discussions/{{ topic.id }}/actions">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="intentId" value="{{ intent }}">
@@ -30,6 +30,39 @@
     <button type="submit" name="action" value="{{ 'unlock' if topic.reply_locked_at else 'lock' }}">{{ '解锁主题' if topic.reply_locked_at else '锁定主题' }}</button>
     <button type="submit" name="action" value="{{ 'unpin' if pinned else 'pin' }}">{{ '取消专题置顶' if pinned else '专题置顶' }}</button>
     <button type="submit" name="action" value="{{ 'include_hot' if topic.exclude_from_hot else 'exclude_hot' }}">{{ '允许进入热门' if topic.exclude_from_hot else '禁止进入热门' }}</button>
+  </form>
+  <h2>高亮</h2>
+  <p class="meta">高亮只用于站务提示，颜色只能从受控色板中选择；不改变排序、精选状态或内容结论。</p>
+  <form class="stack" method="post" action="/staff/discussions/{{ topic.id }}/actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="intentId" value="{{ intent }}-highlight">
+    <input type="hidden" name="expectedVersion" value="{{ topic.version }}">
+    <label>高亮颜色 <select name="highlight">
+      {% for value in topicHighlights %}<option value="{{ value }}" {% if topic.highlight == value %}selected{% endif %}>{{ {'amber':'琥珀','teal':'青蓝','indigo':'靛蓝'}[value] }}</option>{% endfor %}
+    </select></label>
+    <label>理由（仅站务可见，可留空）<input name="reason" maxlength="500"></label>
+    <button type="submit" name="action" value="highlight">保存高亮</button>
+  </form>
+  {% if topic.highlight %}
+  <form method="post" action="/staff/discussions/{{ topic.id }}/actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="intentId" value="{{ intent }}-unhighlight">
+    <input type="hidden" name="expectedVersion" value="{{ topic.version }}">
+    <input type="hidden" name="reason" value="">
+    <button type="submit" name="action" value="unhighlight">取消高亮</button>
+  </form>
+  {% endif %}
+  <h2>移动到其他专题</h2>
+  <p class="meta">移动会同步清理原专题的置顶记录；讨论链接 <code>/discussions/{{ topic.id }}</code> 保持不变。目标专题必须已公开。</p>
+  <form class="stack" method="post" action="/staff/discussions/{{ topic.id }}/actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="intentId" value="{{ intent }}-move">
+    <input type="hidden" name="expectedVersion" value="{{ topic.version }}">
+    <label>目标专题 <select name="communityId" required>
+      {% for destination in destinations %}<option value="{{ destination.id }}">{{ destination.name }}</option>{% endfor %}
+    </select></label>
+    <label>移动理由 <textarea name="reason" maxlength="500" required></textarea></label>
+    <button type="submit" name="action" value="move_topic">移动主题</button>
   </form>
   <h2>推荐阅读</h2>
   <p>保存后按时间范围显示；修改理由和来源后请重新保存。时间可留空，填写时带时区。</p>
@@ -91,12 +124,24 @@
     {% else %}<p>无法核对此前撤下记录，暂不能自动恢复。</p>{% endif %}
   </section>
   {% else %}<p class="empty">没有已撤下回复。</p>{% endfor %}
+  <h2 id="anonymous-trace">匿名楼层 · 真实账号追溯</h2>
+  <p class="meta">公开页面把这些楼层显示为「匿名用户」；此处仅供站务核对真实账号，请勿对外转述。每批最多显示 200 楼。</p>
+  {% for floor in anonymousFloors %}
+  <section data-anonymous-trace="{{ floor.post_number }}">
+    <p>第 {{ floor.post_number }} 楼 · @{{ floor.handle }} · {{ floor.nickname }} · {{ {'published':'公开', 'pending':'待审', 'returned':'已退回', 'withdrawn':'已撤下'}.get(floor.state, '状态待核对') }} · {{ floor.created_at }}</p>
+    {% if topic.state == 'published' and floor.state == 'published' %}<p><a href="/discussions/{{ topic.id }}?postNumber={{ floor.post_number }}#post-{{ floor.post_number }}">查看公开楼层</a></p>{% endif %}
+  </section>
+  {% else %}<p class="empty">当前范围没有匿名楼层。</p>{% endfor %}
+  <nav aria-label="匿名楼层追溯分页">
+    {% if anonymousAfter %}<a href="/staff/discussions/{{ topic.id }}#anonymous-trace">返回首批匿名楼层</a>{% endif %}
+    {% if anonymousNext is not none %}<a href="/staff/discussions/{{ topic.id }}?anonymousAfter={{ anonymousNext }}#anonymous-trace">下一批匿名楼层</a>{% endif %}
+  </nav>
   <h2>楼层操作记录</h2>
   {% for entry in floorHistory %}<section><p>第 {{ entry.post_number }} 楼 · {{ '撤下' if entry.action == 'withdraw' else '恢复' }} · {{ entry.nickname or '站务' }} · {{ entry.created_at }}</p><p>{{ entry.reason }}</p></section>
   {% else %}<p class="empty">暂无楼层操作记录。</p>{% endfor %}
   <h2>操作记录</h2>
   {% for entry in history %}
-  <section><p>{{ {'lock':'锁定', 'unlock':'解锁', 'pin':'专题置顶', 'unpin':'取消置顶', 'exclude_hot':'禁止进入热门', 'include_hot':'允许进入热门', 'feature':'启用精选', 'unfeature':'撤下精选', 'withdraw_topic':'撤下主题', 'restore_topic':'恢复主题'}.get(entry.action, entry.action) }} · {{ entry.nickname or '站务' }} · {{ entry.created_at }}</p>
+  <section><p>{{ {'lock':'锁定', 'unlock':'解锁', 'pin':'专题置顶', 'unpin':'取消置顶', 'exclude_hot':'禁止进入热门', 'include_hot':'允许进入热门', 'feature':'启用精选', 'unfeature':'撤下精选', 'withdraw_topic':'撤下主题', 'restore_topic':'恢复主题', 'highlight':'设置高亮', 'unhighlight':'取消高亮', 'move_topic':'移动主题'}.get(entry.action, entry.action) }} · {{ entry.nickname or '站务' }} · {{ entry.created_at }}</p>
     {% if entry.reason %}<p>{{ entry.reason }}</p>{% endif %}</section>
   {% else %}<p class="empty">暂无操作记录。</p>{% endfor %}
 </article>

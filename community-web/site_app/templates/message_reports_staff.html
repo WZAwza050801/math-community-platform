@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}私信举报 · 站务 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}<link rel="stylesheet" href="/static/message-inbox.css?v=l189-w802b">{% endblock %}
+{% block body %}
+{% set private_label = '私信举报' %}{% set private_reopen = '/staff/message-reports' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading dm-page" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <p class="crumb"><a href="/staff/moderation">举报与申诉</a></p>
+  <h1 tabindex="-1">私信举报</h1>
+  <p>这里只显示待处理的私信举报与被举报内容的快照。私信正文不进入公开讨论，也不在通知里出现。</p>
+  {% if message %}<p class="state error" role="alert">{{ message }}</p>{% endif %}
+  {% for item in items %}
+  <section class="dm-staff-card">
+    <h2>举报 {{ item.id }} <span class="dm-chip dm-chip--open">待处理</span></h2>
+    <p class="meta">举报人 @{{ item.reporter }} · 被举报人 @{{ item.subject }} · {{ item.createdAt }}</p>
+    <p>理由：{{ item.rule }}</p>
+    <p>说明：{{ item.note }}</p>
+    <blockquote class="dm-quote">{% if item.snapshot %}{{ item.snapshot }}{% else %}（该消息已随保存期限清空）{% endif %}</blockquote>
+    <form method="post" action="/staff/message-reports/{{ item.id }}/close">
+      <input type="hidden" name="staffCsrf" value="{{ staffCsrf }}">
+      <label for="dm-handle-note-{{ item.id }}">处理说明</label>
+      <textarea id="dm-handle-note-{{ item.id }}" name="handleNote" rows="2" maxlength="500" required></textarea>
+      <button type="submit">标记为已处理</button>
+    </form>
+  </section>
+  {% else %}
+  <p class="empty">当前没有待处理的私信举报。</p>
+  {% endfor %}
+</article>
+{% endblock %}

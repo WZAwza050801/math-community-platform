@@ -59,6 +59,8 @@
     }
 
     function insert(item) {
+      const editor = window.EditorVisual?.get(form);
+      if (!editor?.canCommand()) { status.textContent = '请返回源码编辑后插入附件。'; return; }
       if (textarea.closest('[data-editor-source]')?.hidden) {
         status.textContent = '请先返回编辑，再插入附件。';
         return;
@@ -67,9 +69,7 @@
       const path = '/api/v1/attachments/' + item.id + '/content';
       const markup = (item.mediaType.startsWith('image/') ? '!' : '') + '[' + name + '](' + path + ')';
       const cursor = textarea.selectionDirection === 'backward' ? textarea.selectionStart : textarea.selectionEnd;
-      textarea.focus();
-      textarea.setSelectionRange(cursor, cursor);
-      if (!document.execCommand('insertText', false, markup)) status.textContent = '插入失败，请把附件链接复制到正文。';
+      if (!editor.replaceRange(markup, cursor, cursor)) status.textContent = '插入失败，请把附件链接复制到正文。';
     }
 
     function button(label, handler) {

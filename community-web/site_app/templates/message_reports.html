@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}我举报的私信 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}<link rel="stylesheet" href="/static/message-inbox.css?v=l189-w802b">{% endblock %}
+{% block body %}
+{% set private_label = '举报记录' %}{% set private_reopen = '/account/message-reports' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading dm-page" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <p class="crumb"><a href="/account">我的</a> · <a href="/account/messages">私信</a></p>
+  <h1 tabindex="-1">我举报过的私信</h1>
+  <p>举报交由站务处理；受理不代表举报成立，举报本身不会自动改变风评。</p>
+  <ul class="dm-list">
+    {% for item in items %}
+    <li class="dm-list__item">
+      <a class="dm-list__link" href="/account/message-reports/{{ item.id }}">
+        <span class="dm-list__name">举报 {{ item.id }}</span>
+        <span class="dm-chip dm-chip--{{ 'open' if item.state == 'open' else 'closed' }}">{{ item.stateLabel }}</span>
+        <span class="dm-list__preview">理由：{{ item.rule }}{% if item.other %} · 与会话 @{{ item.other }}{% endif %}</span>
+        <span class="dm-list__meta">{{ item.createdAt }}</span>
+      </a>
+    </li>
+    {% else %}
+    <li class="empty">还没有举报记录。<a href="/account/messages">回到私信</a></li>
+    {% endfor %}
+  </ul>
+</article>
+{% endblock %}

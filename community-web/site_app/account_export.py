@@ -142,6 +142,11 @@ def build_export(conn, user, research_review_path: Path | None = None) -> dict:
                   "AND p.state='published' AND t.state='published' AND t.visibility='public' AND c.visibility='public' "
                   "ORDER BY l.topic_id,l.post_number"),
         'blocks': "SELECT blocked_id FROM blocks WHERE blocker_id=? ORDER BY blocked_id",
+        'direct_messages': ("SELECT m.id,m.conversation_id,m.body,m.created_at FROM dm_messages m "
+                            "WHERE m.sender_id=? ORDER BY m.id"),
+        'direct_message_reports': ("SELECT id,conversation_id,message_id,rule_code,note,state,created_at "
+                                   "FROM dm_reports WHERE reporter_id=? ORDER BY created_at,id"),
+        'messages_receive_policy': "SELECT receive_policy,updated_at FROM dm_preferences WHERE user_id=?",
         'notifications': ("SELECT n.id,n.body,n.topic_id,n.post_number,n.read_at,n.created_at,n.kind "
                           "FROM notifications n WHERE n.user_id=? AND " + VISIBLE_NOTIFICATION_SQL +
                           " ORDER BY n.created_at,n.id"),

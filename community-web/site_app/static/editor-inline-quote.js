@@ -26,6 +26,10 @@
 
     async function insert() {
       if (button.disabled) return;
+      const editor = window.EditorVisual?.get(form);
+      if (!editor?.canCommand()) { status.textContent = '请返回源码编辑后插入引用。'; return; }
+      const expectedVersion = editor.snapshot().version;
+      const expectedDraftEpoch = editor.getDraftEpoch();
       if (source.closest('[data-editor-source]')?.hidden) {
         status.textContent = '请先返回编辑，再选择插入位置。';
         return;
@@ -45,21 +49,19 @@
         if (result.targetState !== 'visible' || !post || !Number.isSafeInteger(post.version) || post.version < 1) {
           throw new Error('unavailable');
         }
-        if (field.value.trim() !== raw || source.value !== text || source.selectionStart !== start ||
+        if (editor.getDraftEpoch() !== expectedDraftEpoch || field.value.trim() !== raw || source.value !== text || source.selectionStart !== start ||
             source.selectionEnd !== end || source.selectionDirection !== direction ||
             source.closest('[data-editor-source]')?.hidden) {
-          status.textContent = '正文、光标或链接已变化，请重新选择位置后插入。';
+          status.textContent = '草稿、正文、光标或链接已变化，请重新选择位置后插入。';
           return;
         }
         const cursor = direction === 'backward' ? start : end;
-        source.focus();
-        source.setSelectionRange(cursor, cursor);
         // Separate an insertion at the end of a bare URL so it remains a quote.
         let urlStart = cursor;
         while (urlStart > 0 && !/[\s<>，。！？；：、（）【】《》「」『』“”‘’]/.test(text[urlStart - 1])) urlStart--;
         const precedingUrl = /https?:\/\//i.test(text.slice(urlStart, cursor));
         const marker = `${precedingUrl ? ' ' : ''}:floor[${target.topicId}:${target.postNumber}:${post.version}]:`;
-        if (!document.execCommand('insertText', false, marker)) {
+        if (!editor.replaceRange(marker, cursor, cursor, undefined, expectedVersion)) {
           status.textContent = '无法插入，请重新选择光标位置后重试。';
           return;
         }

@@ -154,6 +154,10 @@ if editorial_path:
             item['source_baseline'] = isinstance(provenance, dict) and provenance.get('kind') in ('l188_source_exact_unformatted_v1', 'l188_source_exact_unformatted_paragraphs_v1')
             item['source_baseline_paragraphs'] = item['source_baseline'] and provenance.get('kind') == 'l188_source_exact_unformatted_paragraphs_v1'
             item['source_baseline_machine_title'] = item['source_baseline'] and provenance.get('title_origin') == 'machine'
+            item['agent_editorial'] = bool(isinstance(provenance, dict)
+                and provenance.get('kind') == 'l188_deepseek_source_compared_candidate'
+                and isinstance(provenance.get('generation_usage'), dict)
+                and provenance['generation_usage'].get('kind') == 'agent_editorial_wave1')
             item['suspected_tex_tab'] = has_suspected_tex_tab(item.get('markdown')) or has_suspected_tex_tab(item.get('title'))
             item['suspected_tex_newline'] = has_suspected_tex_newline(item.get('markdown')) or has_suspected_tex_newline(item.get('title'))
             item['damaged_title'] = has_damaging_control(item.get('title')) or bool(

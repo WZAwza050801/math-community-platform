@@ -1,5 +1,25 @@
-.auth-page { max-width: 42rem; }
-.auth-page .stack { max-width: 30rem; }
-.auth-page .stack label { display: grid; gap: .35rem; }
-.auth-page input { box-sizing: border-box; width: 100%; min-height: 2.6rem; }
-.auth-page button { justify-self: start; }
+.auth-page { max-width: 42rem; margin: 2rem auto 3rem; padding: 2rem; border: 1px solid var(--line); border-top: 4px solid var(--cyan-deep); background: var(--panel); }
+.auth-page h1 { margin: .25rem 0 .65rem; font-size: clamp(1.7rem, 4vw, 2.2rem); line-height: 1.3; }
+.auth-kicker { margin: 0; color: var(--cyan-deep); font-size: .85rem; font-weight: 700; letter-spacing: .08em; }
+.auth-intro { margin: 0 0 1.5rem; color: var(--muted); }
+.auth-page .stack { max-width: 32rem; gap: 1rem; margin: 1.25rem 0; }
+.auth-page .stack label { display: grid; gap: .4rem; font-weight: 600; }
+.auth-page input { box-sizing: border-box; width: 100%; min-height: 2.85rem; padding: .6rem .75rem; border: 1px solid var(--muted); border-radius: .3rem; font: inherit; font-weight: 400; background: var(--panel); color: var(--ink); }
+.auth-page button { justify-self: start; min-height: 2.75rem; padding: .55rem 1.5rem; border-radius: .3rem; font: inherit; font-weight: 650; }
+.auth-page .stack button[type="submit"] { color: var(--panel); background: var(--cyan-deep); border: 1px solid var(--cyan-deep); }
+.auth-page button:disabled { opacity: .65; cursor: wait; }
+.auth-page [data-auth-status]:empty { display: none; }
+.auth-page [data-auth-status] { overflow-wrap: anywhere; }
+.auth-links { display: flex; flex-wrap: wrap; gap: .6rem 1.25rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.auth-links a { padding: .25rem 0; }
+.auth-help, .auth-resend { margin-top: 1.5rem; padding: 1rem; background: var(--page); border: 1px solid var(--line); border-radius: .3rem; }
+.auth-help summary { cursor: pointer; font-weight: 600; }
+.auth-help p { margin-bottom: 0; }
+.auth-resend h2 { margin: 0; font-size: 1.1rem; }
+.auth-page .state { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .auth-page { margin: 1rem .75rem 2rem; padding: 1.25rem; }
+  .auth-page .stack { max-width: none; }
+  .auth-page .stack button[type="submit"] { width: 100%; }
+  .auth-help, .auth-resend { padding: .8rem; }
+}

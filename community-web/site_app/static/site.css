@@ -238,6 +238,12 @@ form.stack button, button {
 .formula-source-toggle { font-size: 0.75rem; margin: 0 0.35rem; padding: 0.12rem 0.35rem; }
 .editor-image { max-width: 100%; height: auto; vertical-align: middle; }
 .editor-media { display: block; max-width: 100%; margin: .5rem 0; }
+.external-media { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; max-width: 100%; }
+.external-media-load { font: inherit; padding: .2rem .6rem; border: 1px solid var(--line); border-radius: .35rem; background: var(--panel); color: inherit; cursor: pointer; }
+.external-media-load:hover { border-color: var(--ink); }
+.external-media-load:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.external-media-status { display: block; flex-basis: 100%; }
+.external-media-status:empty { display: none; }
 .editor-bili { display: inline-block; max-width: 100%; vertical-align: middle; }
 .editor-bili-frame { display: block; width: min(640px, 100%); min-width: min(320px, 100%); aspect-ratio: 16 / 9; border: 0; }
 .formula-error { color: var(--stop); font-size: 0.8rem; margin-left: 0.5rem; }
@@ -269,6 +275,8 @@ form.stack button, button {
 .emoji-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25rem; max-height: 12rem; overflow-y: auto; margin: 0.5rem 0; }
 .editor-math .emoji-item { padding: 0.15rem; background: transparent; border: 1px solid var(--line); border-radius: 0.35rem; }
 .emoji-item img { display: block; width: 100%; max-width: 3rem; margin: auto; }
+.emoji-fallback { display: block; font-size: 0.7rem; line-height: 1.2; padding: 0.2rem 0; color: var(--ink); }
+[data-emoji-credit] a { margin-left: 0.2rem; }
 .emoji-panel p { margin: 0.25rem 0 0; }
 .community-emoji { width: 3rem; height: 3rem; object-fit: contain; vertical-align: middle; }
 form.stack .editor-math select { width: auto; max-width: 8rem; }
@@ -294,3 +302,16 @@ img, pre, svg { max-width: 100%; }
   .board-grid { grid-template-columns: 1fr; }
   .mast, .wrap { padding-left: 0.6rem; padding-right: 0.6rem; }
 }
+/* W8-05：三种受限范围共用底色，用左侧色条区分「仅楼主」「指定用户」。 */
+.reply-visible--posteronly { border-left: 3px solid var(--cyan-deep); padding-left: 0.35rem; }
+.reply-visible--allowviewers { border-left: 3px dashed var(--cyan); padding-left: 0.35rem; }
+.viewers-panel { display: grid; gap: 0.35rem; }
+.viewers-panel input { width: 100%; min-width: 0; box-sizing: border-box; }
+.viewers-panel p { margin: 0; }
+
+/* W8-04：匿名标识与发表身份选择。公开页只显示「匿名用户」，站务页在追溯区显示真实账号。 */
+.anonymous-badge { display: inline-block; padding: 0 0.35rem; border-radius: 999px; border: 1px dashed var(--muted); color: var(--muted); font-size: 0.78em; font-weight: 600; vertical-align: 0.08em; }
+.anonymous-choice { border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem 0.7rem; display: grid; gap: 0.3rem; }
+.anonymous-choice legend { padding: 0 0.3rem; font-weight: 600; }
+.anonymous-choice p { margin: 0; }
+section[data-anonymous-trace] { border-left: 3px solid var(--stop); padding-left: 0.5rem; }

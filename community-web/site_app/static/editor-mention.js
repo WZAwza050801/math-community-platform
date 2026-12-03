@@ -43,14 +43,14 @@
     function insert(index) {
       const item = candidates[index], current = currentToken();
       if (!item || !current || !token || current.start !== token.start || current.query !== token.query) { close(); return; }
-      input.focus();
-      input.setSelectionRange(current.start, current.end);
-      document.execCommand('insertText', false, '[@' + item.handle + '](/users/' + item.handle + ') ');
+      const editor = window.EditorVisual?.get(form);
+      if (!editor?.canCommand()) { close(); return; }
+      editor.replaceRange('[@' + item.handle + '](/users/' + item.handle + ') ', current.start, current.end);
       close();
     }
     function detect() {
       close();
-      if (composing) return;
+      if (composing || window.EditorVisual?.get(form)?.getSurface() === 'visual') return;
       token = currentToken();
       if (!token) return;
       const expected = token, currentGeneration = generation;
@@ -106,5 +106,6 @@
     });
     input.addEventListener('blur', () => { setTimeout(() => { if (document.activeElement !== input) close(); }, 120); });
     form.addEventListener('editor-preview-open', close);
+    form.addEventListener('editor-surface-change', close);
   });
 })();

@@ -1,0 +1,46 @@
+/* W8-14：阅读偏好只调整间距与装饰色。不改字号、行高、动效与系统可读设置。 */
+[data-home-module][hidden] { display: none !important; }
+
+/* 密度：只改容器内边距与模块间距，可点区域的最小高度沿用站点既有规则。 */
+html[data-density="compact"] .wrap { padding-top: .5rem; padding-bottom: 1.5rem; }
+html[data-density="compact"] .floor { margin-bottom: .35rem; }
+html[data-density="compact"] .floor-body { padding: .45rem .7rem; }
+html[data-density="compact"] .floor-author { padding: .5rem .45rem; }
+html[data-density="compact"] .floor-no { padding: .45rem .3rem; }
+html[data-density="compact"] :is(.topic-row, .story) { padding-top: .45rem; padding-bottom: .45rem; }
+html[data-density="compact"] .hot-list li { padding: .26rem 0; }
+html[data-density="compact"] .panel { padding-top: .2rem; padding-bottom: .35rem; }
+html[data-density="compact"] .thread-head { padding-top: .6rem; padding-bottom: .6rem; margin-bottom: .5rem; }
+
+html[data-density="spacious"] .wrap { padding-top: 1.4rem; padding-bottom: 3rem; }
+html[data-density="spacious"] .floor { margin-bottom: 1rem; }
+html[data-density="spacious"] .floor-body { padding: 1rem 1.1rem; }
+html[data-density="spacious"] .floor-author { padding: 1rem .55rem; }
+html[data-density="spacious"] .floor-no { padding: .9rem .3rem; }
+html[data-density="spacious"] :is(.topic-row, .story) { padding-top: 1rem; padding-bottom: 1rem; }
+html[data-density="spacious"] .hot-list li { padding: .6rem 0; }
+html[data-density="spacious"] .panel { padding-top: .5rem; padding-bottom: .8rem; }
+html[data-density="spacious"] .thread-head { padding-top: 1rem; padding-bottom: 1rem; margin-bottom: 1rem; }
+
+/* 季节皮肤：只用本站色值着色页头与模块顶边，正文与输入区保持既有对比度。 */
+html[data-skin="spring"] { --skin-accent: #2f6b50; }
+html[data-skin="summer"] { --skin-accent: #1c5f7a; }
+html[data-skin="autumn"] { --skin-accent: #7a4a1f; }
+html[data-skin="winter"] { --skin-accent: #3b5566; }
+
+html[data-skin]:not([data-skin="none"]) .mast { background: var(--skin-accent); }
+html[data-skin]:not([data-skin="none"]) :is(.panel, .thread-head, .topic-table) { border-top-color: var(--skin-accent); }
+html[data-skin]:not([data-skin="none"]) .group-bar { background: var(--skin-accent); }
+
+/* 系统要求更高对比度时退回默认配色，皮肤不覆盖系统可读设置。 */
+@media (prefers-contrast: more) {
+  html[data-skin]:not([data-skin="none"]) .mast { background: #17647a; }
+  html[data-color-scheme="dark"][data-skin]:not([data-skin="none"]) .mast { background: #164f60; }
+  html[data-skin]:not([data-skin="none"]) :is(.panel, .thread-head, .topic-table) { border-top-color: var(--cyan); }
+  html[data-skin]:not([data-skin="none"]) .group-bar { background: var(--shell-action, var(--cyan)); }
+}
+
+.appearance-prefs fieldset { border: 1px solid var(--line); margin: .5rem 0; padding: .25rem .6rem .5rem; }
+.appearance-prefs legend { padding: 0 .3rem; background: var(--panel); }
+.appearance-prefs label { display: block; margin: .4rem 0; }
+.appearance-prefs :is(select, input[type="checkbox"]) { accent-color: var(--cyan-deep); }

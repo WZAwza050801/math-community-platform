@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% set heading = (target.nickname ~ ' 的公开粉丝') if target else '公开粉丝' %}
+{% block title %}{{ heading }} · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/followers.css">{% endblock %}
+{% block body %}
+<article class="wrap followers-page">
+  <header class="followers-page__header">
+    <h1>{{ heading }}</h1>
+    {% if note %}<p class="meta">{{ note }}</p>{% endif %}
+  </header>
+
+  {% if message %}<p class="followers-page__message" role="status">{{ message }}</p>{% endif %}
+
+  {% if owner %}
+  <section aria-labelledby="followers-switch">
+    <h2 id="followers-switch">披露设置</h2>
+    <form action="/account/followers" method="post" class="followers-page__switch">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% if public %}
+      <input type="hidden" name="public" value="0">
+      <p class="followers-page__state">当前：<strong>公开</strong>。你的资料页显示粉丝总数和名单。</p>
+      <button type="submit">关闭公开</button>
+      {% else %}
+      <input type="hidden" name="public" value="1">
+      <p class="followers-page__state">当前：<strong>不公开</strong>。资料页不显示粉丝总数，也没有名单入口。</p>
+      <button type="submit">开启公开</button>
+      {% endif %}
+    </form>
+    <p class="meta">关闭后立即恢复为不公开；已打开的旧页面不会自动更新，刷新后一致。站务也不能绕过这个设置查看名单。</p>
+  </section>
+  {% endif %}
+
+  {% if public and view.available %}
+  <section aria-labelledby="followers-list">
+    <h2 id="followers-list">粉丝名单<span class="followers-page__count">共 {{ view.total }} 人</span></h2>
+    <ul class="followers-page__list">
+      {% for item in view['items'] %}
+      <li><a href="/users/{{ item.handle | urlencode }}">{{ item.nickname }}</a><span class="meta">@{{ item.handle }}</span></li>
+      {% else %}
+      <li class="empty">还没有粉丝。</li>
+      {% endfor %}
+    </ul>
+    {% if view.truncated %}<p class="meta">只显示最近 {{ view['items'] | length }} 人，总数以上方为准。</p>{% endif %}
+    <p class="meta">名单不显示关注时间，不进入公开搜索、推荐或通知；注销与被屏蔽账号不列出。</p>
+  </section>
+  {% elif public %}
+  <section aria-labelledby="followers-empty">
+    <h2 id="followers-empty">粉丝名单</h2>
+    <p class="empty">{% if owner %}你的账号当前不可公开访问，因此不显示名单。{% else %}这个用户没有公开粉丝名单。{% endif %}</p>
+  </section>
+  {% endif %}
+
+  <nav class="followers-page__nav" aria-label="返回">
+    {% if owner %}
+    <a href="/account">返回个人中心</a>
+    <a href="/users/{{ viewer.handle | urlencode }}">查看我的公开资料页</a>
+    {% elif target %}
+    <a href="/users/{{ target.handle | urlencode }}">返回 {{ target.nickname }} 的资料页</a>
+    {% else %}
+    <a href="/community">返回社区</a>
+    {% endif %}
+  </nav>
+</article>
+{% endblock %}

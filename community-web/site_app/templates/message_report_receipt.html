@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}举报回执 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}<link rel="stylesheet" href="/static/message-inbox.css?v=l189-w802b">{% endblock %}
+{% block body %}
+{% set private_label = '举报回执' %}{% set private_reopen = '/account/messages' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading dm-page" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <p class="crumb"><a href="/account">我的</a> · <a href="/account/messages">私信</a></p>
+  <h1 tabindex="-1">举报已提交</h1>
+  <dl class="dm-receipt">
+    <dt>回执编号</dt><dd>{{ receipt.id }}</dd>
+    <dt>理由</dt><dd>{{ receipt.rule }}</dd>
+    <dt>说明</dt><dd>{{ receipt.note }}</dd>
+    <dt>提交时间</dt><dd>{{ receipt.createdAt }}</dd>
+    <dt>状态</dt><dd>{{ receipt.state }}</dd>
+  </dl>
+  <p>举报交由站务按顺序处理；受理不代表举报成立，也不会自动改变风评。处理期间你可以继续使用这个会话。</p>
+  <p><a href="/account/messages/{{ receipt.conversationId }}">回到这个会话</a> · <a href="/account/message-reports">我举报过的私信</a></p>
+</article>
+{% endblock %}

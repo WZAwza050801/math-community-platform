@@ -42,8 +42,18 @@
   <h2 id="my-replies">回复</h2>
   {% for reply in replies | default([]) %}
   <section>
-    <p>{{ reply.topicTitle }} · 第 {{ reply.postNumber }} 楼 · {{ reply.label }}{% if reply.pageHref %} · <a href="{{ reply.pageHref }}">查看楼层</a>{% endif %}</p>
+    <p>{{ reply.topicTitle }} · 第 {{ reply.postNumber }} 楼 · {{ reply.label }}{% if reply.state == 'returned' %}。退回理由：{{ reply.reviewReason or '未填写理由' }}{% endif %}{% if reply.pageHref %} · <a href="{{ reply.pageHref }}">查看楼层</a>{% endif %}</p>
     {% if reply.state != 'withdrawn' %}<pre class="own-reply-source">{{ reply.sourceMarkdown }}</pre>{% else %}<p class="meta">回复已撤下。</p>{% endif %}
+    {% if reply.state == 'returned' %}
+    <form class="stack" method="post" action="/discussions/{{ reply.topicId }}/replies/{{ reply.postNumber }}/revisions">
+      <input type="hidden" name="writeCsrf" value="{{ writeCsrf }}">
+      <input type="hidden" name="intentId" value="{{ intent }}-resubmit-{{ reply.postNumber }}">
+      <input type="hidden" name="expectedPostVersion" value="{{ reply.version }}">
+      <label>修改正文 <textarea name="sourceMarkdown" rows="10" required>{{ reply.sourceMarkdown or '' }}</textarea></label>
+      {% include "content_preview.html" %}
+      <button type="submit">修改并重新提交</button>
+    </form>
+    {% endif %}
     {% for attachment in reply.pendingAttachments %}<p><a href="/account/replies/{{ reply.topicId }}/{{ reply.postNumber }}/attachments/{{ attachment.id }}">下载待审附件：{{ attachment.name }}</a>{% if attachment.media_type == 'application/pdf' %} · <a href="/pdf-preview/own-reply/{{ reply.topicId }}/{{ reply.postNumber }}/{{ attachment.id }}">站内预览 PDF</a>{% endif %}</p>{% endfor %}
   </section>
   {% else %}<p class="empty">还没有回复。</p>{% endfor %}

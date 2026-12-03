@@ -2,16 +2,20 @@
 {% from "topic_kind.html" import topic_kind %}
 {% from "research_contribution_kind.html" import research_kind %}
 {% block title %}{{ item.name }} · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/topic-highlight.css?v=l189-w813"><link rel="stylesheet" href="/static/taxonomy-tags.css?v=l189-w812">{% endblock %}
 {% block body %}
 {% set kind = kind | default('all') %}
 {% set hasCursor = hasCursor | default(false) %}
 {% set nextHref = nextHref | default(none) %}
+{% set contributionFilter = researchContributionFilterSupported | default(false) %}
+{% set contribution = researchContributionKind | default('all') if contributionFilter else 'all' %}
+{% set communityHref = refreshHref | default('/communities/' ~ item.slug) %}
 <div class="wrap reading">
   <p class="crumb"><a href="/communities">专题</a> / {{ item.name }}</p>
   <div class="thread-head">
     <h1>{{ item.name }}</h1>
     <p>{{ item.description }}</p>
-    <p class="meta">公开主题 {{ item.topicCount }}</p>
+    <p class="meta">公开主题 {{ item.topicCount }}{% if contributionFilter and item.topicsState == 'ok' and item.matchedTopicCount is defined and item.matchedTopicCount is not none %} · 当前条件命中 {{ item.matchedTopicCount }}{% endif %}</p>
     {% if followAvailable | default(false) %}
     {% if followState %}<form action="/communities/{{ item.slug }}/follow" method="post">
       <input type="hidden" name="csrf" value="{{ followState.csrf }}">
@@ -21,8 +25,8 @@
     {% endif %}
     <p><a href="/communities/{{ item.slug }}/compose">在这个专题发表主题</a></p>
     <p class="mode">
-      <a href="/communities/{{ item.slug }}?sort=new{% if kind != 'all' %}&amp;kind={{ kind | urlencode }}{% endif %}" {% if sort == "new" %}aria-current="page"{% endif %}>最新</a>
-      <a href="/communities/{{ item.slug }}?sort=activity{% if kind != 'all' %}&amp;kind={{ kind | urlencode }}{% endif %}" {% if sort == "activity" %}aria-current="page"{% endif %}>最近活动</a>
+      <a href="{% if contributionFilter %}{{ newestHref }}{% else %}/communities/{{ item.slug }}?sort=new{% if kind != 'all' %}&amp;kind={{ kind | urlencode }}{% endif %}{% endif %}" {% if sort == "new" %}aria-current="page"{% endif %}>最新</a>
+      <a href="{% if contributionFilter %}{{ activityHref }}{% else %}/communities/{{ item.slug }}?sort=activity{% if kind != 'all' %}&amp;kind={{ kind | urlencode }}{% endif %}{% endif %}" {% if sort == "activity" %}aria-current="page"{% endif %}>最近活动</a>
     </p>
     <form method="get" action="/communities/{{ item.slug }}">
       <input type="hidden" name="sort" value="{{ sort }}">
@@ -31,30 +35,39 @@
         <option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select></label>
+      {% if contributionFilter %}
+      <label>研究贡献 <select name="researchContributionKind">
+        <option value="all" {% if contribution == 'all' %}selected{% endif %}>全部贡献</option>
+        {% for value, label in researchContributionKinds.items() %}
+        <option value="{{ value }}" {% if contribution == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select></label>
+      {% endif %}
       <button type="submit">筛选</button>
     </form>
+    {% if contributionFilter %}<p class="meta">研究贡献分类由作者自选，不表示数学审核；与主题类型同时筛选。</p>{% endif %}
   </div>
   {% if item.topicsState == 'expired' %}
   <p class="state error">列表已更新，请<a href="{{ refreshHref }}">刷新列表</a>。</p>
   {% elif item.topicsState != "ok" %}
   <p class="state error">讨论暂时不能核对。<a href="">重试</a></p>
   {% elif item.empty or (hasCursor and not item["items"]) %}
-  <p class="state empty">{% if nextHref %}本段内容已不可见，可以继续查看下一页。{% elif hasCursor %}没有更多主题。{% elif kind != 'all' %}该类型暂无公开主题。{% else %}这个专题还没有公开主题。{% endif %}</p>
+  <p class="state empty">{% if nextHref %}本段内容已不可见，可以继续查看下一页。{% elif hasCursor %}没有更多主题。{% elif contribution != 'all' and kind != 'all' %}当前主题类型与研究贡献组合暂无公开主题。{% elif contribution != 'all' %}该研究贡献分类暂无公开主题。{% elif kind != 'all' %}该类型暂无公开主题。{% else %}这个专题还没有公开主题。{% endif %}</p>
   <p><a href="/communities">返回专题目录</a></p>
   {% else %}
   <div class="topic-table" data-list-content>
     {% if item.pinned and not hasCursor %}
     {% for topic in item.pinned %}
-    <div class="topic-row" data-topic-id="{{ topic.id }}">
-      <a class="title-link" href="/discussions/{{ topic.id }}?window=1">{{ topic.title }}</a>{% if topic.topicKind %} <span class="meta">{{ topic_kind(topic.topicKind) }}</span>{% endif %}{% if topic.researchContributionKind %} <span class="meta">{{ research_kind(topic.researchContributionKind) }}</span>{% endif %}
-      <a class="side" href="/communities/{{ item.slug }}">置顶 · {{ item.name }}</a>
+    <div class="topic-row" data-topic-id="{{ topic.id }}"{% if topic.highlight %} data-highlight="{{ topic.highlight }}"{% endif %}>
+      <a class="title-link" href="/discussions/{{ topic.id }}?window=1">{{ topic.title }}</a>{% if topic.highlight %} <span class="highlight-badge">{{ {'amber':'高亮 · 琥珀','teal':'高亮 · 青蓝','indigo':'高亮 · 靛蓝'}[topic.highlight] }}</span>{% endif %}{% if topic.topicKind %} <span class="meta">{{ topic_kind(topic.topicKind) }}</span>{% endif %}{% if topic.researchContributionKind %} <span class="meta">{{ research_kind(topic.researchContributionKind) }}</span>{% endif %}{% if topicTags and topicTags.get(topic.id) %} <span class="topic-tag">{{ topicTags[topic.id].parent.name }}{% if topicTags[topic.id].child %} / {{ topicTags[topic.id].child.name }}{% endif %}</span>{% endif %}
+      <a class="side" href="{{ communityHref }}">置顶 · {{ item.name }}</a>
     </div>
     {% endfor %}
     {% endif %}
     {% for topic in item["items"] %}
-    <div class="topic-row" data-topic-id="{{ topic.id }}">
-      <a class="title-link" href="/discussions/{{ topic.id }}?window=1">{{ topic.title }}</a>{% if topic.topicKind %} <span class="meta">{{ topic_kind(topic.topicKind) }}</span>{% endif %}{% if topic.researchContributionKind %} <span class="meta">{{ research_kind(topic.researchContributionKind) }}</span>{% endif %}
-      <a class="side" href="/communities/{{ item.slug }}">{{ item.name }}</a>
+    <div class="topic-row" data-topic-id="{{ topic.id }}"{% if topic.highlight %} data-highlight="{{ topic.highlight }}"{% endif %}>
+      <a class="title-link" href="/discussions/{{ topic.id }}?window=1">{{ topic.title }}</a>{% if topic.highlight %} <span class="highlight-badge">{{ {'amber':'高亮 · 琥珀','teal':'高亮 · 青蓝','indigo':'高亮 · 靛蓝'}[topic.highlight] }}</span>{% endif %}{% if topic.topicKind %} <span class="meta">{{ topic_kind(topic.topicKind) }}</span>{% endif %}{% if topic.researchContributionKind %} <span class="meta">{{ research_kind(topic.researchContributionKind) }}</span>{% endif %}{% if topicTags and topicTags.get(topic.id) %} <span class="topic-tag">{{ topicTags[topic.id].parent.name }}{% if topicTags[topic.id].child %} / {{ topicTags[topic.id].child.name }}{% endif %}</span>{% endif %}
+      <a class="side" href="{{ communityHref }}">{{ item.name }}</a>
     </div>
     {% endfor %}
   </div>

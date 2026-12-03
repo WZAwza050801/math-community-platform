@@ -12,9 +12,9 @@ VISIBLE_NOTIFICATION_SQL = """(n.kind <> 'mention_stale' AND (
         JOIN communities c ON c.id=t.community_id
         WHERE p.topic_id=n.topic_id AND p.post_number=n.post_number AND p.state='published'
           AND t.state='published' AND t.visibility='public' AND c.visibility='public'
-          AND NOT EXISTS (SELECT 1 FROM blocks b WHERE
+          AND (p.anonymous=1 OR NOT EXISTS (SELECT 1 FROM blocks b WHERE
               (b.blocker_id=n.user_id AND b.blocked_id=p.author_id)
-              OR (b.blocker_id=p.author_id AND b.blocked_id=n.user_id))
+              OR (b.blocker_id=p.author_id AND b.blocked_id=n.user_id)))
           AND NOT (n.kind='legacy' AND EXISTS (
               SELECT 1 FROM notifications modern WHERE modern.user_id=n.user_id
                 AND modern.event_key='reply:' || p.id AND modern.id<>n.id
@@ -26,7 +26,7 @@ VISIBLE_NOTIFICATION_SQL = """(n.kind <> 'mention_stale' AND (
 def emit_reply_notifications(conn, post_id: int) -> int:
     """Run within the publishing transaction; safe to replay for the same post."""
     post = conn.execute(
-        "SELECT p.id,p.topic_id,p.post_number,p.author_id,p.quote_topic_id,p.quote_post_number,"
+        "SELECT p.id,p.topic_id,p.post_number,p.author_id,p.anonymous,p.quote_topic_id,p.quote_post_number,"
         "t.author_id AS topic_author FROM posts p JOIN topics t ON t.id=p.topic_id "
         "JOIN communities c ON c.id=t.community_id WHERE p.id=? AND p.post_number>1 "
         "AND p.state='published' AND t.state='published' AND t.visibility='public' AND c.visibility='public'",
@@ -52,9 +52,9 @@ def emit_reply_notifications(conn, post_id: int) -> int:
             continue
         eligible = conn.execute(
             "SELECT 1 FROM users u WHERE u.forum_user_id=? AND u.closed=0 "
-            "AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=?) "
-            "OR (b.blocker_id=? AND b.blocked_id=?))",
-            (recipient, recipient, actor, actor, recipient),
+            "AND (?=1 OR NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=?) "
+            "OR (b.blocker_id=? AND b.blocked_id=?)))",
+            (recipient, post['anonymous'], recipient, actor, actor, recipient),
         ).fetchone()
         if eligible is None:
             continue
@@ -85,7 +85,7 @@ _MENTION = re.compile(r'(?<![A-Za-z0-9_@])@([A-Za-z0-9-]{3,32})(?![A-Za-z0-9-])'
 
 
 def _public_mentioned_handles(source: str) -> list[str]:
-    from site_app.reply_visibility import visible_source
+    from site_app.reply_visibility import RESTRICTED_MARKS, visible_source
     from site_app.textutil import parse_blocks
 
     handles = []
@@ -94,7 +94,7 @@ def _public_mentioned_handles(source: str) -> list[str]:
         if block['type'] != 'paragraph':
             continue
         for item in block['inlines']:
-            if 'replyview' in item.get('marks', []):
+            if any(mark in RESTRICTED_MARKS for mark in item.get('marks', [])):
                 continue
             if item['type'] == 'text':
                 found = (match.group(1).lower() for match in _MENTION.finditer(item['text']))
@@ -116,7 +116,7 @@ def emit_mention_notifications(conn, post_id: int) -> int:
     """Notify public mentions at publication, without exposing restricted source."""
     from site_app.reply_visibility import visible_post_source
 
-    post = conn.execute('SELECT p.id,p.topic_id,p.post_number,p.author_id,p.source_markdown '
+    post = conn.execute('SELECT p.id,p.topic_id,p.post_number,p.author_id,p.anonymous,p.source_markdown '
                         'FROM posts p JOIN topics t ON t.id=p.topic_id JOIN communities c ON c.id=t.community_id '
                         "WHERE p.id=? AND p.state='published' AND t.state='published' "
                         "AND t.visibility='public' AND c.visibility='public'", (post_id,)).fetchone()
@@ -129,10 +129,10 @@ def emit_mention_notifications(conn, post_id: int) -> int:
     placeholders = ','.join('?' for _ in handles)
     recipients = conn.execute('SELECT u.forum_user_id FROM users u WHERE u.closed=0 AND u.forum_user_id<>? '
                               'AND u.handle IN (' + placeholders + ') '
-                              'AND NOT EXISTS (SELECT 1 FROM blocks b WHERE '
+                              'AND (?=1 OR NOT EXISTS (SELECT 1 FROM blocks b WHERE '
                               '(b.blocker_id=? AND b.blocked_id=u.forum_user_id) OR '
-                              '(b.blocker_id=u.forum_user_id AND b.blocked_id=?))',
-                              (post['author_id'], *handles, post['author_id'], post['author_id'])).fetchall()
+                              '(b.blocker_id=u.forum_user_id AND b.blocked_id=?)))',
+                              (post['author_id'], *handles, post['anonymous'], post['author_id'], post['author_id'])).fetchall()
     stamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     inserted = 0
     for row in recipients:

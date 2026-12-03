@@ -1,0 +1,30 @@
+/* L189 W8-09：离线提示条。只在 navigator.onLine === false 时出现，避免常驻占位。 */
+.offline-notice {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 60;
+  margin: 0;
+  padding: .55rem 1rem calc(.55rem + env(safe-area-inset-bottom));
+  border-top: 2px solid #b07a1e;
+  background: #2b2110;
+  color: #ffe9bf;
+  font-size: .9rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+html[data-color-scheme="dark"] .offline-notice {
+  border-top-color: #e0b060;
+  background: #1b1509;
+  color: #ffe9bf;
+}
+
+@media (prefers-contrast: more) {
+  .offline-notice {
+    border-top-width: 3px;
+    background: #000;
+    color: #fff;
+  }
+}

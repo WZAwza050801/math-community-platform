@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import secrets
 import sqlite3
@@ -14,7 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, unquote, urlencode
 
 from anyio import CapacityLimiter, to_thread
-from fastapi import FastAPI, Request
+from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
@@ -30,21 +31,25 @@ from site_app.floor_links import floor_path
 from site_app import pilot_mail
 from site_app.read_api import _basis_source_available, _discussion_source_floor, _discussion_source_identity, _public_floor, _public_topic, derived_overall, news_source_href, problem_detail, problem_list
 from site_app.research_access_l184 import check_news_access, news_filter
-from site_app.reply_visibility import can_reveal, has_restricted, visible_quote_segments
+from site_app.reply_visibility import visible_quote_segments, visibility_policy
 from site_app.textutil import parse_blocks, render_blocks
 
 _pages = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "templates"))
 STATE_LABELS = {
     "pending": "待审",
+    "returned": "已退回",
     "needs_revision": "退回",
     "published": "已公开",
     "draft": "草稿",
     "withdrawn": "已撤下",
 }
 NEWS_STATES = {"draft": "草稿", "published": "已发布", "withdrawn": "已撤下"}
+# W8-13：高亮只允许受控色板，避免自由色值破坏阅读对比度。
+TOPIC_HIGHLIGHTS = ('amber', 'teal', 'indigo')
 # This exact text identifies correction-review notifications created before event keys existed.
 CORRECTION_REVIEW_LEGACY_BODY = '楼层更正审核有了结果。'
 REPLY_REVIEW_LEGACY_BODY = '你的回复已通过审核。'
+REPLY_RETURN_LEGACY_BODY = '你的回复已退回，请查看理由修改后重新提交。'
 
 HANDLE = re.compile(r"^[a-z0-9-]{3,32}$")
 INTENT = re.compile(r"^[A-Za-z0-9_-]{8,80}$")
@@ -61,6 +66,7 @@ CLOSURE_EFFECT = (
 
 
 def install(app: FastAPI) -> None:
+    app.state.negative_feedback_enabled = True
     campus_workers = CapacityLimiter(4)
     avatar_workers = CapacityLimiter(2)
     export_workers = CapacityLimiter(2)
@@ -92,6 +98,27 @@ def install(app: FastAPI) -> None:
         if not campus(request):
             raise ApiError(404, "not_found", "没有这个地址。")
         return await run_campus(_campus_resend, request, await _body(request))
+
+    @app.post("/api/v1/auth/request-password-reset")
+    async def request_password_reset(request: Request):
+        try:
+            _recovery_config(request.app.state.settings)
+            result, background = await run_campus(_campus_request_recovery, request, await _recovery_body(request))
+        except ApiError as exc:
+            return JSONResponse(exc.body(), status_code=exc.status, headers={"Cache-Control": "private, no-store"})
+        return JSONResponse(result, status_code=202, headers={"Cache-Control": "private, no-store"},
+                            background=background)
+
+    @app.post("/api/v1/auth/reset-password")
+    async def reset_password(request: Request):
+        try:
+            _recovery_config(request.app.state.settings)
+            result = await run_campus(_campus_reset_password, request, await _recovery_body(request))
+        except ApiError as exc:
+            return JSONResponse(exc.body(), status_code=exc.status, headers={"Cache-Control": "private, no-store"})
+        response = JSONResponse(result, headers={"Cache-Control": "private, no-store"})
+        response.delete_cookie("session", path="/")
+        return response
 
     @app.post("/api/v1/auth/login")
     async def login(request: Request):
@@ -158,6 +185,7 @@ def install(app: FastAPI) -> None:
                 """
                 SELECT u.email, t.purpose, t.token, t.consumed
                 FROM email_tokens t JOIN users u ON u.forum_user_id = t.forum_user_id
+                WHERE t.purpose = 'verify'
                 ORDER BY t.token
                 """
             ).fetchall()
@@ -392,6 +420,19 @@ def install(app: FastAPI) -> None:
                 _check_staff_csrf(user, {"csrf": request.headers.get("x-csrf-token")})
             return _run(conn, lambda: _revise(conn, user, topic_id, payload))
 
+    @app.post('/api/v1/discussions/{topic_id}/replies/{post_number}/revisions')
+    async def resubmit_reply(topic_id: int, post_number: int, request: Request):
+        payload = await _body(request)
+        try:
+            with _db(request) as conn:
+                user = _require_user(conn, request)
+                if not request.headers.get('authorization', '').lower().startswith('bearer '):
+                    _check_staff_csrf(user, {'csrf': request.headers.get('x-csrf-token')})
+                result = _run(conn, lambda: _resubmit_reply(conn, user, topic_id, post_number, payload))
+        except ApiError as exc:
+            return JSONResponse(exc.body(), status_code=exc.status, headers={'Cache-Control': 'private, no-store'})
+        return JSONResponse(result, headers={'Cache-Control': 'private, no-store'})
+
     @app.get('/api/v1/me/topics/{topic_id}/history')
     def own_topic_history_api(topic_id: int, request: Request):
         from site_app.topic_history_l184 import topic_history
@@ -472,6 +513,42 @@ def install(app: FastAPI) -> None:
             return JSONResponse(exc.body(), status_code=exc.status, headers={'Cache-Control': 'private, no-store'})
         return JSONResponse(body, headers={'Cache-Control': 'private, no-store'})
 
+    @app.post('/api/v1/discussions/{topic_id}/posts/{post_number}/negative-feedback')
+    async def negative_feedback(topic_id: int, post_number: int, request: Request):
+        try:
+            payload = await _body(request)
+            with _db(request) as conn:
+                def submit():
+                    user = _require_user(conn, request)
+                    if not request.headers.get('authorization', '').lower().startswith('bearer '):
+                        _check_staff_csrf(user, {'csrf': request.headers.get('x-csrf-token')})
+                    _negative_feedback_available(request)
+                    return _negative_feedback(conn, user, topic_id, post_number, payload)
+                result = _run(conn, submit)
+        except ApiError as exc:
+            return JSONResponse(exc.body(), status_code=exc.status, headers={'Cache-Control': 'private, no-store'})
+        return JSONResponse(result, headers={'Cache-Control': 'private, no-store'})
+
+    @app.get('/api/v1/me/discussions/{topic_id}/negative-feedback')
+    def my_negative_feedback(topic_id: int, request: Request):
+        try:
+            with _db(request) as conn:
+                conn.execute('BEGIN')
+                user = _require_user(conn, request)
+                _negative_feedback_available(request)
+                if not 1 <= topic_id <= 2**63 - 1 or _public_topic(conn, topic_id) is None:
+                    raise ApiError(404, 'not_found', '这个讨论已经撤下或不存在。')
+                rows = conn.execute(
+                    "SELECT f.post_number FROM post_negative_feedback f "
+                    "JOIN posts p ON p.topic_id=f.topic_id AND p.post_number=f.post_number "
+                    "WHERE f.user_id=? AND f.topic_id=? AND p.state='published' ORDER BY f.post_number",
+                    (user['forum_user_id'], topic_id),
+                ).fetchall()
+                body = {'topicId': topic_id, 'negativeFeedbackPostNumbers': [row['post_number'] for row in rows]}
+        except ApiError as exc:
+            return JSONResponse(exc.body(), status_code=exc.status, headers={'Cache-Control': 'private, no-store'})
+        return JSONResponse(body, headers={'Cache-Control': 'private, no-store'})
+
     @app.get("/api/v1/staff/topics")
     def staff_topics(request: Request):
         with _db(request) as conn:
@@ -507,6 +584,10 @@ def install(app: FastAPI) -> None:
     @app.post('/api/v1/staff/discussions/{topic_id}/posts/{post_number}/approve')
     async def approve_pending_reply(topic_id: int, post_number: int, request: Request):
         return await _staff_api_write(request, lambda conn, user, payload: _approve_pending_reply(conn, user, topic_id, post_number, payload))
+
+    @app.post('/api/v1/staff/discussions/{topic_id}/posts/{post_number}/return')
+    async def return_pending_reply(topic_id: int, post_number: int, request: Request):
+        return await _staff_api_write(request, lambda conn, user, payload: _return_pending_reply(conn, user, topic_id, post_number, payload))
 
     @app.post('/api/v1/staff/notices')
     async def create_site_notice(request: Request):
@@ -601,9 +682,10 @@ def install(app: FastAPI) -> None:
                 SELECT t.id, t.title FROM topics t
                 JOIN communities c ON c.id = t.community_id
                 WHERE t.state = 'published' AND t.visibility = 'public' AND c.visibility = 'public'
-                  AND t.author_id NOT IN (
-                    SELECT blocked_id FROM blocks WHERE blocker_id = ?
-                  )
+                  AND (EXISTS (SELECT 1 FROM posts p WHERE p.topic_id=t.id AND p.post_number=1 AND p.anonymous=1)
+                       OR t.author_id NOT IN (
+                         SELECT blocked_id FROM blocks WHERE blocker_id = ?
+                       ))
                 ORDER BY t.id
                 """,
                 (user["forum_user_id"],),
@@ -931,6 +1013,36 @@ def install(app: FastAPI) -> None:
         response.set_cookie("session", result["token"], httponly=True, samesite="lax", path="/")
         return response
 
+    @app.get("/recovery")
+    def recovery_page(request: Request):
+        try:
+            _recovery_config(request.app.state.settings)
+        except ApiError as exc:
+            return _recovery_html(request, {"unavailable": True, "message": exc.message}, status=exc.status)
+        return _recovery_html(request, {})
+
+    @app.post("/recovery")
+    async def recovery_form(request: Request):
+        payload = {}
+        try:
+            _recovery_config(request.app.state.settings)
+            payload = await _recovery_body(request)
+            if payload.get("action") == "request":
+                result, background = await run_campus(_campus_request_recovery, request, payload)
+                response = _recovery_html(request, {"notice": result["message"],
+                                                    "email": _auth_form_fields(payload)["email"]}, status=202)
+                response.background = background
+                return response
+            if payload.get("action") != "reset":
+                raise ApiError(422, "invalid_field", "请选择申请恢复代码或重置密码。")
+            await run_campus(_campus_reset_password, request, payload)
+        except ApiError as exc:
+            return _recovery_html(request, {"message": exc.message, "unavailable": exc.code == "recovery_unavailable",
+                                           "email": _auth_form_fields(payload)["email"]}, status=exc.status)
+        response = _recovery_html(request, {"ok": True})
+        response.delete_cookie("session", path="/")
+        return response
+
     @app.get("/register")
     def register_page(request: Request):
         unavailable = not campus(request) and not request.app.state.settings.demo_fixtures
@@ -1118,7 +1230,63 @@ def install(app: FastAPI) -> None:
                 (user["forum_user_id"], LEGACY_QUOTE_BODY),
             ).fetchone()[0]
         return _html(request, "account.html", {"unread": unread, "correctionSupported": True, 'bookmarksSupported': True,
-                                                'followingSupported': True})
+                                                'followingSupported': True, 'annualReviewSupported': True})
+
+    @app.get('/account/annual-review')
+    def annual_review_page(request: Request):
+        from site_app import annual_review
+        with _db(request) as conn:
+            user = _optional_user(conn, request)
+            if user is None:
+                response = RedirectResponse('/login?next=/account/annual-review', status_code=303)
+                response.headers['Cache-Control'] = 'private, no-store'
+                return response
+            review = annual_review.state(conn, user['forum_user_id'], annual_review.current_year())
+        response = _html(request, 'annual_review.html', {'review': review, 'annualCsrf': user['csrf']})
+        response.headers['Cache-Control'] = 'private, no-store'
+        return response
+
+    @app.post('/account/annual-review/enable')
+    async def annual_review_enable_form(request: Request):
+        from site_app import annual_review
+        form = await _body(request)
+        try:
+            with _db(request) as conn:
+                user = _require_user(conn, request)
+                _check_staff_csrf(user, {'csrf': form.get('csrf')})
+                _run(conn, lambda: annual_review.enable(conn, user))
+        except ApiError as exc:
+            return _private_error(request, exc)
+        return RedirectResponse('/account/annual-review', status_code=303,
+                                headers={'Cache-Control': 'private, no-store'})
+
+    @app.post('/account/annual-review/regenerate')
+    async def annual_review_regenerate_form(request: Request):
+        from site_app import annual_review
+        form = await _body(request)
+        try:
+            with _db(request) as conn:
+                user = _require_user(conn, request)
+                _check_staff_csrf(user, {'csrf': form.get('csrf')})
+                _run(conn, lambda: annual_review.regenerate(conn, user))
+        except ApiError as exc:
+            return _private_error(request, exc)
+        return RedirectResponse('/account/annual-review', status_code=303,
+                                headers={'Cache-Control': 'private, no-store'})
+
+    @app.post('/account/annual-review/disable')
+    async def annual_review_disable_form(request: Request):
+        from site_app import annual_review
+        form = await _body(request)
+        try:
+            with _db(request) as conn:
+                user = _require_user(conn, request)
+                _check_staff_csrf(user, {'csrf': form.get('csrf')})
+                _run(conn, lambda: annual_review.disable(conn, user))
+        except ApiError as exc:
+            return _private_error(request, exc)
+        return RedirectResponse('/account/annual-review', status_code=303,
+                                headers={'Cache-Control': 'private, no-store'})
 
     @app.get('/account/export')
     def account_export_page(request: Request):
@@ -1476,12 +1644,18 @@ def install(app: FastAPI) -> None:
             contributions = conn.execute(
                 "SELECT p.id,p.post_number,t.id AS topic_id,t.title FROM posts p "
                 "JOIN topics t ON t.id=p.topic_id JOIN communities c ON c.id=t.community_id "
-                "WHERE p.author_id=? AND p.state='published' AND t.state='published' "
+                "WHERE p.author_id=? AND p.state='published' AND p.anonymous=0 AND t.state='published' "
                 "AND t.visibility='public' AND c.visibility='public'" + cursor_clause +
                 ' ORDER BY p.id DESC LIMIT 21', params,
             ).fetchall()
             viewer = _optional_user(conn, request)
             follow_state = None
+            message_state = None
+            # W8-12 公开粉丝：默认不披露。未开启时 followerCount 为 None，模板什么都不渲染。
+            from site_app.followers import follower_total, is_public as follower_public
+            follower_count = None
+            if not target['closed'] and follower_public(conn, target['forum_user_id']):
+                follower_count = follower_total(conn, target['forum_user_id'])
             if viewer and viewer['forum_user_id'] != target['forum_user_id']:
                 actor, target_id = viewer['forum_user_id'], target['forum_user_id']
                 following = bool(conn.execute('SELECT 1 FROM user_follows WHERE user_id=? AND target_id=?', (actor, target_id)).fetchone())
@@ -1489,11 +1663,15 @@ def install(app: FastAPI) -> None:
                                        (actor, target_id, target_id, actor)).fetchone()
                 if following or (not target['closed'] and not blocked):
                     follow_state = {'following': following, 'csrf': viewer['csrf']}
+                if not target['closed'] and not blocked:
+                    message_state = {'csrf': viewer['csrf']}
         items = [{'title': row['title'], 'postNumber': row['post_number'],
                   'href': floor_path(row['topic_id'], row['post_number'])} for row in contributions[:20]]
         response = _html(request, "user.html", {"profile": profile, 'followAvailable': not target['closed'] or bool(follow_state),
-                         'followState': follow_state, 'contributions': items, 'after': after,
+                         'followState': follow_state, 'messageState': message_state,
+                         'contributions': items, 'after': after,
                          'avatarPresent': avatar_present,
+                         'followerCount': follower_count,
                          'nextAfter': contributions[19]['id'] if len(contributions) > 20 else None})
         response.headers["Cache-Control"] = "no-store"
         return response
@@ -1512,7 +1690,7 @@ def install(app: FastAPI) -> None:
                 'SELECT a.topic_id,a.post_number,a.id,a.name,a.media_type FROM attachments a '
                 'JOIN posts p ON p.topic_id=a.topic_id AND p.post_number=a.post_number '
                 'JOIN topics t ON t.id=p.topic_id JOIN communities c ON c.id=t.community_id '
-                "WHERE p.author_id=? AND p.state='pending' AND a.state='published' "
+                "WHERE p.author_id=? AND p.state IN ('pending','returned') AND a.state='published' "
                 "AND t.state='published' AND t.visibility='public' AND c.visibility='public' ORDER BY a.id",
                 (user['forum_user_id'],),
             ):
@@ -1670,14 +1848,25 @@ def install(app: FastAPI) -> None:
                 _check_staff_csrf(user, {"csrf": csrf}, "会话已变更，内容已保留；请核对当前账号后再次提交。")
                 service_key = None
                 if published_uid or published_hash:
+                    namespace = getattr(request.app.state, 'catalog_contribution_namespace', None)
                     validate = getattr(request.app.state, 'validate_catalog_contribution', None)
-                    if validate is None:
+                    if namespace is None or validate is None:
                         raise ApiError(409, 'snapshot_unavailable', '问题关联不可用，请核对后重试。')
-                    service_key = validate(request, published_uid, published_hash)
-                    # Bind the existing idempotency receipt to the same public snapshot.
+                    service_key = namespace(request, published_uid, published_hash)
                     payload['publishedProblem'] = published_uid
                     payload['publishedHash'] = published_hash
                     payload['publishedServiceKey'] = service_key
+                    def existing_receipt():
+                        current = _require_user(conn, request)
+                        _check_staff_csrf(current, {"csrf": csrf}, "会话已变更，内容已保留；请核对当前账号后再次提交。")
+                        if payload.get('problemUid') and not may_read_candidates(conn, request):
+                            raise ApiError(422, "invalid_field", "没有这个公开问题。", {"problemUid": "问题编号不存在。"})
+                        return _replay(conn, current['forum_user_id'], 'create-topic', payload)
+                    if _run(conn, existing_receipt) is not None:
+                        return RedirectResponse("/account/posts?message=主题已提交", status_code=303,
+                                                headers={'Cache-Control': 'private, no-store'})
+                    if validate(request, published_uid, published_hash) != service_key:
+                        raise ApiError(409, 'snapshot_unavailable', '问题关联不可用，请核对后重试。')
                 def submit_topic():
                     current = _require_user(conn, request)
                     _check_staff_csrf(current, {"csrf": csrf}, "会话已变更，内容已保留；请核对当前账号后再次提交。")
@@ -1715,6 +1904,7 @@ def install(app: FastAPI) -> None:
                     "researchContributionKind": payload.get("researchContributionKind", ""),
                     "topicKindSupported": True,
                     "body": payload.get("sourceMarkdown", ""),
+                    "anonymous": str(payload.get("anonymous") or "") == "1",
                     "attachmentId": image_id,
                     "attachmentIdsJson": attachments_json,
                 },
@@ -1732,18 +1922,20 @@ def install(app: FastAPI) -> None:
             quote_meta = None
             if postNumber is not None:
                 post = conn.execute(
-                    "SELECT p.source_markdown, p.state, p.author_id, p.created_at, u.nickname "
+                    "SELECT p.source_markdown, p.state, p.author_id, p.created_at, p.anonymous, u.nickname "
                     "FROM posts p JOIN users u ON u.forum_user_id=p.author_id "
                     "WHERE p.topic_id = ? AND p.post_number = ?",
                     (topic_id, postNumber),
                 ).fetchone()
                 if post is None or post["state"] != "published":
                     raise ApiError(404, "not_found", "这个楼层不能引用。")
-                reveal = not has_restricted(post['source_markdown']) or can_reveal(conn, _optional_user(conn, request), topic_id, post['author_id'])
+                reveal = visibility_policy(conn, _optional_user(conn, request), topic_id, post['author_id'])
                 parts = visible_quote_segments(conn, post['source_markdown'], reveal, topic_id, postNumber)
                 excerpt = next((line.strip()[:40] for part in parts for line in part.splitlines() if line.strip()), '')
-                quote_meta = {'author': post['nickname'], 'createdAt': post['created_at'],
-                              'href': floor_path(topic_id, postNumber)}
+                from site_app.anonymity import masked_nickname
+                quote_meta = {'author': masked_nickname(post['nickname'], post['anonymous']),
+                              'anonymous': bool(post['anonymous']),
+                              'createdAt': post['created_at'], 'href': floor_path(topic_id, postNumber)}
         response = _html(request, "reply.html", {"topicId": topic_id, "postNumber": postNumber, "excerpt": excerpt, "quoteMeta": quote_meta, "intent": _new_intent()})
         return response
 
@@ -1751,7 +1943,8 @@ def install(app: FastAPI) -> None:
     async def reply_form(request: Request, topic_id: int):
         payload = await _body(request)
         post_number = 0
-        body = {"sourceMarkdown": payload.get("sourceMarkdown", ""), "intentId": payload.get("intentId", "")}
+        body = {"sourceMarkdown": payload.get("sourceMarkdown", ""), "intentId": payload.get("intentId", ""),
+                "anonymous": payload.get("anonymous", "0")}
         image_id = str(payload.get("attachmentId", ""))
         attachments_json = str(payload.get('attachmentIdsJson', '[]'))
         try:
@@ -1772,15 +1965,19 @@ def install(app: FastAPI) -> None:
                 with _db(request) as conn:
                     if _public_topic(conn, topic_id) is not None:
                         post = conn.execute(
-                            "SELECT p.created_at, u.nickname FROM posts p JOIN users u ON u.forum_user_id=p.author_id "
+                            "SELECT p.created_at, p.anonymous, u.nickname FROM posts p JOIN users u ON u.forum_user_id=p.author_id "
                             "WHERE p.topic_id=? AND p.post_number=? AND p.state='published'",
                             (topic_id, post_number),
                         ).fetchone()
                         if post:
-                            quote_meta = {'author': post['nickname'], 'createdAt': post['created_at'],
+                            from site_app.anonymity import masked_nickname
+                            quote_meta = {'author': masked_nickname(post['nickname'], post['anonymous']),
+                                          'anonymous': bool(post['anonymous']),
+                                          'createdAt': post['created_at'],
                                           'href': floor_path(topic_id, post_number)}
             response = _html(request, "reply.html", {"message": exc.message, "topicId": topic_id, "postNumber": post_number,
                               "excerpt": payload.get("excerpt", ""), "body": payload.get("sourceMarkdown", ""),
+                              "anonymous": str(payload.get("anonymous") or "") == "1",
                               "intent": payload.get("intentId") or _new_intent(), "attachmentId": image_id,
                               "attachmentIdsJson": attachments_json, "quoteMeta": quote_meta}, status=exc.status)
             response.headers["Cache-Control"] = "private, no-store"
@@ -1868,6 +2065,68 @@ def install(app: FastAPI) -> None:
             return _private_error(request, exc)
         return RedirectResponse(f"/discussions/{topic_id}?postNumber={post_number}#post-{post_number}", status_code=303)
 
+    @app.post('/discussions/{topic_id}/posts/{post_number}/negative-feedback')
+    async def negative_feedback_form(topic_id: int, post_number: int, request: Request):
+        payload = await _body(request)
+        try:
+            raw_desired = payload.get('desired')
+            if not isinstance(raw_desired, str) or raw_desired not in {'0', '1'}:
+                raise ApiError(422, 'invalid_field', '请选择负反馈或撤回负反馈。')
+            with _db(request) as conn:
+                def submit():
+                    user = _require_user(conn, request)
+                    _check_staff_csrf(user, {'csrf': payload.get('negativeFeedbackCsrf')})
+                    _negative_feedback_available(request)
+                    return _negative_feedback(conn, user, topic_id, post_number, {'desired': raw_desired == '1'})
+                _run(conn, submit)
+        except ApiError as exc:
+            return _private_error(request, exc)
+        return RedirectResponse(floor_path(topic_id, post_number), status_code=303,
+                                headers={'Cache-Control': 'private, no-store'})
+
+    @app.post('/discussions/{topic_id}/poll')
+    async def poll_create_form(topic_id: int, request: Request):
+        from site_app import polls
+
+        form = await _body(request)
+        raw_options = form.get('pollOptions')
+        if raw_options is None:
+            options = [form.get(f'pollOption{i}') for i in range(polls.MAX_OPTIONS)]
+        elif isinstance(raw_options, list):
+            options = raw_options
+        else:
+            options = [raw_options]
+        try:
+            with _db(request) as conn:
+                user = _require_user(conn, request)
+                _check_staff_csrf(user, {'csrf': form.get('pollCsrf')})
+                _require_verified(user)
+                _require_posting_allowed(conn, user)
+                payload = {'question': form.get('pollQuestion'), 'options': options, 'days': form.get('pollDays')}
+                _run(conn, lambda: polls.create_poll(conn, user, topic_id, **payload))
+        except ApiError as exc:
+            return _private_error(request, exc)
+        return RedirectResponse(f"/discussions/{topic_id}#topic-poll", status_code=303,
+                                headers={'Cache-Control': 'private, no-store'})
+
+    @app.post('/discussions/{topic_id}/poll/vote')
+    async def poll_vote_form(topic_id: int, request: Request):
+        from site_app import polls
+
+        form = await _body(request)
+        try:
+            with _db(request) as conn:
+                def submit():
+                    user = _require_user(conn, request)
+                    _check_staff_csrf(user, {'csrf': form.get('pollCsrf')})
+                    _require_verified(user)
+                    return polls.vote(conn, user, topic_id, form.get('option'))
+                _run(conn, submit)
+        except ApiError as exc:
+            return _private_error(request, exc)
+        return RedirectResponse(f"/discussions/{topic_id}#topic-poll", status_code=303,
+                                headers={'Cache-Control': 'private, no-store'})
+
     @app.get('/discussions/{topic_id}/posts/{post_number}/correct')
     def correction_page(topic_id: int, post_number: int, request: Request):
         with _db(request) as conn:
@@ -1929,6 +2188,26 @@ def install(app: FastAPI) -> None:
             return response
         return RedirectResponse("/account/posts?message=修订已重新提交", status_code=303)
 
+    @app.post('/discussions/{topic_id}/replies/{post_number}/revisions')
+    async def resubmit_reply_form(request: Request, topic_id: int, post_number: int):
+        payload = await _body(request)
+        csrf = payload.pop('writeCsrf', '')
+        try:
+            with _db(request) as conn:
+                user = _require_user(conn, request)
+                _check_staff_csrf(user, {'csrf': csrf}, '会话已变更，内容已保留；请核对当前账号后再次提交。')
+                _run(conn, lambda: _resubmit_reply(conn, user, topic_id, post_number, payload))
+        except ApiError as exc:
+            response = _html(
+                request,
+                "revision_error.html",
+                {"message": exc.message, "body": str(payload.get("sourceMarkdown", ""))},
+                status=exc.status,
+            )
+            response.headers["Cache-Control"] = "private, no-store"
+            return response
+        return RedirectResponse("/account/posts?message=回复已重新提交", status_code=303)
+
     @app.get("/staff/topics")
     def staff_page(request: Request):
         with _db(request) as conn:
@@ -1936,7 +2215,7 @@ def install(app: FastAPI) -> None:
             if user is None or "staff" not in set(json.loads(user["roles"])):
                 raise ApiError(403, "forbidden", "没有审核权限。")
             rows = conn.execute(
-                "SELECT t.id, t.title, t.state, t.version, t.topic_kind, rc.kind AS research_contribution_kind, u.nickname, p.source_markdown "
+                "SELECT t.id, t.title, t.state, t.version, t.topic_kind, rc.kind AS research_contribution_kind, u.nickname, p.source_markdown, p.anonymous "
                 "FROM topics t LEFT JOIN users u ON u.forum_user_id = t.author_id "
                 "LEFT JOIN topic_research_contributions rc ON rc.topic_id = t.id "
                 "LEFT JOIN posts p ON p.topic_id = t.id AND p.post_number = 1 "
@@ -1982,7 +2261,7 @@ def install(app: FastAPI) -> None:
             if not 0 <= after <= 2**63 - 1:
                 raise ApiError(422, 'invalid_field', '审核队列位置无效。')
             rows = conn.execute(
-                'SELECT p.id,p.topic_id,p.post_number,p.source_markdown,p.version,p.created_at,'
+                'SELECT p.id,p.topic_id,p.post_number,p.source_markdown,p.version,p.created_at,p.anonymous,'
                 'u.nickname,t.title,t.reply_locked_at FROM posts p JOIN users u ON u.forum_user_id=p.author_id '
                 'JOIN topics t ON t.id=p.topic_id JOIN communities c ON c.id=t.community_id '
                 "WHERE p.id>? AND p.post_number>1 AND p.state='pending' AND u.closed=0 "
@@ -2025,6 +2304,19 @@ def install(app: FastAPI) -> None:
                 _check_staff_csrf(user, payload)
                 payload.pop('csrf', None)
                 _run(conn, lambda: _approve_pending_reply(conn, user, topic_id, post_number, payload))
+        except ApiError as exc:
+            return _private_error(request, exc)
+        return RedirectResponse('/staff/replies', status_code=303)
+
+    @app.post('/staff/replies/{topic_id}/{post_number}/return')
+    async def staff_return_reply(request: Request, topic_id: int, post_number: int):
+        payload = await _body(request)
+        try:
+            with _db(request) as conn:
+                user = _require_user(conn, request)
+                _check_staff_csrf(user, payload)
+                payload.pop('csrf', None)
+                _run(conn, lambda: _return_pending_reply(conn, user, topic_id, post_number, payload))
         except ApiError as exc:
             return _private_error(request, exc)
         return RedirectResponse('/staff/replies', status_code=303)
@@ -2077,13 +2369,13 @@ def install(app: FastAPI) -> None:
         return RedirectResponse('/staff/notices', status_code=303)
 
     @app.get('/staff/discussions/{topic_id}')
-    def staff_discussion_page(topic_id: int, request: Request):
+    def staff_discussion_page(topic_id: int, request: Request, anonymousAfter: int = 0):
         if not 1 <= topic_id <= 2**63 - 1:
             raise ApiError(404, 'not_found', '这个讨论不存在。')
         with _db(request) as conn:
             user = _require_user(conn, request)
             _require_role(user, 'staff')
-            topic = conn.execute('SELECT t.id,t.title,t.state,t.version,t.author_id,t.reply_locked_at,t.exclude_from_hot,c.pinned_topic_ids FROM topics t '
+            topic = conn.execute('SELECT t.id,t.title,t.state,t.version,t.author_id,t.reply_locked_at,t.exclude_from_hot,t.highlight,t.community_id,c.pinned_topic_ids FROM topics t '
                                  'JOIN communities c ON c.id=t.community_id '
                                  "WHERE t.id=? AND t.state IN ('published','withdrawn') AND t.visibility='public' AND c.visibility='public'", (topic_id,)).fetchone()
             if topic is None:
@@ -2112,13 +2404,27 @@ def install(app: FastAPI) -> None:
             floor_history = conn.execute('SELECT a.post_number,a.action,a.reason,a.created_at,u.nickname '
                                          'FROM floor_moderation_actions a LEFT JOIN users u ON u.forum_user_id=a.actor_id '
                                          'WHERE a.topic_id=? ORDER BY a.id DESC LIMIT 100', (topic_id,)).fetchall()
+            # W8-04 站务追溯：匿名楼层在这里显示真实账号，公开页面只显示「匿名用户」。
+            if not 0 <= anonymousAfter <= 2**63 - 1:
+                raise ApiError(422, 'invalid_field', '匿名追溯列表位置无效。')
+            anonymous_rows = conn.execute(
+                'SELECT p.post_number,p.state,p.created_at,u.handle,u.nickname FROM posts p '
+                'JOIN users u ON u.forum_user_id=p.author_id '
+                'WHERE p.topic_id=? AND p.anonymous=1 AND p.post_number>? ORDER BY p.post_number LIMIT 201',
+                (topic_id, anonymousAfter)).fetchall()
+            anonymous_floors = anonymous_rows[:200]
+            anonymous_next = anonymous_floors[-1]['post_number'] if len(anonymous_rows) > 200 else None
             try:
                 pinned = topic_id in json.loads(topic['pinned_topic_ids'])
             except (ValueError, TypeError):
                 raise ApiError(409, 'invalid_pins', '专题置顶数据不可用，请先核对数据。')
+            destinations = conn.execute("SELECT id,name FROM communities WHERE visibility='public' AND id!=? ORDER BY group_name,name",
+                                        (topic['community_id'],)).fetchall()
             response = _html(request, 'staff_discussion.html', {'topic': topic, 'pinned': pinned, 'history': history, 'feature': feature,
                              'canRestoreTopic': can_restore_topic, 'withdrawnFloors': withdrawn_floors, 'floorHistory': floor_history,
+                             'anonymousFloors': anonymous_floors, 'anonymousAfter': anonymousAfter, 'anonymousNext': anonymous_next,
                              'withdrawnOpening': opening, 'hiddenAttachments': hidden_attachments,
+                             'destinations': destinations, 'topicHighlights': TOPIC_HIGHLIGHTS,
                              'csrf': user['csrf'], 'intent': _new_intent()})
             response.headers['Cache-Control'] = 'private, no-store'
             return response
@@ -2439,6 +2745,10 @@ def _register(conn: sqlite3.Connection, payload: dict) -> dict:
     nickname = str(payload.get("nickname", "")).strip()
     if not email.endswith(ALLOWED_DOMAINS) or not HANDLE.match(handle) or len(password) < 8 or not nickname:
         raise ApiError(422, "invalid_field", "请检查邮箱、用户名、昵称和密码。", {"form": "邮箱需使用 campus.example 或 outside.example。"})
+    from site_app.anonymity import reserved_author_filter
+    if reserved_author_filter(handle):
+        # W8-04：匿名标识是全站保留名，注册时挡住，避免冒用「匿名用户」身份。
+        raise ApiError(422, "invalid_field", "这个邮箱或用户名不能使用。", {"form": "请换一个邮箱或用户名。"})
     taken = conn.execute(
         "SELECT 1 FROM users WHERE email = ? OR handle = ?",
         (email, handle),
@@ -2472,6 +2782,72 @@ def _verify(conn: sqlite3.Connection, payload: dict) -> dict:
     conn.execute("UPDATE email_tokens SET consumed = 1 WHERE token = ?", (token,))
     conn.execute("UPDATE users SET email_verified = 1 WHERE forum_user_id = ?", (row["forum_user_id"],))
     return {"ok": True, "emailVerified": True}
+
+
+def _recovery_config(settings) -> pilot_mail.CampusMail:
+    if settings.env != "staging" or settings.demo_fixtures:
+        raise ApiError(503, "recovery_unavailable", "自助密码恢复暂未开放，请通过社区已公布的站务渠道核实账号。")
+    try:
+        return pilot_mail.CampusMail.from_settings(settings)
+    except ApiError as exc:
+        if exc.code != "registration_unavailable":
+            raise
+        raise ApiError(503, "recovery_unavailable", "自助密码恢复暂未开放，请通过社区已公布的站务渠道核实账号。") from None
+
+
+def _recovery_available(settings) -> bool:
+    try:
+        _recovery_config(settings)
+    except ApiError as exc:
+        if exc.code != "recovery_unavailable":
+            raise
+        return False
+    return True
+
+
+async def _recovery_body(request: Request) -> dict:
+    try:
+        return await _body(request)
+    except (ValueError, RecursionError):
+        raise ApiError(422, "invalid_field", "请求格式无效。") from None
+
+
+def _recovery_html(request: Request, context: dict, status: int = 200):
+    response = _html(request, "recovery.html", context, status=status)
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+def _campus_request_recovery(request: Request, payload: dict) -> tuple[dict, BackgroundTasks]:
+    settings = request.app.state.settings
+    config = _recovery_config(settings)
+    with _db(request) as conn:
+        pilot_mail.limit_attempt(conn, settings, config.email(payload.get("email")), "recovery-mail")
+        email, code = pilot_mail.request_recovery(conn, config, payload)
+    # Schedule only after commit and close. In-process delivery is not durable across shutdown.
+    background = BackgroundTasks()
+    if code is not None:
+        background.add_task(_deliver_recovery, config, email, code)
+    return ({"ok": True, "message": "如果该邮箱对应可恢复账号，恢复代码将发送到邮箱。代码 15 分钟内有效；未收到请至少等待一分钟后重试。"},
+            background)
+
+
+def _deliver_recovery(config: pilot_mail.CampusMail, email: str, code: str) -> None:
+    try:
+        config.send_recovery(email, code)
+    except Exception as exc:
+        # Response is already sent; never expose delivery details or propagate a traceback.
+        logging.getLogger(__name__).warning("recovery mail delivery error: %s", type(exc).__name__)
+
+
+def _campus_reset_password(request: Request, payload: dict) -> dict:
+    settings = request.app.state.settings
+    config = _recovery_config(settings)
+    with _db(request) as conn:
+        pilot_mail.limit_attempt(conn, settings, config.email(payload.get("email")), "recovery-reset")
+        result = pilot_mail.reset_password(conn, config, payload)
+    return result
 
 
 def _campus_register(request: Request, payload: dict) -> dict:
@@ -2687,6 +3063,8 @@ def _create_topic(conn, user, payload: dict, *, allow_problem_refs: bool = True)
         found = conn.execute("SELECT 1 FROM problems WHERE problem_uid = ?", (problem_uid,)).fetchone()
         if found is None:
             raise ApiError(422, "invalid_field", "没有这个公开问题。", {"problemUid": "问题编号不存在。"})
+    from site_app.anonymity import parse_flag
+    anonymous = parse_flag(payload)
     images = _pending_images(conn, user, payload)
     state = "pending" if community["topic_premod"] else "published"
     topic_id = conn.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM topics").fetchone()[0]
@@ -2704,10 +3082,10 @@ def _create_topic(conn, user, payload: dict, *, allow_problem_refs: bool = True)
     conn.execute(
         """
         INSERT INTO posts (
-          id, topic_id, post_number, author_id, source_markdown, state, created_at, version, intent_id
-        ) VALUES (?, ?, 1, ?, ?, ?, ?, 1, ?)
+          id, topic_id, post_number, author_id, source_markdown, state, created_at, version, intent_id, anonymous
+        ) VALUES (?, ?, 1, ?, ?, ?, ?, 1, ?, ?)
         """,
-        (post_id, topic_id, user["forum_user_id"], markdown, state, _activity_stamp(conn), payload["intentId"]),
+        (post_id, topic_id, user["forum_user_id"], markdown, state, _activity_stamp(conn), payload["intentId"], anonymous),
     )
     _bind_images(conn, images, topic_id, 1)
     if contribution_kind is not None:
@@ -2722,6 +3100,9 @@ def _create_topic(conn, user, payload: dict, *, allow_problem_refs: bool = True)
         from site_app.publication_notifications import emit_post_publication_notifications
         emit_post_publication_notifications(conn, post_id)
     body = {"topicId": topic_id, "postNumber": 1, "state": state, "version": 1, "submissionId": f"topic-{topic_id}"}
+    if anonymous:
+        # W8-04：把匿名写进幂等回执，重放时回执与首次一致。
+        body["anonymous"] = True
     if topic_kind is not None:
         body["topicKind"] = topic_kind
     if contribution_kind is not None:
@@ -2763,12 +3144,14 @@ def _reply(conn, user, topic_id: int, payload: dict) -> dict:
         ).fetchone()
         if target is None or target["state"] != "published":
             raise ApiError(404, "not_found", "要引用的楼层已经不能使用。")
-        reveal = not has_restricted(target['source_markdown']) or can_reveal(conn, user, quote_topic, target['author_id'])
+        reveal = visibility_policy(conn, user, quote_topic, target['author_id'])
         parts = visible_quote_segments(conn, target['source_markdown'], reveal, quote_topic, quote_number)
         excerpt = str(quote.get('excerpt') or next((part[:80] for part in parts if part.strip()), ''))
         if excerpt and not any(excerpt in part for part in parts):
             raise ApiError(422, "invalid_field", "引用片段不在原楼中。", {"excerpt": "请重新选择原文。"})
         quote_source_version = target["version"]
+    from site_app.anonymity import parse_flag
+    anonymous = parse_flag(payload)
     images = _pending_images(conn, user, payload)
     state = "pending" if topic["reply_premod"] else "published"
     stamp = _activity_stamp(conn)
@@ -2781,8 +3164,8 @@ def _reply(conn, user, topic_id: int, payload: dict) -> dict:
         """
         INSERT INTO posts (
           id, topic_id, post_number, author_id, source_markdown, state, created_at,
-          quote_topic_id, quote_post_number, quote_excerpt, quote_source_version, version, intent_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+          quote_topic_id, quote_post_number, quote_excerpt, quote_source_version, version, intent_id, anonymous
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
         """,
         (
             post_id,
@@ -2797,6 +3180,7 @@ def _reply(conn, user, topic_id: int, payload: dict) -> dict:
             excerpt,
             quote_source_version,
             payload["intentId"],
+            anonymous,
         ),
     )
     _bind_images(conn, images, topic_id, number)
@@ -2819,6 +3203,8 @@ def _reply(conn, user, topic_id: int, payload: dict) -> dict:
         "version": 1,
         "submissionId": f"post-{post_id}",
     }
+    if anonymous:
+        body["anonymous"] = True
     _remember(conn, user["forum_user_id"], "reply", payload, body)
     return body
 
@@ -3066,7 +3452,7 @@ def _pending_reply_attachment(conn, user, topic_id, post_number, attachment_id, 
         'JOIN posts p ON p.topic_id=a.topic_id AND p.post_number=a.post_number '
         f'{author_join}JOIN topics t ON t.id=p.topic_id JOIN communities c ON c.id=t.community_id '
         "WHERE a.id=? AND a.topic_id=? AND a.post_number=? AND a.state='published' "
-        f"AND p.state='pending' AND {author_clause} AND t.state='published' AND t.visibility='public' AND c.visibility='public'", args).fetchone()
+        f"AND p.state IN ('pending','returned') AND {author_clause} AND t.state='published' AND t.visibility='public' AND c.visibility='public'", args).fetchone()
     if item is None:
         raise ApiError(404, 'not_found', '待审附件不可用。')
     return item
@@ -3162,14 +3548,14 @@ def _moderate_topic_action(conn, user, topic_id: int, payload: dict) -> dict:
     action = payload.get('action')
     reason = payload.get('reason', '')
     expected = payload.get('expectedVersion')
-    if not isinstance(action, str) or action not in {'lock', 'unlock', 'pin', 'unpin', 'exclude_hot', 'include_hot', 'feature', 'unfeature', 'withdraw_topic', 'restore_topic'} or not isinstance(reason, str) or len(reason.strip()) > 500:
+    if not isinstance(action, str) or action not in {'lock', 'unlock', 'pin', 'unpin', 'exclude_hot', 'include_hot', 'feature', 'unfeature', 'withdraw_topic', 'restore_topic', 'highlight', 'unhighlight', 'move_topic'} or not isinstance(reason, str) or len(reason.strip()) > 500:
         raise ApiError(422, 'invalid_field', '请选择有效操作，并检查理由长度。')
-    if action in {'withdraw_topic', 'restore_topic'} and not reason.strip():
-        raise ApiError(422, 'invalid_field', '撤下或恢复主题时请填写理由。')
+    if action in {'withdraw_topic', 'restore_topic', 'move_topic'} and not reason.strip():
+        raise ApiError(422, 'invalid_field', '撤下、恢复或移动主题时请填写理由。')
     if not 1 <= topic_id <= 2**63 - 1:
         raise ApiError(404, 'not_found', '这个讨论已经撤下或不存在。')
     expected = _integer_field(expected)
-    topic = conn.execute('SELECT t.version,t.state,t.author_id,t.reply_locked_at,t.exclude_from_hot,t.community_id,c.pinned_topic_ids FROM topics t JOIN communities c ON c.id=t.community_id '
+    topic = conn.execute('SELECT t.version,t.state,t.author_id,t.reply_locked_at,t.exclude_from_hot,t.highlight,t.community_id,c.pinned_topic_ids FROM topics t JOIN communities c ON c.id=t.community_id '
                          "WHERE t.id=? AND (t.state='published' OR (t.state='withdrawn' AND ?='restore_topic')) "
                          "AND t.visibility='public' AND c.visibility='public'", (topic_id, action)).fetchone()
     if topic is None:
@@ -3204,6 +3590,33 @@ def _moderate_topic_action(conn, user, topic_id: int, payload: dict) -> dict:
         if bool(topic['exclude_from_hot']) == exclude:
             raise ApiError(409, 'state_conflict', '主题状态已变化，请刷新后重试。')
         conn.execute('UPDATE topics SET exclude_from_hot=?,version=version+1 WHERE id=?', (int(exclude), topic_id))
+    elif action in {'highlight', 'unhighlight'}:
+        wanted = None if action == 'unhighlight' else payload.get('highlight')
+        if action == 'highlight' and wanted not in TOPIC_HIGHLIGHTS:
+            raise ApiError(422, 'invalid_field', '高亮颜色必须来自受控色板。')
+        if (topic['highlight'] or None) == wanted:
+            raise ApiError(409, 'state_conflict', '主题状态已变化，请刷新后重试。')
+        conn.execute('UPDATE topics SET highlight=?,version=version+1 WHERE id=?', (wanted, topic_id))
+    elif action == 'move_topic':
+        destination = payload.get('communityId')
+        if not isinstance(destination, str) or not destination.strip():
+            raise ApiError(422, 'invalid_field', '请选择要移动到的公开专题。')
+        target = conn.execute("SELECT id FROM communities WHERE id=? AND visibility='public'", (destination,)).fetchone()
+        if target is None:
+            raise ApiError(422, 'invalid_field', '目标专题不存在或尚未公开。')
+        if target['id'] == topic['community_id']:
+            raise ApiError(409, 'state_conflict', '主题已经在这个专题中。')
+        # 移出原专题时同步清理原专题置顶，避免置顶列表指向别的专题的主题。
+        try:
+            pins = json.loads(topic['pinned_topic_ids'])
+        except (ValueError, TypeError):
+            raise ApiError(409, 'invalid_pins', '专题置顶数据不可用，请先核对数据。')
+        if not isinstance(pins, list) or any(type(item) is not int for item in pins):
+            raise ApiError(409, 'invalid_pins', '专题置顶数据不可用，请先核对数据。')
+        if topic_id in pins:
+            conn.execute('UPDATE communities SET pinned_topic_ids=? WHERE id=?',
+                         (json.dumps([item for item in pins if item != topic_id]), topic['community_id']))
+        conn.execute('UPDATE topics SET community_id=?,version=version+1 WHERE id=?', (target['id'], topic_id))
     elif action in {'pin', 'unpin'}:
         try:
             pins = json.loads(topic['pinned_topic_ids'])
@@ -3257,6 +3670,10 @@ def _moderate_topic_action(conn, user, topic_id: int, payload: dict) -> dict:
         body['pinned'] = action == 'pin'
     elif action in {'exclude_hot', 'include_hot'}:
         body['excludedFromHot'] = action == 'exclude_hot'
+    elif action in {'highlight', 'unhighlight'}:
+        body['highlight'] = wanted
+    elif action == 'move_topic':
+        body['communityId'] = target['id']
     else:
         body['featureVersion'] = feature_version + 1
         body['featured'] = action == 'feature'
@@ -3296,7 +3713,7 @@ def _approve_pending_reply(conn, user, topic_id: int, post_number: int, payload:
         if (_public_topic(conn, post['quote_topic_id']) is None or quote is None or quote['state'] != 'published'
                 or quote['version'] != post['quote_source_version'] or author is None):
             raise ApiError(409, 'quote_changed', '引用来源已变化，请先核对。')
-        reveal = not has_restricted(quote['source_markdown']) or can_reveal(conn, author, post['quote_topic_id'], quote['author_id'])
+        reveal = visibility_policy(conn, author, post['quote_topic_id'], quote['author_id'])
         if post['quote_excerpt'] and not any(post['quote_excerpt'] in part for part in visible_quote_segments(
                 conn, quote['source_markdown'], reveal, post['quote_topic_id'], post['quote_post_number'])):
             raise ApiError(409, 'quote_changed', '引用来源已变化，请先核对。')
@@ -3317,16 +3734,133 @@ def _approve_pending_reply(conn, user, topic_id: int, post_number: int, payload:
     stamp = _activity_stamp(conn)
     conn.execute('UPDATE topics SET reply_count=?,last_public_activity_at=?,version=version+1 WHERE id=?',
                  (count, stamp, topic_id))
-    conn.execute('INSERT INTO reply_review_actions '
-                 '(topic_id,post_number,post_id,actor_id,subject_user_id,reason,post_version_before,post_version_after,intent_id,created_at) '
-                 'VALUES (?,?,?,?,?,?,?,?,?,?)',
-                 (topic_id, post_number, post['id'], actor, post['author_id'], reason.strip(), expected, expected + 1, payload['intentId'], stamp))
+    existing_review = conn.execute('SELECT id FROM reply_review_actions WHERE post_id=?', (post['id'],)).fetchone()
+    if existing_review:
+        conn.execute('UPDATE reply_review_actions SET action=?,reason=?,post_version_before=?,post_version_after=?,'
+                     'actor_id=?,subject_user_id=?,intent_id=?,created_at=? WHERE post_id=?',
+                     ('approve', reason.strip(), expected, expected + 1, actor, post['author_id'], payload['intentId'], stamp, post['id']))
+    else:
+        conn.execute('INSERT INTO reply_review_actions '
+                     '(topic_id,post_number,post_id,actor_id,subject_user_id,reason,action,post_version_before,post_version_after,intent_id,created_at) '
+                     'VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+                     (topic_id, post_number, post['id'], actor, post['author_id'], reason.strip(), 'approve', expected, expected + 1, payload['intentId'], stamp))
     _notify(conn, post['author_id'], REPLY_REVIEW_LEGACY_BODY, topic_id, post_number,
             kind='review', event_key=f"review:reply:{post['id']}")
     from site_app.publication_notifications import emit_post_publication_notifications
     emit_post_publication_notifications(conn, post['id'])
     result = {'topicId': topic_id, 'postNumber': post_number, 'postId': post['id'], 'state': 'published', 'version': expected + 1}
     _remember(conn, actor, 'approve-reply', payload, result)
+    return result
+
+
+def _return_pending_reply(conn, user, topic_id: int, post_number: int, payload: dict) -> dict:
+    _require_current_staff(conn, user)
+    actor = user['forum_user_id']
+    stored = _replay(conn, actor, 'return-reply', payload, target=('topicId', topic_id))
+    if stored:
+        if stored.get('postNumber') != post_number:
+            raise ApiError(409, 'intent_conflict', '同一请求标识对应了不同目标。')
+        return stored
+    reason = payload.get('reason')
+    if not isinstance(reason, str) or not reason.strip() or len(reason.strip()) > 500:
+        raise ApiError(422, 'invalid_field', '请填写不超过 500 字的退回理由。')
+    expected = _integer_field(payload.get('expectedPostVersion'))
+    if not 1 <= topic_id <= 2**63 - 1 or not 2 <= post_number <= 2**63 - 1:
+        raise ApiError(422, 'invalid_field', '请审核有效的回复楼层。')
+    topic = conn.execute('SELECT t.* FROM topics t JOIN communities c ON c.id=t.community_id '
+                         "WHERE t.id=? AND t.state='published' AND t.visibility='public' AND c.visibility='public'",
+                         (topic_id,)).fetchone()
+    post = conn.execute('SELECT p.*,u.closed FROM posts p JOIN users u ON u.forum_user_id=p.author_id '
+                        'WHERE p.topic_id=? AND p.post_number=?', (topic_id, post_number)).fetchone()
+    if topic is None or post is None:
+        raise ApiError(404, 'not_found', '讨论或回复当前不可审核。')
+    if topic['reply_locked_at'] is not None:
+        raise ApiError(409, 'topic_locked', '主题已锁定，请先核对后再审核回复。')
+    if post['closed'] or post['state'] != 'pending' or post['version'] != expected or not post['source_markdown'].strip():
+        raise ApiError(409, 'state_conflict', '回复或作者状态已变化，请刷新后核对。')
+    if post['quote_topic_id'] or post['quote_post_number']:
+        quote = conn.execute('SELECT source_markdown,state,version,author_id FROM posts WHERE topic_id=? AND post_number=?',
+                             (post['quote_topic_id'], post['quote_post_number'])).fetchone()
+        author = conn.execute('SELECT * FROM users WHERE forum_user_id=? AND closed=0', (post['author_id'],)).fetchone()
+        if (_public_topic(conn, post['quote_topic_id']) is None or quote is None or quote['state'] != 'published'
+                or quote['version'] != post['quote_source_version'] or author is None):
+            raise ApiError(409, 'quote_changed', '引用来源已变化，请先核对。')
+        reveal = visibility_policy(conn, author, post['quote_topic_id'], quote['author_id'])
+        if post['quote_excerpt'] and not any(post['quote_excerpt'] in part for part in visible_quote_segments(
+                conn, quote['source_markdown'], reveal, post['quote_topic_id'], post['quote_post_number'])):
+            raise ApiError(409, 'quote_changed', '引用来源已变化，请先核对。')
+    versions = conn.execute('SELECT source_markdown FROM post_versions WHERE post_id=? AND version=?',
+                            (post['id'], post['version'])).fetchall()
+    if any(row['source_markdown'] != post['source_markdown'] for row in versions):
+        raise ApiError(409, 'version_conflict', '楼层历史版本与当前源码不一致，请先核对。')
+    if not versions:
+        conn.execute('INSERT INTO post_versions (post_id,source_markdown,version,created_at) VALUES (?,?,?,?)',
+                     (post['id'], post['source_markdown'], post['version'], _now()))
+    changed = conn.execute("UPDATE posts SET state='returned',version=version+1 WHERE id=? AND state='pending' AND version=?",
+                           (post['id'], expected)).rowcount
+    if changed != 1:
+        raise ApiError(409, 'state_conflict', '回复状态已变化，请刷新后核对。')
+    _notify(conn, post['author_id'], REPLY_RETURN_LEGACY_BODY, topic_id, post_number,
+            kind='review', event_key=f"review-reply-return:{post['id']}:{expected + 1}")
+    stamp = _activity_stamp(conn)
+    existing = conn.execute('SELECT id FROM reply_review_actions WHERE post_id=?', (post['id'],)).fetchone()
+    if existing:
+        conn.execute('UPDATE reply_review_actions SET action=?,reason=?,post_version_before=?,post_version_after=?,'
+                     'actor_id=?,subject_user_id=?,intent_id=?,created_at=? WHERE post_id=?',
+                     ('return', reason.strip(), expected, expected + 1, actor, post['author_id'], payload['intentId'], stamp, post['id']))
+    else:
+        conn.execute('INSERT INTO reply_review_actions '
+                     '(topic_id,post_number,post_id,actor_id,subject_user_id,reason,action,post_version_before,post_version_after,intent_id,created_at) '
+                     'VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+                     (topic_id, post_number, post['id'], actor, post['author_id'], reason.strip(), 'return', expected, expected + 1, payload['intentId'], stamp))
+    result = {'topicId': topic_id, 'postNumber': post_number, 'postId': post['id'], 'state': 'returned', 'version': expected + 1}
+    _remember(conn, actor, 'return-reply', payload, result)
+    return result
+
+
+def _resubmit_reply(conn, user, topic_id: int, post_number: int, payload: dict) -> dict:
+    stored = _replay(conn, user['forum_user_id'], 'resubmit-reply', payload, target=('topicId', topic_id))
+    if stored:
+        if stored.get('postNumber') != post_number:
+            raise ApiError(409, 'intent_conflict', '同一请求标识对应了不同目标。')
+        return stored
+    _require_verified(user)
+    _require_posting_allowed(conn, user)
+    markdown = payload.get('sourceMarkdown')
+    if not isinstance(markdown, str) or not markdown.strip():
+        raise ApiError(422, 'invalid_field', '请填写有效的回复正文。')
+    try:
+        markdown.encode('utf-8')
+    except UnicodeEncodeError:
+        raise ApiError(422, 'invalid_field', '正文包含无效字符。')
+    expected = _integer_field(payload.get('expectedPostVersion'))
+    if not 1 <= topic_id <= 2**63 - 1 or not 2 <= post_number <= 2**63 - 1:
+        raise ApiError(422, 'invalid_field', '请选择有效的回复。')
+    topic = _public_topic(conn, topic_id)
+    post = conn.execute('SELECT * FROM posts WHERE topic_id=? AND post_number=?', (topic_id, post_number)).fetchone()
+    if topic is None or post is None or post['author_id'] != user['forum_user_id']:
+        raise ApiError(404, 'not_found', '没有可以重新提交的回复。')
+    if topic['reply_locked_at'] is not None:
+        raise ApiError(409, 'topic_locked', '该主题已锁定，暂不能回复。')
+    if post['state'] != 'returned' or post['version'] != expected:
+        raise ApiError(409, 'state_conflict', '回复状态已变化，请刷新后核对。')
+    if post['quote_topic_id'] or post['quote_post_number']:
+        quote = conn.execute('SELECT source_markdown,state,version,author_id FROM posts WHERE topic_id=? AND post_number=?',
+                             (post['quote_topic_id'], post['quote_post_number'])).fetchone()
+        author = conn.execute('SELECT * FROM users WHERE forum_user_id=? AND closed=0', (post['author_id'],)).fetchone()
+        if (_public_topic(conn, post['quote_topic_id']) is None or quote is None or quote['state'] != 'published'
+                or quote['version'] != post['quote_source_version'] or author is None):
+            raise ApiError(409, 'quote_changed', '引用来源已变化，请先核对。')
+        reveal = visibility_policy(conn, author, post['quote_topic_id'], quote['author_id'])
+        if post['quote_excerpt'] and not any(post['quote_excerpt'] in part for part in visible_quote_segments(
+                conn, quote['source_markdown'], reveal, post['quote_topic_id'], post['quote_post_number'])):
+            raise ApiError(409, 'quote_changed', '引用来源已变化，请先核对。')
+    changed = conn.execute("UPDATE posts SET source_markdown=?,state='pending',version=version+1 WHERE id=? AND state='returned' AND version=?",
+                           (markdown, post['id'], expected)).rowcount
+    if changed != 1:
+        raise ApiError(409, 'state_conflict', '回复状态已变化，请刷新后核对。')
+    result = {'topicId': topic_id, 'postNumber': post_number, 'postId': post['id'], 'state': 'pending', 'version': expected + 1}
+    _remember(conn, user['forum_user_id'], 'resubmit-reply', payload, result)
     return result
 
 
@@ -3385,12 +3919,20 @@ def _moderate_floor_action(conn, user, topic_id: int, post_number: int, payload:
     count = (before_count + (-1 if action == 'withdraw' else 1)
              if topic['reply_count'] is not None and topic['reply_count'] == before_count else None)
     activity = topic['last_public_activity_at']
-    if activity and action == 'withdraw' and activity == post['created_at']:
-        activity = (conn.execute("SELECT COALESCE(MAX(p.created_at),?) FROM posts p JOIN users u ON u.forum_user_id=p.author_id "
-                                 "WHERE p.topic_id=? AND p.state='published'", (topic['published_at'], topic_id)).fetchone()[0]
+    review = conn.execute('SELECT created_at FROM reply_review_actions WHERE post_id=? AND topic_id=? AND post_number=?',
+                          (post['id'], topic_id, post_number)).fetchone()
+    post_activity = review['created_at'] if review else post['created_at']
+    if activity and action == 'withdraw' and activity == post_activity:
+        activity = (conn.execute(
+            "SELECT MAX(stamp) FROM (SELECT ? AS stamp UNION ALL "
+            "SELECT CASE WHEN p.post_number=1 THEN ? ELSE COALESCE(r.created_at,p.created_at) END "
+            "FROM posts p JOIN users u ON u.forum_user_id=p.author_id "
+            "LEFT JOIN reply_review_actions r ON r.post_id=p.id AND r.topic_id=p.topic_id AND r.post_number=p.post_number "
+            "WHERE p.topic_id=? AND p.state='published')",
+            (topic['published_at'], topic['published_at'], topic_id)).fetchone()[0]
                     if topic['reply_count'] is not None and topic['reply_count'] == before_count else None)
-    elif activity and action == 'restore' and post['created_at'] and post['created_at'] > activity:
-        activity = post['created_at']
+    elif activity and action == 'restore' and post_activity and post_activity > activity:
+        activity = post_activity
     topic_likes = topic['like_count']
     if floor_likes:
         topic_likes = (before_likes + (-floor_likes if action == 'withdraw' else floor_likes)
@@ -3528,6 +4070,32 @@ def _like(conn, user, topic_id: int, post_number: int, payload: dict) -> dict:
         (topic_id, post_number),
     ).fetchone()[0]
     return {"liked": desired, "likeCount": count}
+
+
+def _negative_feedback_available(request: Request) -> None:
+    if request.app.state.settings.demo_fixtures and request.headers.get('x-demo-forum', 'ok') == 'down':
+        raise ApiError(503, 'forum_unavailable', '讨论暂时不能核对，请稍后再试。')
+
+
+def _negative_feedback(conn, user, topic_id: int, post_number: int, payload: dict) -> dict:
+    _require_verified(user)
+    if not (1 <= topic_id <= 2**63 - 1 and 1 <= post_number <= 2**63 - 1) or not _public_floor(conn, topic_id, post_number):
+        raise ApiError(404, 'not_found', '这个楼层不可用。')
+    desired = payload.get('desired')
+    if not isinstance(desired, bool):
+        raise ApiError(422, 'invalid_field', '请选择负反馈或撤回负反馈。')
+    if desired:
+        conn.execute(
+            'INSERT INTO post_negative_feedback (user_id,topic_id,post_number,created_at) VALUES (?,?,?,?) '
+            'ON CONFLICT(user_id,topic_id,post_number) DO NOTHING',
+            (user['forum_user_id'], topic_id, post_number, _now()),
+        )
+    else:
+        conn.execute('DELETE FROM post_negative_feedback WHERE user_id=? AND topic_id=? AND post_number=?',
+                     (user['forum_user_id'], topic_id, post_number))
+    count = conn.execute('SELECT COUNT(*) FROM post_negative_feedback WHERE topic_id=? AND post_number=?',
+                         (topic_id, post_number)).fetchone()[0]
+    return {'negativeFeedbackByViewer': desired, 'negativeFeedbackCount': count}
 
 
 def _my_report_receipts(conn, user) -> list[dict]:
@@ -4310,10 +4878,15 @@ def _close_account(conn, payload: dict, actor) -> dict:
     # Remove only this account's private choices, never other users' incoming relationships.
     for table, column in (('topic_bookmarks', 'user_id'), ('bookmark_groups', 'user_id'),
                           ('community_follows', 'user_id'), ('user_follows', 'user_id'),
-                          ('likes', 'user_id'), ('notifications', 'user_id'), ('blocks', 'blocker_id'),
+                          ('likes', 'user_id'), ('post_negative_feedback', 'user_id'),
+                          ('notifications', 'user_id'), ('blocks', 'blocker_id'),
                           ('attachment_uploads', 'actor_id'), ('email_tokens', 'forum_user_id'),
                           ('sessions', 'forum_user_id')):
         conn.execute(f'DELETE FROM {table} WHERE {column} = ?', (actor_id,))
+    # 注销后清空本人发出的私信正文并把本人从会话列表隐去；举报快照仍留给站务处理。
+    conn.execute('DELETE FROM dm_messages WHERE sender_id = ?', (actor_id,))
+    conn.execute("UPDATE dm_participants SET state = 'hidden', last_read_message_id = 0 WHERE user_id = ?", (actor_id,))
+    conn.execute('DELETE FROM dm_preferences WHERE user_id = ?', (actor_id,))
     conn.execute("UPDATE users SET closed=1,bio='',research_areas='[]',roles='[]', "
                  "campus_badge_visible=0,campus_eligible=0,email_verified=0 WHERE forum_user_id=?", (actor_id,))
     if existing:
@@ -4365,11 +4938,12 @@ def _my_posts(conn, user) -> dict:
     ).fetchall()
     replies = conn.execute(
         """
-        SELECT p.topic_id, p.post_number, p.state, p.source_markdown,
+        SELECT p.topic_id, p.post_number, p.state, p.source_markdown, p.version,
                t.title AS topic_title, t.state AS topic_state, t.visibility AS topic_visibility,
-               c.visibility AS community_visibility
+               c.visibility AS community_visibility, r.reason AS review_reason
         FROM posts p JOIN topics t ON t.id = p.topic_id
         JOIN communities c ON c.id = t.community_id
+        LEFT JOIN reply_review_actions r ON r.post_id=p.id AND r.action='return'
         WHERE p.author_id = ? AND p.post_number > 1 ORDER BY p.id
         """,
         (user["forum_user_id"],),
@@ -4396,8 +4970,10 @@ def _my_posts(conn, user) -> dict:
                 "postNumber": row["post_number"],
                 "state": row["state"],
                 "sourceMarkdown": row["source_markdown"],
+                "version": row["version"],
                 "topicTitle": row["topic_title"] if row["topic_state"] == "published" and row["topic_visibility"] == "public" and row["community_visibility"] == "public" else "原讨论不可见",
                 "publiclyListed": row['state'] == 'published' and row['topic_state'] == 'published' and row['topic_visibility'] == 'public' and row['community_visibility'] == 'public',
+                "reviewReason": row["review_reason"] if row["state"] == "returned" else None,
             }
             for row in replies
         ],
@@ -4484,7 +5060,8 @@ def _public_profile(conn, handle: str, *, include_contributions: bool = True) ->
         """
         SELECT t.id, t.title FROM topics t
         JOIN communities c ON c.id = t.community_id
-        WHERE t.author_id = ? AND t.state = 'published' AND t.visibility = 'public' AND c.visibility = 'public'
+        JOIN posts p ON p.topic_id=t.id AND p.post_number=1
+        WHERE t.author_id = ? AND p.anonymous=0 AND t.state = 'published' AND t.visibility = 'public' AND c.visibility = 'public'
         ORDER BY t.id
         """,
         (user["forum_user_id"],),
@@ -4557,8 +5134,9 @@ def _visible_notification(conn, user, notification_id: str):
 
 def _is_reply_review_notification(row):
     event_key = row['event_key']
-    return bool(event_key and re.fullmatch(r'review:reply:[1-9][0-9]*', event_key)) or (
-        event_key is None and row['body'] == REPLY_REVIEW_LEGACY_BODY)
+    return bool(event_key and re.fullmatch(
+        r'(?:review:reply:[1-9][0-9]*|review-reply-return:[1-9][0-9]*:[1-9][0-9]*)', event_key)) or (
+        event_key is None and row['body'] in (REPLY_REVIEW_LEGACY_BODY, REPLY_RETURN_LEGACY_BODY))
 
 
 def _review_notification_target(row):
@@ -4725,6 +5303,7 @@ def viewer_context(conn, request: Request):
         return None
     roles = json.loads(user["roles"])
     from site_app.notification_inbox import unread_count
+    from site_app.messages import unread_count as unread_messages
     return {
         "nickname": user["nickname"],
         "handle": user["handle"],
@@ -4733,6 +5312,7 @@ def viewer_context(conn, request: Request):
         "emailVerified": bool(user["email_verified"]),
         "moderationUI": "staff" in roles,
         "unreadNotifications": unread_count(conn, user['forum_user_id']),
+        "unreadMessages": unread_messages(conn, user['forum_user_id']),
     }
 
 
@@ -4744,6 +5324,8 @@ def _html(request: Request, name: str, context: dict, status: int = 200):
     context.setdefault("closureEffect", CLOSURE_EFFECT)
     context.setdefault("campusTrial", request.app.state.settings.env == "staging")
     context.setdefault("demoFixtures", request.app.state.settings.demo_fixtures)
+    if name == "login.html":
+        context.setdefault("recoveryAvailable", _recovery_available(request.app.state.settings))
     context.setdefault('followNavSupported', getattr(request.app.state, 'following_enabled', False))
     if name == 'compose.html':
         kinds = getattr(request.app.state, 'research_contributions', {})
@@ -4844,7 +5426,11 @@ def _require_role(user, role: str) -> None:
 def _password_ok(password: str, stored: str) -> bool:
     if stored.startswith("scrypt$"):
         return pilot_mail.password_matches(password, stored)
-    salt, digest = stored.split("$", 1)
+    try:
+        salt, digest = stored.split("$", 1)
+    except ValueError:
+        # Malformed stored format (e.g. HX synthetic sentinel) must fail closed.
+        return False
     import hmac
 
     return hmac.compare_digest(hash_password(password, salt).split("$", 1)[1], digest)
@@ -4862,11 +5448,7 @@ def _now() -> str:
 
 
 def _activity_stamp(conn: sqlite3.Connection) -> str:
-    frozen = conn.execute("SELECT value FROM meta WHERE key = 'stats_as_of'").fetchone()
-    current = _now()
-    if frozen and current > frozen["value"]:
-        return frozen["value"]
-    return current
+    return _now()
 
 
 async def _body(request: Request) -> dict:

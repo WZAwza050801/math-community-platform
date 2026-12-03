@@ -20,7 +20,7 @@
   {% for topic in items %}
   <section>
     <h2>{{ topic.title }}</h2>
-    <p>待审，版本 {{ topic.version }}{% if topic.nickname %} · 作者 {{ topic.nickname }}{% endif %}{% if topic.topic_kind %} · {{ topic_kind(topic.topic_kind) }}{% endif %}{% if topic.research_contribution_kind %} · 研究贡献：{{ research_kind(topic.research_contribution_kind) }}（作者自选）{% endif %}</p>
+    <p>待审，版本 {{ topic.version }}{% if topic.nickname %} · 作者 {{ topic.nickname }}{% endif %}{% if topic.anonymous %} · <span class="anonymous-badge">匿名发表</span>{% endif %}{% if topic.topic_kind %} · {{ topic_kind(topic.topic_kind) }}{% endif %}{% if topic.research_contribution_kind %} · 研究贡献：{{ research_kind(topic.research_contribution_kind) }}（作者自选）{% endif %}</p>
     {% if topic.body_html is not none %}
     <div class="floor-body">{{ topic.body_html | safe }}</div>
     {% else %}

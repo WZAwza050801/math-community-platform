@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}私信 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}<link rel="stylesheet" href="/static/message-inbox.css?v=l189-w802b">{% endblock %}
+{% block body %}
+{% set private_label = '私信' %}{% set private_reopen = '/account/messages' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading private-list dm-page" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <p class="crumb"><a href="/account">我的</a></p>
+  <h1 tabindex="-1">私信</h1>
+  {% if message %}<p class="state error" role="alert">{{ message }}</p>{% endif %}
+  <p class="meta">私信只有你和对方能读。站内通知不会提示私信正文；正文自最后一条消息起保存 {{ retentionDays }} 天，到期自动清空。</p>
+
+  <details class="dm-policy" data-dm-policy>
+    <summary>收件范围：{{ policies[policy] }}</summary>
+    <form method="post" action="/account/messages/prefs">
+      <input type="hidden" name="msgCsrf" value="{{ msgCsrf }}">
+      {% for value, label in policies.items() %}
+      <label><input type="radio" name="receivePolicy" value="{{ value }}" {% if policy == value %}checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+      <p class="meta">「仅邮箱已验证用户」可拦住未验证账号的批量骚扰；「不接收新的私信」不影响你主动发起的已有会话。</p>
+      <button type="submit">保存收件范围</button>
+    </form>
+  </details>
+
+  <form class="dm-start" method="post" action="/account/messages/start">
+    <input type="hidden" name="msgCsrf" value="{{ msgCsrf }}">
+    <label for="dm-handle">给谁发私信</label>
+    <input id="dm-handle" name="handle" placeholder="对方的用户名，例如 qiao-bei" autocomplete="off" required>
+    <button type="submit">开始会话</button>
+    <p class="meta">对方屏蔽你、关闭收件，或你们之间存在屏蔽关系时，无法发起。</p>
+  </form>
+
+  <h2 id="dm-list">会话</h2>
+  <ul class="dm-list" aria-labelledby="dm-list">
+    {% for item in items %}
+    <li class="dm-list__item">
+      <a class="dm-list__link" href="/account/messages/{{ item.id }}">
+        <span class="dm-list__name">{{ item.name }}{% if item.closedAccount %}（账号已注销）{% endif %}</span>
+        <span class="dm-chip dm-chip--{{ item.state }}">{{ item.stateLabel }}</span>
+        {% if item.unread %}<span class="dm-unread" aria-label="{{ item.unread }} 条未读">{{ item.unread }}</span>{% endif %}
+        <span class="dm-list__preview">{% if item.preview %}{{ '你：' if item.mine else '' }}{{ item.preview }}{% else %}（本会话没有可显示的正文）{% endif %}</span>
+        <span class="dm-list__meta">@{{ item.handle }} · {{ item.updatedAt }}{% if item.blocked %} · 存在屏蔽{% endif %}</span>
+      </a>
+    </li>
+    {% else %}
+    <li class="empty">还没有私信会话。可以从小节顶部的表单开始，或从对方公开资料页发起。</li>
+    {% endfor %}
+  </ul>
+</article>
+{% endblock %}

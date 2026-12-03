@@ -27,7 +27,10 @@ _CONTENT_TOKEN = re.compile(
     r'|\$\$(?P<formula>.+?)\$\$', re.S)
 _CODE_BOUNDARY = re.compile(_FENCE_PATTERN + r'|`+|\n[^\S\n]*\n', re.S)
 _STYLE_OPEN = re.compile(r'\[(align|size|color)=([^\]\n]{1,16})\]')
-_REPLYVIEW_TAG = re.compile(r'\[(/?)replyview\]', re.IGNORECASE)
+_RESTRICT_TAG = re.compile(r'\[(/)?(replyview|posteronly|allowviewers)(?:=([^\[\]\n]{0,512}))?\]', re.IGNORECASE)
+_REPLYVIEW_TAG = _RESTRICT_TAG
+_RESTRICTED_MARKS = ('replyview', 'posteronly', 'allowviewers')
+_RESTRICT_LABELS = {'replyview': '回复后可见', 'posteronly': '仅楼主可见', 'allowviewers': '仅指定用户可见'}
 _MEDIA_OPEN = re.compile(r'\[(video|audio|bili)\]')
 _EMOJI_TOKEN = re.compile(r':emoji\[([a-z0-9-]{1,80})\]:')
 _FLOOR_QUOTE_TOKEN = re.compile(r':floor\[([1-9][0-9]{0,18}):([1-9][0-9]{0,18}):([1-9][0-9]{0,18})\]:')
@@ -36,7 +39,11 @@ _HTTP_CANDIDATE = re.compile(r'https?://', re.IGNORECASE)
 _HTTP_PROSE_RUN = re.compile(r'https?://[^\s<>，。！？；：、（）【】《》「」『』“”‘’]*', re.IGNORECASE)
 _MAX_AUTOLINK_CANDIDATES = 256
 _SIMPLE_LIST_LINE = re.compile(r'(?m)^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]+\S')
-_LIST_EXTENSION_TAG = re.compile(r'\[(?:(/)?(replyview|u)|(align|size|color)=[^\]\n]{1,16}|/(align|size|color))\]', re.IGNORECASE)
+_LIST_EXTENSION_TAG = re.compile(
+    r'\[(?:(/)?(replyview|posteronly|allowviewers|u)'
+    r'|(allowviewers|align|size|color)=[^\]\n]{0,512}'
+    r'|/(align|size|color))\]',
+    re.IGNORECASE)
 
 
 def _bili_reference(value: str) -> tuple[str, str, int] | None:
@@ -71,7 +78,7 @@ def _inside_bare_url(state):
         spans = []
         for candidate in _HTTP_PROSE_RUN.finditer(state.src):
             text = candidate.group()
-            if ':emoji[' not in text and ':floor[' not in text:
+            if ':emoji[' not in text and ':floor[' not in text and '$' not in text:
                 continue
             for match in state.md.linkify.match(text) or []:
                 spans.append((candidate.start() + match.index, candidate.start() + match.last_index))
@@ -141,14 +148,43 @@ def _inline_media(state, silent):
 
 
 def _inline_formula(state, silent):
-    if not state.src.startswith(r'\(', state.pos):
+    if state.src.startswith(r'\(', state.pos):
+        start = state.pos + 2
+        end = state.src.find(r'\)', start, state.posMax)
+        width = 2
+    elif state.src[state.pos:state.pos + 1] == '$':
+        start = state.pos + 1
+        if (start >= state.posMax or state.src[start].isspace() or state.src[start] == '$' or
+                (state.pos > 0 and state.src[state.pos - 1] == '$') or _inside_bare_url(state)):
+            return False
+        end = start
+        while True:
+            end = state.src.find('$', end, state.posMax)
+            if end < 0:
+                return False
+            backslash = end - 1
+            while backslash >= start and state.src[backslash] == '\\':
+                backslash -= 1
+            if (end - backslash - 1) % 2 == 0:
+                break
+            end += 1
+        # Tight delimiters and the digit guard keep $100 and $100和$200 literal.
+        # A candidate must not consume a backtick boundary before inline code
+        # gets a chance to claim its own dollars (for example, $200 ... `$x$`).
+        prefix = state.env.get('_community_prefix')
+        if (end == start or state.src[end - 1].isspace() or
+                (end + 1 < state.posMax and (state.src[end + 1].isdigit() or state.src[end + 1] == '$')) or
+                '`' in state.src[start:end] or '\n' in state.src[start:end] or
+                (prefix and prefix in state.src[start:end])):
+            return False
+        width = 1
+    else:
         return False
-    end = state.src.find(r'\)', state.pos + 2, state.posMax)
-    if end < 0 or end == state.pos + 2:
+    if end < 0 or end == start:
         return False
     if not silent:
-        state.push('community_formula', '', 0).content = state.src[state.pos + 2:end]
-    state.pos = end + 2
+        state.push('community_formula', '', 0).content = state.src[start:end]
+    state.pos = end + width
     return True
 
 
@@ -207,26 +243,33 @@ def _inline_underline(state, silent):
 
 
 def _inline_replyview(state, silent):
-    opening = _REPLYVIEW_TAG.match(state.src, state.pos, state.posMax)
+    opening = _RESTRICT_TAG.match(state.src, state.pos, state.posMax)
     nesting = state.env.get('_replyview_depth', 0)
     if opening is None or opening.group(1) or nesting >= 16:
         return False
+    mode = opening.group(2).lower()
     cache = state.env.setdefault('_replyview_pairs', {})
     pairs = cache.get(state.src)
     if pairs is None:
         pairs = {}
         stack = []
-        for match in _REPLYVIEW_TAG.finditer(state.src):
+        for match in _RESTRICT_TAG.finditer(state.src):
             if not match.group(1):
                 stack.append(match.start())
             elif stack:
-                pairs[stack.pop()] = (match.start(), match.end())
+                start = stack[-1]
+                if _RESTRICT_TAG.match(state.src, start).group(2).lower() != match.group(2).lower():
+                    # Mismatched close: leave the opener unpaired so nothing is guessed.
+                    stack.pop()
+                    continue
+                stack.pop()
+                pairs[start] = (match.start(), match.end())
         cache[state.src] = pairs
     closing = pairs.get(opening.start())
     if closing is None or closing[1] > state.posMax:
         return False
     if not silent:
-        state.push('replyview_open', '', 1)
+        state.push(mode + '_open', '', 1)
         children = []
         state.env['_replyview_depth'] = nesting + 1
         try:
@@ -234,7 +277,7 @@ def _inline_replyview(state, silent):
         finally:
             state.env['_replyview_depth'] = nesting
         state.tokens.extend(children)
-        state.push('replyview_close', '', -1)
+        state.push(mode + '_close', '', -1)
     state.pos = closing[1]
     return True
 
@@ -262,7 +305,11 @@ def _inline_style(state, silent):
 
 def _style_mark(mark: str) -> tuple[str, str] | None:
     if mark == 'replyview':
+        # Keep the historical markup byte-identical; other modes add a mode class.
         return '<span class="reply-visible"><span class="reply-visible-label">回复后可见：</span>', '</span>'
+    if mark in _RESTRICTED_MARKS:
+        return ('<span class="reply-visible reply-visible--' + mark + '"><span class="reply-visible-label">'
+                + _RESTRICT_LABELS[mark] + '：</span>', '</span>')
     if mark in {'strong', 'em', 'del', 'u'}:
         return '<' + mark + '>', '</' + mark + '>'
     name, sep, value = mark.partition(':')
@@ -569,7 +616,116 @@ def _simple_list_matches(source: str):
         index = end_index + 1
 
 
-def _prose(source: str) -> list[dict]:
+def _heading_matches(source: str):
+    """Use block maps for top-level ATX headings, retaining custom math/code precedence."""
+    if not re.search(r'(?m)^ {0,3}#{1,6}(?:[ \t]|$)', source):
+        return
+    offsets = [0]
+    for line in source.split('\n'):
+        offsets.append(min(len(source), offsets[-1] + len(line) + 1))
+    tokens = []
+    _TABLE_MARKDOWN.block.parse(source, _TABLE_MARKDOWN, {}, tokens)
+    protected = [(match.start(), end) for match, end in _content_tokens(source)]
+    # Legacy inline formulas may span source lines containing a literal heading.
+    cursor = 0
+    while (left := source.find('\\(', cursor)) >= 0:
+        right = source.find('\\)', left + 2)
+        if right < 0:
+            break
+        right += 2
+        if '\n' in source[left:right]:
+            protected.append((left, right))
+        cursor = right
+    protected.sort()
+    starts = [left for left, _ in protected]
+    # Prefix maxima also handle a legacy formula containing a code-like run.
+    ends = []
+    for _, right in protected:
+        ends.append(max(ends[-1] if ends else 0, right))
+    for index, token in enumerate(tokens):
+        if token.type != 'heading_open' or token.level != 0 or not token.markup.startswith('#') or not token.map:
+            continue
+        start, end = offsets[token.map[0]], offsets[token.map[1]]
+        before_start = bisect_right(starts, start) - 1
+        before_end = bisect_left(starts, end) - 1
+        if ((before_start >= 0 and ends[before_start] > start) or
+                (before_end >= 0 and ends[before_end] > end)):
+            continue
+        yield start, end, len(token.markup), tokens[index + 1].content
+
+
+def _simple_quote_matches(source: str):
+    """Accept bounded, explicit, single-level prose quotes; keep complex input unchanged."""
+    if not re.search(r'(?m)^ {0,3}>', source):
+        return
+    lines = source.split('\n')
+    offsets = [0]
+    for line in lines:
+        offsets.append(min(len(source), offsets[-1] + len(line) + 1))
+    tokens = []
+    _TABLE_MARKDOWN.block.parse(source, _TABLE_MARKDOWN, {}, tokens)
+    protected = [(match.start(), end) for match, end in _content_tokens(source)
+                 if match.group('inline_run') is None or '\n' in source[match.start():end]]
+    cursor = 0
+    while (left := source.find('\\(', cursor)) >= 0:
+        right = source.find('\\)', left + 2)
+        if right < 0:
+            break
+        right += 2
+        if '\n' in source[left:right]:
+            protected.append((left, right))
+        cursor = right
+    protected.sort()
+    starts = [left for left, _ in protected]
+    ends = []
+    for _, right in protected:
+        ends.append(max(ends[-1] if ends else 0, right))
+    index = 0
+    while index < len(tokens):
+        opening = tokens[index]
+        if opening.type != 'blockquote_open' or opening.level != 0 or not opening.map:
+            index += 1
+            continue
+        end_index = index + 1
+        while end_index < len(tokens) and not (tokens[end_index].type == 'blockquote_close' and
+                                                tokens[end_index].level == 0):
+            end_index += 1
+        inner = tokens[index + 1:end_index]
+        start, end = offsets[opening.map[0]], offsets[opening.map[1]]
+        before_end = bisect_left(starts, end) - 1
+        overlaps = before_end >= 0 and ends[before_end] > start
+        # Only ordinary paragraphs, every source line explicit, at most 128 lines.
+        simple = (end_index < len(tokens) and not overlaps and inner and len(inner) <= 384 and
+                  opening.map[1] - opening.map[0] <= 128 and len(inner) % 3 == 0 and
+                  all([token.type for token in inner[offset:offset + 3]] ==
+                      ['paragraph_open', 'inline', 'paragraph_close']
+                      for offset in range(0, len(inner), 3)))
+        content = []
+        if simple:
+            for line in lines[opening.map[0]:opening.map[1]]:
+                marker = re.match(r'^ {0,3}>[ \t]?', line)
+                if not marker:
+                    content = []
+                    break
+                content.append(line[marker.end():])
+        if content:
+            value = '\n'.join(content)
+            # A tag crossing a quote boundary must retain the existing inline group.
+            stack = []
+            for tag in _LIST_EXTENSION_TAG.finditer(value):
+                name = (tag.group(2) or tag.group(3) or tag.group(4)).lower()
+                if tag.group(1) or tag.group(4):
+                    if not stack or stack.pop() != name:
+                        stack.append(name)
+                        break
+                else:
+                    stack.append(name)
+            if not stack:
+                yield start, end, value
+        index = end_index + 1
+
+
+def _prose(source: str, *, headings: bool = True, quotes: bool = True) -> list[dict]:
     source = source.replace('\r\n', '\n').replace('\r', '\n').strip('\n')
     if not source.strip():
         return []
@@ -585,6 +741,19 @@ def _prose(source: str) -> list[dict]:
         key = prefix + str(len(placeholders)) + ']'
         placeholders[key] = {'type': kind, 'text': content}
         return key
+
+    if quotes:
+        quote_parts = []
+        quote_cursor = 0
+        for start, end, content in _simple_quote_matches(source):
+            quote_parts.append(source[quote_cursor:start])
+            quote_parts.append(placeholder('quote_start') + content + placeholder('quote_end'))
+            if source[start:end].endswith('\n'):
+                quote_parts.append('\n')
+            quote_cursor = end
+        if quote_parts:
+            quote_parts.append(source[quote_cursor:])
+            source = ''.join(quote_parts)
 
     list_parts = []
     list_cursor = 0
@@ -623,6 +792,19 @@ def _prose(source: str) -> list[dict]:
         table_parts.append(source[table_cursor:])
         source = ''.join(table_parts)
 
+    if headings:
+        heading_parts = []
+        heading_cursor = 0
+        for start, end, level, content in _heading_matches(source):
+            heading_parts.append(source[heading_cursor:start])
+            heading_parts.append(placeholder('heading_start', level) + content + placeholder('heading_end'))
+            if source[start:end].endswith('\n'):
+                heading_parts.append('\n')
+            heading_cursor = end
+        if heading_parts:
+            heading_parts.append(source[heading_cursor:])
+            source = ''.join(heading_parts)
+
     def prose_part(part):
         chunks = re.split(r'(\n[^\S\n]*\n)', part)
         output = []
@@ -634,7 +816,7 @@ def _prose(source: str) -> list[dict]:
             if len(lines) == 1:
                 output.append(chunk)
             else:
-                output.append(' '.join([lines[0].rstrip(), *[line.strip() for line in lines[1:-1]], lines[-1].lstrip()]))
+                output.append('\n'.join([lines[0].rstrip(), *[line.strip() for line in lines[1:-1]], lines[-1].lstrip()]))
         return ''.join(output)
 
     pieces = []
@@ -656,6 +838,7 @@ def _prose(source: str) -> list[dict]:
         pieces.append(prose_part(source[cursor:]))
     blocks = []
     inlines = []
+    heading = None
 
     def flush():
         while inlines and inlines[0]['type'] == 'text' and not inlines[0]['text'].strip():
@@ -666,19 +849,40 @@ def _prose(source: str) -> list[dict]:
             inlines[0]['text'] = inlines[0]['text'].lstrip()
         if inlines and inlines[-1]['type'] == 'text':
             inlines[-1]['text'] = inlines[-1]['text'].rstrip()
-        if inlines:
-            blocks.append({'type': 'paragraph', 'inlines': list(inlines)})
+        if inlines or heading is not None:
+            block = {'type': 'paragraph', 'inlines': list(inlines)}
+            if heading is not None:
+                block['heading'] = heading
+            blocks.append(block)
         inlines.clear()
 
+    quote_start = None
     for item in _inlines(''.join(pieces), placeholders, prefix):
-        if item['type'] == 'break':
+        if item['type'] == 'quote_start':
+            flush()
+            quote_start = len(blocks)
+        elif item['type'] == 'quote_end':
+            flush()
+            if quote_start is not None:
+                for position in range(quote_start, len(blocks)):
+                    block = blocks[position]
+                    block['quote'] = {'first': position == quote_start, 'last': position == len(blocks) - 1}
+                    block['inlines'].insert(0, {'type': 'text', 'text': '> ', 'quoteMarker': True})
+            quote_start = None
+        elif item['type'] == 'heading_start':
+            flush()
+            heading = item['text']
+        elif item['type'] == 'heading_end':
+            flush()
+            heading = None
+        elif item['type'] == 'break':
             flush()
         elif item['type'] == 'block_list':
             flush()
             data = item['text']
             for position, entry in enumerate(data['items']):
                 values = [{'type': 'text', 'text': entry['marker'], 'listMarker': True}]
-                for part in _prose(entry['source']):
+                for part in _prose(entry['source'], headings=False, quotes=False):
                     if part['type'] != 'paragraph':
                         continue
                     for value in part['inlines']:
@@ -699,7 +903,7 @@ def _prose(source: str) -> list[dict]:
                 for cell_index, cell in enumerate(cells):
                     if cell_index:
                         values.append({'type': 'text', 'text': ' | ', 'tableSeparator': True})
-                    for part in _prose(cell['source']):
+                    for part in _prose(cell['source'], headings=False, quotes=False):
                         if part['type'] == 'paragraph':
                             entries = part['inlines']
                         else:
@@ -754,9 +958,24 @@ def _inlines(source: str, placeholders: dict | None = None, prefix: str = '') ->
     href = None
     rejected_href = None
     rejected_auto = False
-    tags = {'strong': 'strong', 'em': 'em', 's': 'del', 'underline': 'u', 'replyview': 'replyview'}
+    tags = {'strong': 'strong', 'em': 'em', 's': 'del', 'underline': 'u',
+            'replyview': 'replyview', 'posteronly': 'posteronly', 'allowviewers': 'allowviewers'}
     env = {'_community_placeholders': placeholders or {}, '_community_prefix': prefix}
     tokens = _MARKDOWN.parseInline(source, env)[0].children or []
+    # Keep source line boundaries until math recognition, then retain the legacy
+    # single-space/text-item representation for prose and multiline \(...\).
+    joined = []
+    for token in tokens:
+        if token.type in {'softbreak', 'hardbreak'}:
+            token.type = 'text'
+            token.content = ' '
+        elif token.type == 'community_formula':
+            token.content = token.content.replace('\n', ' ')
+        if token.type == 'text' and joined and joined[-1].type == 'text':
+            joined[-1].content += token.content
+        else:
+            joined.append(token)
+    tokens = joined
     _trim_auto_link_punctuation(tokens)
     for token in tokens:
         kind = token.type
@@ -787,7 +1006,9 @@ def _inlines(source: str, placeholders: dict | None = None, prefix: str = '') ->
                 rejected_auto = False
         elif kind == 'community_placeholder':
             item = {'type': {'break': 'break', 'formula': 'block_formula', 'code': 'block_code',
-                             'table': 'block_table', 'list': 'block_list'}[token.meta['type']],
+                             'table': 'block_table', 'list': 'block_list',
+                             'quote_start': 'quote_start', 'quote_end': 'quote_end',
+                             'heading_start': 'heading_start', 'heading_end': 'heading_end'}[token.meta['type']],
                     'text': token.meta['text']}
             if marks:
                 item['marks'] = list(marks)
@@ -859,6 +1080,21 @@ def render_blocks(blocks: list[dict]) -> str:
     index = 0
     while index < len(blocks):
         block = blocks[index]
+        if block['type'] == 'paragraph' and block.get('quote', {}).get('first') is True:
+            parts.append('<blockquote>')
+            while index < len(blocks) and blocks[index]['type'] == 'paragraph' and blocks[index].get('quote'):
+                row = blocks[index]
+                if row is not block and row['quote'].get('first'):
+                    break
+                entries = row['inlines']
+                if entries and entries[0].get('quoteMarker') is True:
+                    entries = entries[1:]
+                parts.append('<p>' + _render_inlines(entries) + '</p>')
+                index += 1
+                if row['quote'].get('last'):
+                    break
+            parts.append('</blockquote>')
+            continue
         if block['type'] == 'paragraph' and block.get('list', {}).get('first'):
             data = block['list']
             ordered = data.get('ordered') is True
@@ -904,18 +1140,29 @@ def render_blocks(blocks: list[dict]) -> str:
                 _block_reply_label(block) + '<pre' + attributes + '><code>' + html.escape(block["text"]) + "</code></pre>"
             )
         elif block["type"] == "paragraph":
-            parts.append("<p>" + _render_inlines(block["inlines"]) + "</p>")
+            level = block.get('heading')
+            tag = 'h' + str(level) if type(level) is int and 1 <= level <= 6 else 'p'
+            parts.append('<' + tag + '>' + _render_inlines(block["inlines"]) + '</' + tag + '>')
         index += 1
     return "".join(parts)
+
+
+def _restricted_mark(marks) -> str | None:
+    for mark in marks or ():
+        if mark in _RESTRICTED_MARKS:
+            return mark
+    return None
 
 
 def _render_table(rows: list[dict]) -> str:
     entries = [item for row in rows for item in row['inlines']
                if not item.get('tableSeparator') and item.get('text')]
-    restricted = bool(entries) and all('replyview' in item.get('marks', []) for item in entries)
+    modes = {_restricted_mark(item.get('marks')) for item in entries}
+    restricted = bool(entries) and len(modes) == 1 and None not in modes
+    mode = next(iter(modes)) if restricted else None
     parts = ['<div class="editor-table-scroll" role="region" aria-label="表格，可横向滚动" tabindex="0">']
-    if restricted:
-        parts.append('<span class="reply-visible-label">回复后可见：</span>')
+    if mode:
+        parts.append('<span class="reply-visible-label">' + _RESTRICT_LABELS[mode] + '：</span>')
     parts.append('<table>')
     in_body = False
     for row in rows:
@@ -937,8 +1184,8 @@ def _render_table(rows: list[dict]) -> str:
             tag = 'th' if header else 'td'
             align = alignments[position] if position < len(alignments) else ''
             style = ' style="text-align:' + align + '"' if align in {'left', 'center', 'right'} else ''
-            if restricted:
-                cell = [dict(item, marks=[mark for mark in item.get('marks', []) if mark != 'replyview']) for item in cell]
+            if mode:
+                cell = [dict(item, marks=[mark for mark in item.get('marks', []) if mark != mode]) for item in cell]
             parts.append('<' + tag + (' scope="col"' if header else '') + style + '>' + _render_inlines(cell) + '</' + tag + '>')
         parts.append('</tr>')
         if header:
@@ -955,8 +1202,10 @@ def _block_attributes(base_class: str, marks: list) -> str:
     for mark in marks:
         if not isinstance(mark, str) or not _style_mark(mark):
             continue
-        if mark == 'replyview':
+        if mark in _RESTRICTED_MARKS:
             classes.append('reply-visible')
+            if mark != 'replyview':
+                classes.append('reply-visible--' + mark)
         elif mark.startswith('align:'):
             classes.append('editor-align-' + mark[6:])
         elif mark.startswith('size:'):
@@ -970,7 +1219,8 @@ def _block_attributes(base_class: str, marks: list) -> str:
 
 
 def _block_reply_label(block: dict) -> str:
-    return '<span class="reply-visible-label">回复后可见：</span>' if 'replyview' in block.get('marks', []) else ''
+    mode = _restricted_mark(block.get('marks'))
+    return '<span class="reply-visible-label">' + _RESTRICT_LABELS[mode] + '：</span>' if mode else ''
 
 
 def _inline_html(item: dict) -> str:
@@ -993,17 +1243,31 @@ def _inline_html(item: dict) -> str:
                  + html.escape(item.get('mediaSrc', item['href']), quote=True) + '" alt="' + html.escape(item['text'], quote=True)
                  + '" loading="lazy" referrerpolicy="no-referrer"></a>')
     elif item.get('media') in {'video', 'audio'} and _safe_external_href(item['href']):
+        # W8-07：外站媒体默认只给链接；点击「加载」表示同意后才创建媒体元素并拉流。
         kind = item['media']
+        label = '视频' if kind == 'video' else '音频'
         url = html.escape(item['href'], quote=True)
-        value = ('<' + kind + ' class="editor-media" controls preload="none" src="' + url
-                 + '"><a href="' + url + '">打开' + html.escape(item['text']) + '</a></' + kind
-                 + '><a href="' + url + '">打开' + html.escape(item['text']) + '</a>')
+        text = html.escape(item['text'])
+        value = ('<span class="external-media" data-external-media="' + kind + '">'
+                 '<button type="button" class="external-media-load" data-load-media="' + kind
+                 + '" data-media-src="' + url + '" data-media-label="' + html.escape(item['text'], quote=True)
+                 + '" aria-label="同意加载外站' + label + '并播放：' + html.escape(item['text'], quote=True)
+                 + '">加载外站' + label + '</button>'
+                 '<a class="external-media-link" href="' + url
+                 + '" target="_blank" rel="noopener noreferrer external">在新窗口打开' + text + '</a>'
+                 '<noscript><span class="meta">未启用脚本时不会在页内播放，请使用上面的链接。</span></noscript>'
+                 '<span class="meta external-media-status" role="status"></span></span>')
     elif item.get('media') == 'bili' and _bili_reference(item['href']):
         field, number, page = _bili_reference(item['href'])
         player = f'https://player.bilibili.com/player.html?{field}={number}&page={page}&autoplay=0'
-        value = ('<span class="editor-bili"><button type="button" data-bili-player="'
-                 + html.escape(player, quote=True) + '">播放 ' + html.escape(item['text'])
-                 + '</button> <a href="' + html.escape(item['href'], quote=True) + '">在 B 站打开</a></span>')
+        value = ('<span class="editor-bili" data-external-media="bili">'
+                 '<button type="button" class="external-media-load" data-bili-player="'
+                 + html.escape(player, quote=True) + '" aria-label="同意加载 B 站播放器并播放：'
+                 + html.escape(item['text'], quote=True) + '">播放 ' + html.escape(item['text'])
+                 + '</button> <a class="external-media-link" href="' + html.escape(item['href'], quote=True)
+                 + '" target="_blank" rel="noopener noreferrer external">在 B 站打开</a>'
+                 '<noscript><span class="meta">未启用脚本时不会在页内播放，请使用上面的链接。</span></noscript>'
+                 '<span class="meta external-media-status" role="status"></span></span>')
     else:
         value = ('<a href="' + html.escape(item["href"], quote=True) + '">'
                  + html.escape(item["text"]) + "</a>")

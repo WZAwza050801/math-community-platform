@@ -113,8 +113,11 @@ def test_media_preview_matches_the_published_reply(client):
                 if item['postNumber'] == response.json()['postNumber'])
     assert post['blocks'] == preview['blocks']
     assert render_blocks(post['blocks']) == preview['html']
-    for marker in ('<img ', '<video ', '<audio ', 'data-bili-player='):
+    # W8-07：图片直接显示；视频、音频和 B 站默认只给同意加载按钮与链接。
+    for marker in ('<img ', 'data-load-media="video"', 'data-load-media="audio"', 'data-bili-player='):
         assert marker in preview['html']
+    assert '<video ' not in preview['html'] and '<audio ' not in preview['html']
+    assert '<iframe' not in preview['html']
 
 
 @pytest.mark.parametrize('payload', [{}, {'sourceMarkdown': None}, {'sourceMarkdown': 5}, {'sourceMarkdown': 'x' * 50001}])

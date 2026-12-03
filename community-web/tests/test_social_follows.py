@@ -44,7 +44,8 @@ def test_user_follow_checks_block_closed_and_self(client):
     headers = {'Authorization': 'Bearer ' + a['token']}
     assert client.put('/api/v1/me/follows/users/lin-an', headers=headers).status_code == 422
     assert client.put('/api/v1/me/follows/users/qiao-bei', headers=headers).json() == {'following': True}
-    assert client.get('/users/qiao-bei').headers['cache-control'] == 'no-store'
+    # W8-09 起带登录身份的页面统一为 private, no-store（比裸 no-store 更严），断言只关心「不可公开缓存」。
+    assert 'no-store' in client.get('/users/qiao-bei').headers['cache-control']
     assert '取消关注用户' in client.get('/users/qiao-bei').text
     with sqlite3.connect(client.app.state.settings.db_path) as db:
         db.execute("INSERT INTO blocks (blocker_id, blocked_id) VALUES ('user-b','user-a')")

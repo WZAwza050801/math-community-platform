@@ -1,5 +1,5 @@
-<div class="content-preview" data-content-preview>
-  {% if not editorToggle %}<button type="button" data-preview-button>预览正文</button>{% endif %}
+<div class="content-preview" data-content-preview role="region" aria-label="正文渲染预览"{% if editorToggle %} id="editor-rendered-preview"{% endif %}>
+  {% if editorToggle %}<h2 class="editor-preview-heading">渲染预览</h2>{% else %}<button type="button" data-preview-button>预览正文</button>{% endif %}
   <p class="meta" data-preview-status role="status">预览不会发表内容。</p>
   <div class="floor-body content-preview-output" data-preview-output hidden></div>
   <noscript><p class="meta">启用 JavaScript 后可在这里预览；关闭时仍可直接提交。</p></noscript>

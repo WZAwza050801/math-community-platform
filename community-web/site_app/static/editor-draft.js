@@ -40,6 +40,53 @@
     let otherTimer;
     let applying = false;
 
+    // A blur/change save or the delayed copy list can resize the draft block
+    // between pointerdown and pointerup, moving the native submit target away.
+    // Keep only this block's geometry stable until click activation has finished;
+    // storage writes, native validation and submit guards still run normally.
+    const draftBox = status.closest('.editor-draft');
+    let releaseLayout = null;
+    let releaseTimer;
+    let submitPointer = null;
+    function restoreSubmitLayout() {
+      clearTimeout(releaseTimer);
+      if (releaseLayout) releaseLayout();
+      releaseLayout = null;
+      submitPointer = null;
+    }
+    function finishSubmitPointer(event) {
+      if (!releaseLayout || (event.pointerId !== undefined && event.pointerId !== submitPointer)) return;
+      clearTimeout(releaseTimer);
+      releaseTimer = setTimeout(restoreSubmitLayout, 0);
+    }
+    form.addEventListener('pointerdown', event => {
+      const button = event.target.closest('button, input');
+      if (!draftBox || !event.isPrimary || event.button !== 0 || !button ||
+          button.form !== form || button.type !== 'submit' || button.matches(':disabled')) return;
+      clearTimeout(releaseTimer);
+      if (releaseLayout) releaseLayout();
+      const height = draftBox.getBoundingClientRect().height;
+      const properties = ['height', 'box-sizing', 'overflow'];
+      const previous = properties.map(name => [name, draftBox.style.getPropertyValue(name), draftBox.style.getPropertyPriority(name)]);
+      releaseLayout = () => previous.forEach(([name, value, priority]) => {
+        if (value) draftBox.style.setProperty(name, value, priority);
+        else draftBox.style.removeProperty(name);
+      });
+      submitPointer = event.pointerId;
+      draftBox.style.boxSizing = 'border-box';
+      draftBox.style.height = height + 'px';
+      draftBox.style.overflow = 'hidden';
+    }, true);
+    document.addEventListener('pointerup', finishSubmitPointer, true);
+    document.addEventListener('pointercancel', finishSubmitPointer, true);
+    document.addEventListener('click', event => {
+      if (!releaseLayout || (event.pointerId !== undefined && event.pointerId !== submitPointer)) return;
+      // The click target is now fixed. Restore before native submission can
+      // suspend timers, including a 204 response that leaves this page open.
+      queueMicrotask(restoreSubmitLayout);
+    }, true);
+    window.addEventListener('blur', finishSubmitPointer);
+
     function validFields(value) {
       return value && typeof value === 'object' && typeof value.sourceMarkdown === 'string' &&
         (value.mathScratch === undefined || typeof value.mathScratch === 'string');
@@ -283,7 +330,9 @@
         if (form.elements.attachmentIdsJson) form.elements.attachmentIdsJson.dispatchEvent(new Event('change', { bubbles: true }));
         if (form.elements.pendingAttachmentJson) form.elements.pendingAttachmentJson.dispatchEvent(new Event('change', { bubbles: true }));
         if (form.elements.mathScratch) form.elements.mathScratch.dispatchEvent(new Event('change', { bubbles: true }));
-        input.dispatchEvent(new Event('input', { bubbles: true }));
+        const editor = window.EditorVisual?.get(form);
+        if (editor) editor.reset(input.value);
+        else input.dispatchEvent(new Event('input', { bubbles: true }));
       } finally { applying = false; }
     }
 

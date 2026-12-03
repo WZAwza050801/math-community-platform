@@ -3,9 +3,11 @@
 {% block head %}<link rel="stylesheet" href="/static/auth-form.css?v=l184"><script defer src="/static/auth-form.js?v=l184"></script>{% endblock %}
 {% block body %}
 <article class="wrap reading auth-page">
+  <p class="auth-kicker">确认账号归属</p>
   <h1>邮箱验证</h1>
-  {% if message %}<p class="state error" role="alert">{{ message }}</p>{% endif %}
-  {% if notice %}<p class="state">{{ notice }}</p>{% endif %}
+  <p class="auth-intro">确认邮箱后，即可继续参与数学讨论。验证码只在本页提交。</p>
+  {% if message %}<p class="state error" role="alert" id="auth-error">{{ message }}</p>{% endif %}
+  {% if notice %}<p class="state" role="status">{{ notice }}</p>{% endif %}
   {% if ok %}<p>验证完成。现在可以登录并发表主题。</p><p><a href="/login">去登录</a></p>{% endif %}
   {% if campusTrial and not ok %}
   <form class="stack" method="post" action="/verify" data-auth-form data-pending="正在验证…">
@@ -14,12 +16,17 @@
     <button type="submit">验证邮箱</button>
     <span role="status" aria-live="polite" data-auth-status></span>
   </form>
+  <section class="auth-resend" aria-labelledby="resend-heading">
+  <h2 id="resend-heading">没有收到验证码？</h2>
+  <p class="meta">先核对邮箱地址及垃圾邮件。重新发送可能受发送频率限制。</p>
   <form class="stack" method="post" action="/verify" data-auth-form data-pending="正在发送…">
     <input type="hidden" name="action" value="resend">
     <label>重新发送到 <input name="email" type="email" autocomplete="email" value="{{ email | default('') }}" required></label>
     <button type="submit">重发验证码</button>
     <span role="status" aria-live="polite" data-auth-status></span>
   </form>
+  </section>
   {% endif %}
+  <nav class="auth-links" aria-label="账号帮助"><a href="/login">返回登录</a><a href="/register">注册账号</a><a href="/help">社区使用帮助</a></nav>
 </article>
 {% endblock %}

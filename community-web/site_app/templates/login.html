@@ -3,8 +3,10 @@
 {% block head %}<link rel="stylesheet" href="/static/auth-form.css?v=l184"><script defer src="/static/auth-form.js?v=l184"></script>{% endblock %}
 {% block body %}
 <article class="wrap reading auth-page">
+  <p class="auth-kicker">参与数学交流</p>
   <h1>登录</h1>
-  <p>使用社区邮箱和密码登录。{% if demoFixtures | default(false) %}演示账号的口令是 fixture-password。{% endif %}</p>
+  <p class="auth-intro">登录后继续讨论、收藏问题，查看与你有关的回复。</p>
+  <p>使用社区邮箱和密码登录。</p>
   {% if message %}<p class="state error" role="alert" id="auth-error">{{ message }}</p>{% endif %}
   <form class="stack" method="post" action="/login" data-auth-form data-pending="正在登录…">
     <label>邮箱 <input name="email" type="email" autocomplete="username" value="{{ email | default('') }}" {% if message %}aria-describedby="auth-error"{% endif %} required></label>
@@ -13,7 +15,18 @@
     <button type="submit">登录</button>
     <span role="status" aria-live="polite" data-auth-status></span>
   </form>
-  <p><a href="/register">还没有账号，去注册</a></p>
-  {% if campusTrial %}<p><a href="/verify">验证校园邮箱</a></p>{% endif %}
+  <nav class="auth-links" aria-label="账号帮助">
+    <a href="/register">还没有账号，去注册</a>
+    {% if campusTrial %}<a href="/verify">验证邮箱或重发验证码</a>{% endif %}
+    <a href="/help">社区使用帮助</a>
+  </nav>
+  <details class="auth-help">
+    <summary>忘记密码或无法登录？</summary>
+    {% if recoveryAvailable %}
+    <p><a href="/recovery">通过已验证的校园邮箱重置密码</a>。不要向他人提供密码或恢复代码。</p>
+    {% else %}
+    <p>当前网页尚未开放自助找回和重置密码。请通过社区已公布的站务渠道核实账号；不要向他人提供密码或验证码。</p>
+    {% endif %}
+  </details>
 </article>
 {% endblock %}

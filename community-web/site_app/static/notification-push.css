@@ -1,0 +1,40 @@
+/* L189 W8-10：通知提醒设置区。只调整布局，不改站点配色令牌。 */
+.push-settings {
+  margin: 1rem 0 1.5rem;
+  padding: .75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--panel);
+}
+
+.push-settings summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.push-settings label {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  margin: .5rem 0;
+  line-height: 1.5;
+}
+
+.push-settings input[type="checkbox"] {
+  margin-top: .3rem;
+  flex: 0 0 auto;
+}
+
+.push-settings [data-push-count] {
+  margin: .5rem 0;
+}
+
+.push-settings [data-push-status]:empty {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .push-settings {
+    padding: .6rem .75rem;
+  }
+}

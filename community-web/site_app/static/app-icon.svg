@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="数学社区">
+  <rect width="512" height="512" rx="96" fill="#145e5a"/>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#f7f4ec" stroke-width="18" opacity=".45"/>
+  <path d="M150 352 L206 160 L306 352 L362 160" fill="none" stroke="#f7f4ec" stroke-width="34"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="150" cy="352" r="26" fill="#f0c987"/>
+  <circle cx="362" cy="160" r="26" fill="#f0c987"/>
+</svg>

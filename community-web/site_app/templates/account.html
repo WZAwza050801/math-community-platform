@@ -27,6 +27,8 @@
       <h2 id="account-messages">消息与反馈</h2>
       <ul>
         <li><a href="/account/notifications">站内通知{% if unread %}（{{ unread }} 条未读）{% endif %}</a></li>
+        <li><a href="/account/messages">私信{% if viewer.unreadMessages %}（{{ viewer.unreadMessages }} 条未读）{% endif %}</a></li>
+        <li><a href="/account/message-reports">我举报的私信</a></li>
         <li><a href="/account/reports">我的举报</a></li>
         <li><a href="/account/moderation-actions">我的处理记录</a></li>
         <li><a href="/account/reputation">风评与申诉</a></li>
@@ -37,7 +39,9 @@
       <ul>
         <li><a href="/account/profile">资料设置</a></li>
         <li><a href="/account/blocks">屏蔽管理</a></li>
+        <li><a href="/account/followers">公开粉丝</a></li>
         <li><a href="/account/export">导出本人数据</a></li>
+        {% if annualReviewSupported | default(false) %}<li><a href="/account/annual-review">年度回顾</a></li>{% endif %}
         <li><a href="/help">使用帮助</a></li>
         <li><a href="/account/closure">注销社区账号</a></li>
       </ul>
@@ -65,6 +69,7 @@
     <p class="meta">仅改变本浏览器显示，不改变登录状态或内容权限。</p>
     <p class="meta" data-appearance-status role="status">启用浏览器脚本后可修改外观。</p>
   </section>
+  {% include "_appearance_prefs.html" %}
   <section class="account-home__recent" data-recent-reading data-owner="{{ viewer.handle }}" aria-labelledby="recent-reading-title">
     <h2 id="recent-reading-title">最近阅读</h2>
     <p class="meta">保存在当前标签页的会话存储中，可随时清空。</p>
