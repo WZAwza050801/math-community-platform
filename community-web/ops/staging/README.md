@@ -27,7 +27,7 @@ cd ~/Wholeworks/wanganan/math-research-platform/deploy/current/community-web
 
 1. 在 deploy/releases 建立新提交的目录，校验传输摘要，按 uv.lock 恢复 Python 3.12 依赖。在临时数据库跑离线测试。
 2. 从正在运行的数据库制作快照，再记录当前发布指针。原子切换 deploy/current 后重启，检查 /health/ready 和关键页面。
-3. 代码问题优先切回上一发布并核对旧代码可读取当前库。数据库回退先把备份还原到新文件，核对数据后再切换。切换实际数据库前暂停写入并保存事故后的数据库，用于保留新增试用记录。
+3. 回退须遵守[回退边界](../../docs/rollback-boundaries.md)及[现有合成演练与限制](../recovery.md#合成附件撤下对账与旧版回退)：禁止把旧代码直接指向升级后的数据库，“能读取”不代表权限安全；恢复旧快照可能重新公开快照后已撤下或撤权的内容，并丢失后续写入。现有合成演练的 `rollback_ready=false`，不构成实际回退许可。切换前须停止新旧服务全部写入、确认无在途事务，使用 SQLite 在线备份等一致性方法保全并校验当前完整数据库和版本匹配的恢复快照，禁止只复制运行中可能含 WAL 的单个库文件；先在隔离副本中验证版本兼容、正文/引用/附件/通知权限及缓存，对账恢复点之后的撤下、撤权、改分和新增写入，明确保全与冲突处理方案，不能自动覆盖或合并。对外恢复还须验证隔离只读机制能阻止全部写入口；该机制目前未提供或验证，未完成对账及验证的恢复副本不得对外提供内容，也不能据合成演练宣称已有无损生产回退方案。
 4. 每小时运行 math-research-platform-backup.timer。手工备份可运行 systemctl --user start math-research-platform-backup.service。备份使用 SQLite 在线备份、完整性检查和外键检查，目标文件同名时会拒绝覆盖。
 5. 恢复演练用 .venv/bin/python -m ops.staging.snapshot BACKUP NEW_DATABASE。用新数据库启动临时服务并核对内容与账号。当前同机备份用于操作事故恢复。开试前需要确定独立存储、密钥、保留期和实际恢复联系人。
 

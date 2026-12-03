@@ -118,3 +118,21 @@ W8 是原项目书 W0–W7 之后的扩展批次，**不推翻已完成的 W0–
 ## 5. 一句话摘要
 
 原项目书把 CC98 的「不迁移/延后」当作产品决策，项目负责人现已全部反转：**22 张新卡纳入 W8，11 条延期条件继续作为验收门槛，7 类高风险功能配护栏后实施，代码仍不复制、旧契约仍不破、W0–W7 回执不动。**
+
+## 6. 2026-12-02 源码复用与数学编辑决策补记
+
+本节记录项目负责人本次明确决定，保留上文作为历史。第 0、4、5 节中的「不是复制上游代码」「不复制 CC98 源码」「代码仍不复制」不再作为当前禁令：**许可允许且适配时优先复用源码**，包括直接复用、移植和适配，先核对逐文件许可证、版权声明、NOTICE、依赖及素材授权，再引入。此修订不自动改变现有技术栈，也不授权发布或部署。
+
+全站采用「CC98 社区框架＋MSE 数学阅读」。Forum 固定提交 `d25e2e41bbd7ebe08a2a90160ecc09eb50604d20`，CC98-PWA 固定提交 `48a97c015072d5a257e3f9c2d5dcc7a7e4e31522`；回执应记录任务、上游功能、仓库与提交、源码路径、复用或适配方式、许可处理和本地证据。表情、商标、图片、字体和帖子内容分别核查授权。MSE 的可观察交互不等于整站源码开放；Stacks、Stacks-Editor、PageDown、MathLive、MathJax 各按自身许可及适配结果评估。
+
+默认数学编辑采用 Markdown/LaTeX 源码与实时预览，桌面分栏，窄屏切换编辑和预览；保留完整工具栏、MathLive、选区插入、草稿与撤销保护。W8-08 的完整可视化编辑和 Markdown 双模式继续在范围内，双向无损转换仍是完成门槛，分栏预览不能代替该门槛。现有 KaTeX 不因参考 MSE 而自动更换。
+
+原网页 W01–W40、L184 W0–W7、W8-01–W8-22 继续分别维护；W3 与 W03 不合并，不新增 W41，不重置已完成卡状态。知识导航先串联已有分类、专题、问题、来源和讨论关系，归入 W09/W10/W14/W29/W30。反馈与风评处罚保持隔离，取消赞同或举报均不等于独立点踩。
+
+### HX 上游许可核查回执（2026-12-02）
+
+| 任务 | 上游功能、固定版本与源码路径 | 复用/适配及许可处理 | 本地证据与剩余条件 |
+| --- | --- | --- | --- |
+| W04/W33 共享社区外壳 | ZJU-CC98/Forum `d25e2e41bbd7ebe08a2a90160ecc09eb50604d20`，`Components/Header.tsx`；编辑器参考 `Components/UbbEditor/components/index.tsx` | 固定树根 LICENSE 为 Apache-2.0，未找到独立 NOTICE；上述文件未见单独许可声明。本批只对照交互，未复制代码。引入时保留版权、许可与相关声明，标注修改；模板版权占位不得虚构，商标不在许可授权内 | `base.html`/`hx-shell.css` 为本地适配；当前不声明已完成源码复用。字体、表情、图片另核 |
+| W04/W33 窄屏导航 | ZJU-CC98/CC98-PWA `48a97c015072d5a257e3f9c2d5dcc7a7e4e31522`，`src/modules/TopBar/index.tsx`、`src/modules/DrawerMenu/DrawerContent.tsx` | 固定树 LICENSE 为 MIT，Copyright (c) 2018-2019 CC98 Development Team；无独立 NOTICE，目标文件未见单独许可。本批对照后本地实现，未复制代码；后续实质复用保留 MIT 许可与版权 | 当前导航/窄屏合成检查回执见 ITERATION_L184.md；不覆盖仓库内所有素材 |
+| W8-03/W8-08 数学工具 | 已纳管 KaTeX 0.19.1 与 MathLive 0.111.2 | KaTeX MIT，Khan Academy and contributors 2013–2020；MathLive MIT，Arno Gourdol 2017-present；字体另有 Khan/KaTeX 声明。沿用本地 vendor 许可文件，不据此扩展到未核查项目 | `static/vendor/katex/README.md`、`LICENSE`；MathLive `README-community.md`、`LICENSE.txt`、`FONTS-LICENSE.txt`。MSE、Stacks、PageDown、MathJax及全部素材尚未完成逐项引入核查 |

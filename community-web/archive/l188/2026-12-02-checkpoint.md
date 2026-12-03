@@ -39,8 +39,8 @@
 
 ## 5. 运维要点
 
-1. **SSH 被 VPN 劫持**：`iKuuuVPN` 接管 `10.70.225.223` 路由，`ping` 通但 SSH banner 超时。免提权绕行：
-   `ssh -b 10.197.81.192`、`scp -o BindAddress=10.197.81.192`。
+1. **SSH 被 VPN 劫持**：`iKuuuVPN` 接管 `<实验室服务器>` 路由，`ping` 通但 SSH banner 超时。免提权绕行：
+   `ssh -b <校园网源地址>`、`scp -o BindAddress=<校园网源地址>`。
 2. **不要用 PowerShell 管道传 JSON**（编码会被改写）；用 `scp` 并复验字节数。
 3. **手写候选包**必须含 `candidate_sha256`／`model`／`source_check`／`generation_usage.kind`，且
    `manual_changes` 每项 ≤200 字符、≤20 项，否则 `apply` 报 `Invalid candidate fields`。
