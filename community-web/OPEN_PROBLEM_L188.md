@@ -1071,3 +1071,6 @@ evision + 旧稿哈希直接组装入库包。从 l188-problems-export.json 中�
 
 
 2026-12-03 **入库后重建扫描**：按既定流程生成三个新版本并与稿件现状绑定——`body-audit-v130`（examined 12,786、affected 136、fallbacks 405、bare_ascii 476、doubled_escape 5、hint_unparsed 11）、`numeric-hints-v100`（scanned 12,786、missing 37 / added 544 / both 8）、`title-math-v78`（problems 12,786、reading_titles 12,786、visible_affected 8、source_affected 23、reading_affected 10）。三个 drop-in（`10-l188-body-audit.conf`、`30-l188-numeric-audit.conf`、`60-l188-title-audit.conf`）已改指新版本，`daemon-reload` + `restart` 后服务 `active`，`/` 与 `/problems/<uid>` 均 200。
+
+
+2026-12-03 **第二批入库（structure37）**：新排 320 条（pack-520~535，两波 8+8 代理）→ 导出/join 后 314 条通过闸门 → 停写 + 备份 `verified-v307-before-structure37`（四库 + SHA256SUMS）→ apply → 恢复服务。我方稿件 **10,033 → 10,346**。重放与页面检查随后执行。**教训**：apply 循环里 glob 了旧 bundle 目录，残留的 `bundle-013`（来自上一轮 join）里有一条 `op-2026-010664` 的当前稿已变，被 `Current draft changed` 挡下；因 apply 是逐包事务，前 13 包（000/001 为新稿 314 条，002–012 为重放旧的 `already_applied`）已完成，最后一包整包回滚、未写入任何内容。今后 join 前必须 `rm -rf` 目标目录，且 apply 只按本次生成的包清单执行。
