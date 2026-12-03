@@ -1068,3 +1068,6 @@ evision + 旧稿哈希直接组装入库包。从 l188-problems-export.json 中�
 
 
 2026-12-03 **服务器恢复 → 批量入库（structure36）**：node01 通道恢复后按标准流程执行——核对基线（12,786 条、我方 7,142）→ **停写** → 建规范备份 `verified-v306-before-structure36`（四库 + SHA256SUMS，index 147M / editorial 120M / metadata 29M / review 40K）→ 只读预演 200/200 通过 → 分批 apply。共入库 **2,891 条**（14+1 个 ≤200 条的 bundle），全部 `pending_review`；重放验证每个 bundle 均 `applied 0 / already_applied N`（幂等）；服务已恢复 `active`，`/problems/<uid>` 抽样 7 条返回 200、内容命中、**0 个 katex-error**。入库前各闸门剔除：`identical to current` 200（首批已入）、数字不满足站内严格正则 54（已修 53 条补入）、渲染有回退 7、源标题控制字符 1（沿用剔除政策）。入库后我方稿件 **7,142 → 10,033**。
+
+
+2026-12-03 **入库后重建扫描**：按既定流程生成三个新版本并与稿件现状绑定——`body-audit-v130`（examined 12,786、affected 136、fallbacks 405、bare_ascii 476、doubled_escape 5、hint_unparsed 11）、`numeric-hints-v100`（scanned 12,786、missing 37 / added 544 / both 8）、`title-math-v78`（problems 12,786、reading_titles 12,786、visible_affected 8、source_affected 23、reading_affected 10）。三个 drop-in（`10-l188-body-audit.conf`、`30-l188-numeric-audit.conf`、`60-l188-title-audit.conf`）已改指新版本，`daemon-reload` + `restart` 后服务 `active`，`/` 与 `/problems/<uid>` 均 200。
