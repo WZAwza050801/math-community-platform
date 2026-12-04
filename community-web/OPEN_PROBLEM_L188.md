@@ -1201,3 +1201,6 @@ evision + 旧稿哈希直接组装入库包。从 l188-problems-export.json 中�
 
 
 2026-12-04 **英文稿替换第二十六波（structure75）**：pack-1280~1287（8×10=80）全部交付、闸门 0 坏稿，join ready **76**，备份 `verified-v346-before-structure75`。**中文多气泡稿 8,655 → 8,731（68.3%）**，英文待替换 4,124 → **4,048**。
+
+
+2026-12-04 **第二十七波（structure76）+ 站内抽查与扫描重建**：pack-1300~1307（8×10=80）全部交付、闸门 0 坏稿，join ready **80**、入库 **80**，备份 `verified-v347-before-structure76`；中文多气泡稿 8,731 → **8,811（68.9%）**，英文待替换 4,048 → **3,968**。站内真机抽查（隧道 + 真实浏览器，`op-2026-003331`）发现：页面显示“**尚无与本版渲染器匹配的公式检查记录**”——原因是扫描库停留在第二十一波的 v132，之后新增的稿子都没有检查记录。**结论：扫描必须每波重建，不能隔几波做一次**。本轮重建并切到 `body-audit-v133`（affected 59、fallbacks 194）、`numeric-hints-v103`（missing 111 / added 1,124）、`title-math-v81`（visible_affected 8）；重启后复查同一页面，**该提示消失**，页面 `problem-section-index` 3 个、`katex-error` 0。
