@@ -1186,3 +1186,6 @@ evision + 旧稿哈希直接组装入库包。从 l188-problems-export.json 中�
 
 
 2026-12-04 **第二十一波（structure70）+ 扫描刷新**：pack-1180~1187（8×8=64）全部交付、闸门 0 坏稿，join ready **62**，备份 `verified-v341-before-structure70`；中文多气泡稿 8,279 → **8,341（65.2%）**，英文待替换 4,500 → **4,438**。按“每 2 波重建一次扫描”的节奏，重建并切换到 `body-audit-v132`（examined 12,786、affected 59、fallbacks 194）、`numeric-hints-v102`（missing 104 / added 1,080）、`title-math-v80`（visible_affected 8），服务 `active`、`/` 200。
+
+
+2026-12-04 **第二十二波（structure71，试探 10 条/包）**：把每包从 8 条提到 10 条（仍“每 2 条落盘”），8 个代理交付 **80 条**、闸门 **0 坏稿**，证明加大批量不影响稳定性；join ready **79**，备份 `verified-v342-before-structure71`。**中文多气泡稿 8,341 → 8,420（65.9%）**，英文待替换 4,438 → **4,359**。**吞吐提升 33%**，后续按 10 条/包推进。
