@@ -1177,3 +1177,6 @@ evision + 旧稿哈希直接组装入库包。从 l188-problems-export.json 中�
 
 
 2026-12-04 **英文稿替换第十八波（structure67）**：pack-1120~1127（8×8=64）全部交付、闸门 0 坏稿，join ready **63**（跳过 1 数字缺失、1 不支持内容、3 控制字符、1 草稿、9 渲染），入库 **63** 条，备份 `verified-v338-before-structure67`。**中文多气泡稿 8,092 → 8,155（63.8%）**，英文待替换 4,687 → **4,624**，服务 `active`。
+
+
+2026-12-04 **第十九波入库 + 重建扫描并切换（structure68）**：pack-1140~1147（8×8=64）全部交付、闸门 0 坏稿，join ready **64**、入库 **64**，备份 `verified-v339-before-structure68`；中文多气泡稿 8,155 → **8,219（64.3%）**，英文待替换 4,624 → **4,560**。**同时补上一个长期缺口**：站内真机抽查发现页面显示“当前稿尚无与本版渲染器匹配的公式检查记录”——说明应用后一直没重建扫描库。扫描脚本对输出文件用 `O_EXCL`（拒绝覆盖，设计如此），因此改用新版本号重建：`body-audit-v131`（examined 12,786、affected 59、fallbacks 194）、`numeric-hints-v101`（missing_hints 100、added_hints 1,065）、`title-math-v79`（visible_affected 8）；再改三个 systemd drop-in（10/30/60）指向新库、`daemon-reload` + `restart`，服务 `active`、`/` 200。复查同一页面：**“尚无检查记录”提示消失**，说明扫描与当前稿版本已对上。
