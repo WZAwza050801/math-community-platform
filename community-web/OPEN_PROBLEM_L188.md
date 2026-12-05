@@ -1388,3 +1388,6 @@ evision + 旧稿哈希直接组装入库包。从 l188-problems-export.json 中�
 
 
 2026-12-05 **“旧稿盖新稿”专项排查（结论：已无真实覆盖）**。起因是 `validate_pending "out-*.json"` 报 136 条坏稿，顺着查出 `op-2026-004077` 被 `out-titlefix2.json` 的 3 节旧稿盖住（已修）。随后做了三轮审计：①按“更长/更多节”粗筛，92 条疑似；②改成“晚版本不合规而早版本合规”筛出 45 条；③**只认真缺陷**（晚版本含 `$$` 或小节越界），并**限定在 `export_staged4.py` 真正会应用的文件**，得到 6 条。**逐一验证这 6 条：库内导出已经是 4–6 节的合规版本**——原因是这些 3 节旧稿的 CJK 低于导出守卫的 200 阈值，**根本进不了导出**，所以并没有覆盖发生。**净结论：除已修的 `004077` 外，没有其他真实覆盖。****一处需要如实交代**：第二轮我在 `out-titlefix.json` 上删了 16 条“疑似被覆盖”的记录，但事后核对导出链发现**该文件早已不在 18 个导出模式里**（当前链为 fixsite/fix3/fixb/fix11/numfixmd/numfix2–6/renderfix/shortfix/legacy/section/sectionb/c/d/titlefix2），所以这 16 条删除**对站内数据零影响**，只是清理了一个废弃文件；我把这个误判记在这里，不当作“修好 16 条”。
+
+
+2026-12-05 **补齐“审校意见回填通道”（自测通过，真实库仍 0 条）**。此前车道有审校包、有意见栏，但没有把意见写回站的路径，“让师生参与审校”在数据上是断的。本轮写了 `ingest_reviews.py`：输入 JSON（uid/actor/kind/body，可选 seen_revision），校验 `kind` 白名单与长度，**把每条绑定到当前 `problems.statement` 的 sha256、记录 `draft_revision` 与 `draft_hash`**；若老师所见的修订与当前不一致，**保留旧意见并在正文前加【所见稿件 rN，当前 rM，需重核】**。幂等性用 `intent_id`（由 uid/actor/kind/body/revision 确定性生成）+ 表上既有 `UNIQUE(actor_id,intent_id)` 保证。**自测（只在 review.sqlite 的副本上做，之后删除副本）**：预演 2 条 → 首次 `inserted: 2` → **重复导入 `inserted: 0, duplicate_skipped: 2`（幂等成立）**；`seen_revision=1` 那条正文自动加上“需重核”注记。**真实 `review.sqlite` 自测后仍为 0 行**，未伪造任何审校结论。说明文档：`community-web/L188-private-qa/L188_审校意见回填说明_2026-12-05.md`。
