@@ -105,6 +105,11 @@
     {% if research.discussion_ready %}<p><a href="/internal/problems/{{ item.problemUid | urlencode }}/discuss">围绕这个问题发起讨论</a></p>{% endif %}
     <h2>原库索引</h2>
     <dl><dt>原库状态</dt><dd>{{ {'open':'记录为开放', 'solved':'记录为已解决'}.get(research.source_status, research.source_status or '未记录') }}（待核对）</dd><dt>记录状态</dt><dd>{{ {'draft':'未审核', 'blocked':'受限待复核'}.get(research.review_state, research.review_state or '未记录') }}</dd><dt>代表卡条目类型</dt><dd>{{ {'real_open':'开放问题', 'solved_in_paper':'论文中解决', 'background_open':'背景中的开放问题', 'future_application':'未来应用方向', 'method_obstruction':'方法障碍', 'uncertain':'类型待核对'}.get(research.rep_label, research.rep_label or '未记录') }}</dd><dt>论文时点</dt><dd>{{ {'open_at_paper_time':'论文发表时开放', 'solved_in_paper':'论文中解决', 'background_known_open':'背景中记为开放', 'not_a_proposition':'非独立命题'}.get(research.rep_paper_status, research.rep_paper_status or '未记录') }}</dd><dt>代表题卡</dt><dd><a href="/internal/cards/{{ research.rep_card | urlencode }}">{{ research.rep_card }}</a>{% if research.rep_flagged %}（需人工复核）{% endif %}</dd><dt>关联题卡</dt><dd><a href="/internal/cards?canonical={{ item.problemUid | urlencode }}">{{ research.card_count }} 张</a></dd></dl>
+    {% if research.external_status %}
+    <h2>外部状态（Left to Solve）</h2>
+    <p class="meta">来自 lefttosolve.com 的外部快照，仅供内部参考；不代表人工数学审核结论。</p>
+    <ul>{% for status in research.external_status %}<li data-problem-math>{{ status.title or status.lts_id }}：{{ status.status_kind_label }}{% if status.solved %} · 已有被接受的 Lean 证明{% endif %}{% if status.claimed %} · 有待审阅的解答主张{% endif %}{% if status.live_agents %} · {{ status.live_agents }} 个代理正在攻{% endif %}{% if status.difficulty is not none %} · 难度 {{ status.difficulty }}{% endif %}{% if status.fields %} · {{ status.fields | join("、") }}{% endif %} · 核对 {{ status.checked_at }}</li>{% endfor %}</ul>
+    {% endif %}
     {% if research.metadata %}
     {% set info = research.metadata %}
     <h2>研究方向与来源</h2>

@@ -593,7 +593,7 @@
 | GLM TEAM / TEAM2 key | L3 本班用量小（300 对复测 glm 判官约 0.1M token）；五刊抽取走千帆不撞 | 团队席位 9/29 已重置 |
 | SiliconFlow key | 空闲 | L1 embedding 已收停；L3 本班未用 |
 | 火山引擎豆包（ark key） | **L3 仲裁小试在用（约 105 对，按量极小额）**；服务器连不上 ark 端点只能本机跑 | 影响力仲裁第三引擎 |
-| node01 | L3 用：DB 写入（已收口）+ l1_dsv4 抽取车道（48 篇五刊批） | 其余车道仍关 |
+| node01 | 空闲（2026-12-05 释放：LTS 集成车道完成 external-C 321 张（含 Small Ramsey v2 修正）、TheoremDB open-fc 坏链修复、external-D 4,114 张（theoremdb 3,461 / deepmind 530 / erdos 123）、external-E 补录 UnsolvedMath 15 张，并回填 7,438 张外部题卡标题；DB problems 35,174 / external_card_meta 20,993 / crossref 58，quick_check ok） | 供后续车道使用；本车道已释放 |
 | 本地 bge-m3 模型（2.27GB） | L2 下载于 `external_ingest/staging/bge-m3/` | 共享只读，勿删 |
 | L9 社区首版 | 未占用 GLM / 豆包 / node01 / 生产库 | 只用本机 SQLite 与合成夹具。不并入 `math-open-problem-db` |
 | 社区本地演示 `127.0.0.1:8000` | L108 用户预览：uvicorn PID 7316 | 2026-11-27 启动，独立临时 SQLite 与合成数据，仅本机访问；供网站及微信开发工具预览，停止前请核对进程。 |

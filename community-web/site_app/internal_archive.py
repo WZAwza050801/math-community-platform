@@ -79,6 +79,10 @@ def lookup(uid: str) -> dict | None:
         statement = db.execute('SELECT statement FROM problems WHERE problem_uid=?', (uid,)).fetchone()
         from site_app.research_aux_math_l188 import has_pictographic_source_symbol
         meta['source_symbol_hint'] = bool(statement and has_pictographic_source_symbol(statement[0]))
+        has_status = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='problem_external_status'").fetchone()
+        if has_status:
+            from site_app.problem_status_lts import lookup as lookup_external_status
+            meta['external_status'] = lookup_external_status(db, uid)
         editorial_path = os.environ.get('PROBLEM_EDITORIAL_DB')
         if editorial_path:
             from site_app.research_source_findings_l188 import current_findings, unpinned_macro_revisions

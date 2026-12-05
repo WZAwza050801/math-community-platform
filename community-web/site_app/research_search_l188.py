@@ -162,6 +162,8 @@ def search(index: Path, metadata: Path, editorial: Path | None, query: str = '',
              {control_issue} AS control_issue,{bare_issue} AS bare_issue,{escaped_issue} AS escaped_issue,
              has_pictographic_source_symbol(s.statement) AS source_symbol_hint {joins}{condition}
              ORDER BY s.problem_uid LIMIT ? OFFSET ?''', [*params, limit, offset]).fetchall()
+        has_external_status = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='problem_external_status'").fetchone() is not None
+        from site_app.problem_status_lts import lookup as lookup_external_status, summarize as summarize_external_status
         items = []
         for row in rows:
             item = dict(row)
@@ -174,6 +176,8 @@ def search(index: Path, metadata: Path, editorial: Path | None, query: str = '',
                 if isinstance(values, list):
                     secondary.extend(value for value in values if isinstance(value, str) and value not in secondary)
             item['secondary'] = secondary
+            item['external_status'] = lookup_external_status(db, item['uid']) if has_external_status else []
+            item['external_status_summary'] = summarize_external_status(item['external_status'])
             items.append(item)
         return {'items': items, 'total': total, 'offset': offset, 'limit': limit,
                 'query': query, 'msc': msc, 'state': state, 'audit': audit, 'audit_available': audit_available,

@@ -511,6 +511,8 @@ def init_db(path: Path) -> None:
             conn.execute('BEGIN IMMEDIATE')
         from site_app.avatar import ensure_schema as ensure_avatar_schema
         ensure_avatar_schema(conn)
+        from site_app.problem_status_lts import ensure_schema as ensure_problem_status_schema
+        ensure_problem_status_schema(conn)
         notification_columns = {row['name'] for row in conn.execute('PRAGMA table_info(notifications)')}
         if 'kind' not in notification_columns:
             conn.execute("ALTER TABLE notifications ADD COLUMN kind TEXT NOT NULL DEFAULT 'legacy'")
@@ -1155,6 +1157,7 @@ def _clear(conn: sqlite3.Connection) -> None:
         "problem_aliases",
         "cards",
         "problems",
+        "problem_external_status",
         "communities",
         "users",
         "archive_snapshot",
