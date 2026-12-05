@@ -9,6 +9,8 @@
 
 | 车道 | 归属 session | 工作目录（写权限范围） | 内容 | 状态 |
 |---|---|---|---|---|
+| CC98 治理源码与权限设计-20261205 | Codex（2026-12-05） | 新增 `community-web/docs/community-operations-design.md`，本行及进度总表变更追加；源码外部公开快照仅在系统临时目录核查，本站代码及环境只读。 | 对照 CC98 公开桌面与移动源码，整理内测角色、事项流转、题卡版本及实现顺序。 | 讨论稿完成并释放，核对桌面、PWA 与 V4 相关公开代码；实现及真实试读验收待做。 |
+| 内测标识-20261205 | Codex（2026-12-05） | `community-web/site_app/templates/base.html`、`register.html` 仅内测提示；新增 `community-web/tests/test_trial_notice_20261205.py`、`community-web/docs/tuesday-demo/real-registration-20261205/` 内验收记录；本行及进度总表追加。仅使用合成数据和独立测试环境，不改活动服务、服务器或真实账号。 | 内测环境全站及注册页提示；验证条件显示与现有账号流程。 | 完成并释放：合成测试 7 passed，Chrome 390/1280 注册及登录页提示可见且无横向溢出；未部署、未开展公网安全验收。 |
 | 真实邮箱注册准备-20261205 | Codex（2026-12-05） | `community-web/docs/tuesday-demo/real-registration-20261205/`；服务器仅新增 `runs/campus-trial-20261204-isolated/real-registration-20261205/`，从只读内测副本隔离准备；本车道行与进度总表追加。现有服务、活动库、用户凭据只读，不对外部署。 | 准备真实邮箱注册独立数据库及不含凭据的服务器与发信配置说明。 | 进行中。 |
 | 注册体验-20261205 | Codex（2026-12-05） | 仅 `%LOCALAPPDATA%/MathCommunityDemo/register-preview-20261205-*/` 下独立合成数据库与回环服务 `127.0.0.32:18992`，本车道行；服务器和产品源码只读。 | 提供本机演示注册、站内模拟验证及登录，不使用真实邮箱或真实账号。 | 运行中：本机独立回环 127.0.0.32:18992，合成数据库；演示注册、模拟信箱验证、登录及 Chrome 打开已验。仅供本机试用，不发送真实邮件、不接正式账号或真实问题；服务会随会话生命周期变化。 |
 | 任意邮箱注册-20261205 | Codex（2026-12-05） | `community-web/tests/test_any_email_trial.py`、`docs/tuesday-demo/any-email-20261205/`、`docs/tuesday-demo/contact-20261205/README.md` 与 `docs/tuesday-demo/campus-trial-20261204/README.md` 仅同步注册状态、`community-web/scripts/campus_trial_{browser_server,staging_smoke}.py` 仅变更合成测试账号资格；共享 `site_app/{config,pilot_mail,internal_archive,research_access_l184,contact,writes}.py`、`site_app/static/research-page-guard-l184.js`、`site_app/templates/{base,register,verify,login,recovery}.html` 仅邮箱策略、成员权限及显示；`tests/test_campus_trial_access.py`、`tests/test_contact_campus.py` 仅同步新规则。只用合成账号和模拟邮件，服务器仅新增 `runs/campus-trial-20261204-isolated/code-anyemail-v1/` 验证冻结源码；活动库及服务只读。 | 验证任何邮箱后可成为普通试用成员；学校认证以后单做，不授予校内徽章或审校角色。 | 阶段完成：独立候选内测站任意常见邮箱经验证码可加入；新用户不获校内资格或徽章，审校权限未放宽。合成注册/发帖/回复/找回、Chrome 390px 和服务器隔离副本通过；组合首轮 115 passed / 1 项服务退出超时，单项与整组复跑通过（116 passed）。真实 SMTP/HTTPS、正式开放与学校认证待完成。 |
@@ -1018,3 +1020,5 @@
 - 2026-12-05（第六十一波）：入库 112；中文稿 **12,557（98.2%）**；英文待替换 222；扫描 v167/v137/v115。
 
 - 2026-12-05（第六十二波）：入库 112；中文稿 **12,669（99.1%）**；英文待替换 **110**；扫描 v168/v138/v116。
+
+- 2026-12-05（覆盖收尾 63/64 波）：累计入库至 **12,775（99.9%）**；剩 3 条英文 + 7 条短稿；修掉“英文稿被误判已完成”的漏排缺陷。
