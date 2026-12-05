@@ -1406,3 +1406,6 @@ evision + 旧稿哈希直接组装入库包。从 l188-problems-export.json 中�
 
 
 2026-12-05 **收敛点：不合格 = 被挡（structure131）**。`000886` 补入一条**真实源文边界线索**（原文只说“附加的奇点消解假设”，未说明作用对象、维数范围、$H^{n}_{t}$ 是否带支撑、对系数层 $F$ 是否自然），799 → **1076 字符**，不是凑字。入库 1 条，备份 `verified-v404-before-structure131`，重放 `ready 0`，服务 `active`、`/` 200；扫描 v188/v158/v136。**新口径合格 12,775 / 12,785 = 99.92%，不合格恰好 10 条**，逐条核对后：**这 10 条与 join 里被 `render`（8）和 `control char`（2）挡住的完全同一批，一条不差**。也就是说：**凡是能入库的稿子，现在全部符合本车道规格；剩下的每一条都不是排版问题，而是库内标题的元数据问题。**
+
+
+2026-12-05 **交付逐条审计清单（12,785 行）**：从 `editorial` 与 `editorial_history` 导出 `community-web/L188-private-qa/L188_审计清单_2026-12-05.csv`（uid、revision、source_hash、draft_sha256、chars/cjk/sections、model、source_check、manual_changes 条数、kind、history_matches_draft）。核对结论：**12,785 行全部有历史记录**、**历史正文与当前稿哈希 0 不一致**、**12,785 个互不相同的 source_hash**（逐条绑定到不同原文）。provenance 分布：**12,775 条 `l188_deepseek_source_compared_candidate` / `deepseek-flash`**，另 **10 条**非 flash。**审计意外收获**：那 10 条非 `deepseek-flash` 的稿子**正好就是被标题宏/控制字符挡住的 10 条**，日期为 **2026-11-28~11-30**（`machine_rewrite`/qwen3.8-flash 5 条、`source_macro_exact_l188_batch_v1` 4 条、`json_escape_recovery` 1 条），**全部早于本车道今天的任何写入**，属于遗留机器稿、本轮从未改写。**结论**：本车道今天产出的 12,775 条来源一律为 `deepseek-flash`；那 10 条仍是原名模型产出，**未被冒充**。说明文档 `L188_审计清单说明_2026-12-05.md`。
