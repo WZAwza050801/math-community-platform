@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}标签维护 · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/taxonomy.css">{% endblock %}
+{% block body %}
+<article class="wrap taxonomy-page">
+  <header class="taxonomy-page__header">
+    <h1>标签维护</h1>
+    <p class="meta">标签树最多两层：根标签下挂子标签。话题只能挂「一个根 + 它的一个子标签」，或只挂一个根。停用标签不影响历史显示，只拦新的挂载。</p>
+  </header>
+
+  {% if message %}<p class="taxonomy-page__message" role="status">{{ message }}</p>{% endif %}
+
+  <section aria-labelledby="taxonomy-tree">
+    <h2 id="taxonomy-tree">标签树</h2>
+    {% if tree %}
+    <ul class="taxonomy-page__tree">
+      {% for root in tree %}
+      <li>
+        <span class="taxonomy-page__slug">{{ root.name }}</span><span class="meta">（{{ root.slug }}）</span>
+        {% if root.retired %}<span class="taxonomy-page__retired">已停用</span>{% endif %}
+        <form action="/staff/taxonomy/retire" method="post" class="taxonomy-page__inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="slug" value="{{ root.slug }}">
+          <input type="hidden" name="retired" value="{{ '0' if root.retired else '1' }}">
+          <button type="submit">{{ '恢复' if root.retired else '停用' }}</button>
+        </form>
+        {% if root.children %}
+        <ul>
+          {% for child in root.children %}
+          <li>
+            <span class="taxonomy-page__slug">{{ child.name }}</span><span class="meta">（{{ child.slug }}）</span>
+            {% if child.retired %}<span class="taxonomy-page__retired">已停用</span>{% endif %}
+            <form action="/staff/taxonomy/retire" method="post" class="taxonomy-page__inline">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="slug" value="{{ child.slug }}">
+              <input type="hidden" name="retired" value="{{ '0' if child.retired else '1' }}">
+              <button type="submit">{{ '恢复' if child.retired else '停用' }}</button>
+            </form>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">还没有任何标签，先创建第一个根标签。</p>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="taxonomy-create">
+    <h2 id="taxonomy-create">新建标签</h2>
+    <form action="/staff/taxonomy/terms" method="post" class="taxonomy-page__form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>标识<input name="slug" required pattern="[a-z0-9-]{1,40}" placeholder="如 proof-technique"></label>
+      <label>名称<input name="name" required maxlength="40" placeholder="如 证明技巧"></label>
+      <label>父标签
+        <select name="parent">
+          <option value="">（作为根标签）</option>
+          {% for root in roots %}<option value="{{ root.slug }}">{{ root.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>排序<input name="sortOrder" type="number" min="0" max="9999" value="0"></label>
+      <button type="submit">创建</button>
+    </form>
+    <p class="meta">标识只允许小写字母、数字与连字符，创建后不可修改。子标签的父必须是根标签，不能挂第三层。</p>
+  </section>
+
+  <section aria-labelledby="taxonomy-assign">
+    <h2 id="taxonomy-assign">给话题挂标签</h2>
+    <form action="/staff/taxonomy" method="get" class="taxonomy-page__form">
+      <label>话题<input name="topic" value="{{ topicQuery }}" placeholder="话题编号或标题关键词"></label>
+      <button type="submit">查找</button>
+    </form>
+    {% if selectedTopic %}
+    <form action="/staff/taxonomy/assign" method="post" class="taxonomy-page__form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="topicId" value="{{ selectedTopic.id }}">
+      <p>当前话题：<strong>{{ selectedTopic.title }}</strong><span class="meta">（#{{ selectedTopic.id }}{% if selectedTopic.topic_kind %} · {{ selectedTopic.topic_kind }}{% endif %}）</span></p>
+      <p class="meta">当前标签：{% if selectedTags %}{{ selectedTags.parent.name }}{% if selectedTags.child %} / {{ selectedTags.child.name }}{% endif %}{% else %}未挂标签{% endif %}</p>
+      <label>父标签
+        <select name="parent">
+          <option value="">（清空标签）</option>
+          {% for root in roots %}
+          <option value="{{ root.slug }}"{% if selectedTags and selectedTags.parent.slug == root.slug %} selected{% endif %}>{{ root.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>子标签
+        <select name="child">
+          <option value="">（只挂父标签）</option>
+          {% for root in roots %}{% for child in root.children %}{% if not child.retired %}
+          <option value="{{ child.slug }}"{% if selectedTags and selectedTags.child and selectedTags.child.slug == child.slug %} selected{% endif %}>{{ root.name }} / {{ child.name }}</option>
+          {% endif %}{% endfor %}{% endfor %}
+        </select>
+      </label>
+      <button type="submit">保存</button>
+    </form>
+    {% elif topics %}
+    <p class="meta">找到多个话题，请点选一个：</p>
+    <ul class="taxonomy-page__results">
+      {% for item in topics %}<li><a href="/staff/taxonomy?topic={{ item.id }}">#{{ item.id }} {{ item.title }}</a></li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+
+  <nav class="taxonomy-page__nav" aria-label="返回">
+    <a href="/staff/topics">返回审核台</a>
+    <a href="/community">返回社区</a>
+  </nav>
+</article>
+{% endblock %}

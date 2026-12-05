@@ -23,7 +23,9 @@ function setup({ autoLikeRead = true } = {}) {
   delete require.cache[modulePath];
   require(modulePath);
   const page = Object.assign({}, definition, { topicId: 102, postNumber: 3, readVisible: true, readEpoch: 1,
-    data: { ...definition.data, posts: [{ postNumber: 3, likeCount: 0 }], readLoading: false },
+    discussionServer: server, discussionFixture: false,
+    discussionIdentity: { token: stored.token, owner: stored.user.forumUserId, generation: stored.generation },
+    data: { ...definition.data, targetState: 'visible', posts: [{ postNumber: 3, likeCount: 0 }], readLoading: false },
     setData(value) { Object.assign(this.data, value); } });
   return { page, requests, get storageWrites() { return storageWrites; }, switchAccount() { stored = { ...stored, token: 'token-b', generation: 2, user: { forumUserId: 'user-b' } }; },
     switchServer() { server = 'http://127.0.0.1:8001'; } };
@@ -55,10 +57,14 @@ test('pending and stale responses cannot issue opposite actions or overwrite a n
     assert.equal(x.requests.length, 1);
     if (change === 'account') x.switchAccount();
     if (change === 'server') x.switchServer();
-    if (change === 'hidden') x.page.onHide();
+    if (change === 'hidden') {
+      x.page.onHide();
+      assert.deepEqual(x.page.data.posts, []);
+    }
     reply(x.requests[0], { liked: true, likeCount: 42 });
     await pending;
-    assert.equal(x.page.data.posts[0].likeCount, 0);
+    if (change === 'hidden') assert.deepEqual(x.page.data.posts, []);
+    else assert.equal(x.page.data.posts[0].likeCount, 0);
     assert.equal(x.storageWrites, 0);
   }
 });
@@ -90,7 +96,7 @@ test('refresh does not allow an opposite action while the old request is unresol
   const x = setup();
   const pending = x.page.likeFloor(event('1'));
   x.page.beginRead();
-  x.page.setData({ posts: [{ postNumber: 3, likeCount: 0 }], readLoading: false });
+  x.page.setData({ targetState: 'visible', posts: [{ postNumber: 3, likeCount: 0 }], readLoading: false });
   await x.page.likeFloor(event('0'));
   assert.equal(x.requests.length, 1);
   reply(x.requests[0], { liked: true, likeCount: 1 });

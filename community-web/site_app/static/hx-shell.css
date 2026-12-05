@@ -1,0 +1,96 @@
+/* Shared shell only; page styles and appearance.css retain their own controls. */
+.hx-shell {
+  --shell-action: #17647a;
+  --shell-action-hover: #124d5e;
+  --shell-link: #17647a;
+  --shell-focus: #17647a;
+}
+html[data-color-scheme="dark"] .hx-shell {
+  --shell-link: var(--cyan-deep);
+  --shell-focus: #a6ecf5;
+}
+:where(.hx-shell) a { color: var(--shell-link); }
+:where(.hx-shell) a:hover { color: var(--ink); }
+.hx-shell .skip {
+  z-index: 20;
+  max-width: calc(100% - 2rem);
+  padding: .25rem .75rem;
+  color: var(--shell-link);
+  background: var(--panel);
+}
+.hx-shell #content:focus-visible { outline: 2px solid var(--shell-focus); outline-offset: -2px; }
+.hx-shell .mast {
+  grid-template-columns: auto minmax(0, 1fr) minmax(12rem, 1fr) minmax(0, 1fr);
+  background: var(--shell-action);
+}
+.hx-shell .mast > * { min-width: 0; }
+.hx-shell .brand { white-space: nowrap; }
+.hx-shell .sections, .hx-shell .account { flex-wrap: wrap; }
+.hx-shell .account { justify-content: flex-end; }
+.hx-shell .account a, .hx-shell .sections a, .hx-shell .sections-mobile a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.hx-shell .mast :is(.brand,.sections a,.account a,.sections-mobile a):focus-visible,
+.hx-shell .sections-menu summary:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.hx-shell .finder { width: 100%; }
+.hx-shell .finder:focus-within { outline: 2px solid var(--shell-focus); outline-offset: 3px; }
+.hx-shell .mast .finder:focus-within { outline-color: white; }
+.hx-shell:has(.problem-page) .mast .finder:focus-within { outline-color: var(--shell-focus); }
+.hx-shell .finder :is(select,input,button):focus-visible { outline: 2px solid var(--shell-focus); outline-offset: -3px; }
+.hx-shell .finder :is(select,button) { flex-shrink: 0; }
+.hx-shell .finder button { color: var(--shell-link); }
+.hx-shell :is(.board,.rank,.floor-no,.floor-author,.mode a) { color: var(--shell-link); }
+.hx-shell .group-bar, .hx-shell .mode a[aria-current="page"],
+.hx-shell :is(.thread-head > form,.discussion-filters,.news-actions,.news-time-controls) > button {
+  color: white;
+  background: var(--shell-action);
+}
+.hx-shell .mode a[aria-current="page"]:hover { background: var(--shell-action-hover); color: white; }
+.hx-shell :is(.thread-head > form,.discussion-filters,.news-actions,.news-time-controls) > button {
+  min-height: 2rem;
+  border: 1px solid transparent;
+}
+.hx-shell :is(.thread-head > form,.discussion-filters,.news-actions,.news-time-controls) > button:hover:not(:disabled) { background: var(--shell-action-hover); }
+.hx-shell :is(.thread-head > form,.discussion-filters,.news-actions,.news-time-controls) > button:active:not(:disabled) { background: var(--shell-action-hover); border-color: currentColor; }
+.hx-shell :is(.thread-head > form,.discussion-filters,.news-actions,.news-time-controls) > button:disabled { opacity: .65; cursor: not-allowed; }
+.hx-shell :is(.topic-row > *,.story > *,.thread-head,.floor-author) { min-width: 0; }
+.hx-shell :is(.topic-row .title-link,.story h2,.crumb,.thread-head h1,.floor-author) { overflow-wrap: anywhere; }
+.hx-shell .floor-actions { display: flex; flex-wrap: wrap; gap: .25rem .75rem; }
+.hx-shell .floor-actions a { margin-right: 0; }
+.hx-shell:has(.problem-page) .sections-mobile a { color: var(--shell-link); }
+.hx-shell:has(.problem-page) .mast :is(.brand,.sections a,.account a,.sections-mobile a):focus-visible,
+.hx-shell:has(.problem-page) .sections-menu summary:focus-visible { outline-color: var(--shell-focus); }
+.hx-shell:has(.problem-page) .sections-mobile a:hover { color: var(--ink); background: var(--cyan-soft); }
+
+@media (max-width: 1100px) {
+  .hx-shell .mast, .hx-shell:has(.problem-page) .mast {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .5rem .75rem;
+  }
+  .hx-shell .mast .brand { grid-column: 1; grid-row: 1; }
+  .hx-shell .mast .account { grid-column: 2; grid-row: 1; }
+  .hx-shell .mast .sections { display: none; }
+  .hx-shell .mast .sections-menu { display: block; grid-column: 1 / -1; grid-row: 2; }
+  .hx-shell .sections-menu summary { cursor: pointer; width: fit-content; min-height: 2rem; padding: .25rem .5rem; }
+  .hx-shell .sections-mobile { display: flex; flex-wrap: wrap; gap: .25rem; padding: .25rem 0; }
+  .hx-shell .sections-mobile a { color: white; text-decoration: none; padding: .25rem .5rem; }
+  .hx-shell .sections-mobile a[aria-current="page"] { text-decoration: underline; }
+  .hx-shell .sections-mobile a:hover { background: #ffffff29; }
+  .hx-shell:has(.problem-page) .sections-mobile a { color: var(--shell-link); }
+  .hx-shell:has(.problem-page) .sections-mobile a:hover { color: var(--ink); background: var(--cyan-soft); }
+  .hx-shell .mast .finder { grid-column: 1 / -1; grid-row: 3; }
+}
+@media (forced-colors: active) {
+  .hx-shell .mast .finder:focus-within,
+  .hx-shell:has(.problem-page) .mast .finder:focus-within { outline-color: Highlight; }
+  .hx-shell .mast :focus-visible { outline: 2px solid Highlight; }
+  .hx-shell .mast :is(.brand,.sections a,.account a,.sections-mobile a):focus-visible,
+  .hx-shell .sections-menu summary:focus-visible,
+  .hx-shell .finder :is(select,input,button):focus-visible,
+  .hx-shell:has(.problem-page) .mast :is(.brand,.sections a,.account a,.sections-mobile a):focus-visible,
+  .hx-shell:has(.problem-page) .sections-menu summary:focus-visible { outline-color: Highlight; }
+}

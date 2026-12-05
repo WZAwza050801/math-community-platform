@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}私信 · {{ conversation.name }} · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}<link rel="stylesheet" href="/static/message-inbox.css?v=l189-w802b">{% endblock %}
+{% block body %}
+{% set private_label = '私信' %}{% set private_reopen = '/account/messages' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading dm-thread" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}" data-dm-conversation="{{ conversation.id }}">
+  <p class="crumb"><a href="/account">我的</a> · <a href="/account/messages">私信</a></p>
+  <header class="dm-thread__head">
+    <h1 tabindex="-1">{{ conversation.name }}</h1>
+    <p class="meta">@{{ conversation.handle }} · <span class="dm-chip dm-chip--{{ conversation.state }}">{{ conversation.stateLabel }}</span>{% if conversation.closedAccount %} · 账号已注销{% endif %}</p>
+    <p class="meta">只有你和对方能读。正文自最后一条消息起保存 {{ conversation.retentionDays }} 天，到期自动清空。</p>
+  </header>
+
+  {% if message %}<p class="state error" role="alert">{{ message }}</p>{% endif %}
+  {% if conversation.blocked %}<p class="state error">你们之间存在屏蔽关系，暂时不能发送新消息；解除屏蔽后会话会恢复。</p>{% endif %}
+  {% if conversation.state == 'closed' %}<p class="state">会话已关闭：历史正文仍可阅读，重新开启后才能继续发送。</p>{% endif %}
+  {% if conversation.state == 'expired' %}<p class="state">会话已过期：正文已按保存期限清空，不再保留任何消息。</p>{% endif %}
+
+  <ol class="dm-thread__messages" aria-label="消息记录">
+    {% for item in conversation.messages %}
+    <li class="dm-msg {% if item.mine %}dm-msg--mine{% endif %}">
+      <p class="dm-msg__body">{{ item.body }}</p>
+      <p class="dm-msg__meta">{{ item.time }}{% if item.mine %} · {{ '对方已读' if item.read else '对方未读' }}{% endif %}</p>
+    </li>
+    {% else %}
+    <li class="empty">{{ '这个会话还没有消息。' if conversation.state != 'expired' else '正文已按保存期限清空。' }}</li>
+    {% endfor %}
+  </ol>
+
+  {% if conversation.canSend %}
+  <form class="dm-compose" id="dm-compose" method="post" action="/account/messages/{{ conversation.id }}/send">
+    <input type="hidden" name="msgCsrf" value="{{ msgCsrf }}">
+    <label for="dm-body">写一条私信</label>
+    <textarea id="dm-body" name="body" rows="3" maxlength="2000" required></textarea>
+    <p class="meta">最多 2000 字；内容不会出现在公开讨论、搜索或通知摘要里。</p>
+    <button type="submit">发送</button>
+  </form>
+  {% endif %}
+
+  <section class="dm-actions" aria-label="会话操作">
+    {% if conversation.state == 'open' %}
+    <form method="post" action="/account/messages/{{ conversation.id }}/state">
+      <input type="hidden" name="msgCsrf" value="{{ msgCsrf }}">
+      <input type="hidden" name="state" value="closed">
+      <button type="submit">关闭会话</button>
+    </form>
+    {% elif conversation.state == 'closed' %}
+    <form method="post" action="/account/messages/{{ conversation.id }}/state">
+      <input type="hidden" name="msgCsrf" value="{{ msgCsrf }}">
+      <input type="hidden" name="state" value="open">
+      <button type="submit">重新开启会话</button>
+    </form>
+    {% endif %}
+    <form method="post" action="/account/messages/{{ conversation.id }}/delete">
+      <input type="hidden" name="msgCsrf" value="{{ msgCsrf }}">
+      <button type="submit" class="dm-danger">从我的列表删除</button>
+    </form>
+    <p class="meta">删除只从你的列表移除；对方再发消息时会重新出现。</p>
+  </section>
+
+  {% if conversation.messages %}
+  <details class="dm-report" data-dm-report>
+    <summary>举报这个会话里的消息</summary>
+    <form method="post" action="/account/messages/{{ conversation.id }}/report">
+      <input type="hidden" name="msgCsrf" value="{{ msgCsrf }}">
+      <label for="dm-report-message">要举报的消息</label>
+      <select id="dm-report-message" name="messageId">
+        {% for item in conversation.messages %}{% if not item.mine %}
+        <option value="{{ item.id }}">{{ item.time }} · {{ item.body[:40] }}{% if item.body | length > 40 %}…{% endif %}</option>
+        {% endif %}{% endfor %}
+      </select>
+      <label for="dm-report-rule">理由</label>
+      <select id="dm-report-rule" name="ruleCode">
+        {% for value, label in ruleCodes.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+      <label for="dm-report-note">情况说明</label>
+      <textarea id="dm-report-note" name="note" rows="3" maxlength="500" required></textarea>
+      <p class="meta">举报只交给站务处理，不会自动扣分，也不会把会话公开。对方不会收到你举报的通知。</p>
+      <button type="submit">提交举报</button>
+    </form>
+  </details>
+  {% endif %}
+</article>
+{% endblock %}

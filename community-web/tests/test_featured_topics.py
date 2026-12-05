@@ -5,6 +5,7 @@ import threading
 import pytest
 from fastapi.testclient import TestClient
 
+import site_app.main as main
 from site_app.main import create_app
 
 
@@ -89,22 +90,19 @@ def test_feature_version_conflict_and_withdraw(client):
     assert 'id="featured-reading"' not in client.get('/').text
 
 
-def test_feature_time_window_source_escaping_and_schema_conflict(client, tmp_path):
+def test_feature_time_window_source_escaping_and_schema_conflict(client, tmp_path, monkeypatch):
     staff = login(client, 's1@campus.example')
     body = {'action': 'feature', 'reason': '<script>bad</script>', 'source': '编辑 <来源>', 'rank': 1,
             'startsAt': '2026-11-24T08:00:00Z', 'endsAt': '2026-11-25T08:00:00Z', 'expectedVersion': 1,
             'expectedFeatureVersion': 0, 'intentId': 'timed-feature-test-001'}
     assert client.post('/api/v1/staff/discussions/8101/actions', headers=staff, json=body).status_code == 200
-    with sqlite3.connect(client.app.state.settings.db_path) as db:
-        db.execute("UPDATE meta SET value='2026-11-24T07:59:59Z' WHERE key='stats_as_of'")
+    monkeypatch.setattr(main, '_content_now', lambda: '2026-11-24T07:59:59Z')
     assert 'id="featured-reading"' not in client.get('/').text
-    with sqlite3.connect(client.app.state.settings.db_path) as db:
-        db.execute("UPDATE meta SET value='2026-11-24T08:00:00Z' WHERE key='stats_as_of'")
+    monkeypatch.setattr(main, '_content_now', lambda: '2026-11-24T08:00:00Z')
     page = client.get('/').text
     assert '&lt;script&gt;bad&lt;/script&gt;' in page and '编辑 &lt;来源&gt;' in page
     assert '<script>bad</script>' not in page
-    with sqlite3.connect(client.app.state.settings.db_path) as db:
-        db.execute("UPDATE meta SET value='2026-11-25T08:00:00Z' WHERE key='stats_as_of'")
+    monkeypatch.setattr(main, '_content_now', lambda: '2026-11-25T08:00:00Z')
     assert 'id="featured-reading"' not in client.get('/').text
     assert '&lt;script&gt;bad&lt;/script&gt;' not in client.get('/discussions/8102').text
     from site_app.db import SCHEMA, connect, init_db

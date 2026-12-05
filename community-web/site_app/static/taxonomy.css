@@ -1,0 +1,122 @@
+.taxonomy-page {
+  max-width: 52rem;
+}
+
+.taxonomy-page__message {
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--cyan);
+  background: var(--cyan-soft);
+  border-radius: 0 6px 6px 0;
+}
+
+.taxonomy-page__tree,
+.taxonomy-page__tree ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  list-style: none;
+}
+
+.taxonomy-page__tree > li,
+.taxonomy-page__tree ul > li {
+  padding: 0.3rem 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.taxonomy-page__slug {
+  font-weight: 600;
+}
+
+.taxonomy-page__retired {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.taxonomy-page__inline {
+  display: inline;
+  margin-left: 0.5rem;
+}
+
+.taxonomy-page__inline button,
+.taxonomy-page__form button {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--cyan-deep);
+  border-radius: 6px;
+  background: var(--cyan-deep);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.taxonomy-page__inline button {
+  padding: 0.1rem 0.5rem;
+  font-size: 0.8rem;
+}
+
+.taxonomy-page__inline button:hover,
+.taxonomy-page__form button:hover {
+  background: var(--cyan);
+  border-color: var(--cyan);
+}
+
+.taxonomy-page__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.taxonomy-page__form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.taxonomy-page__form input,
+.taxonomy-page__form select {
+  font: inherit;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.taxonomy-page__form input:focus-visible,
+.taxonomy-page__form select:focus-visible,
+.taxonomy-page__form button:focus-visible,
+.taxonomy-page__inline button:focus-visible {
+  outline: 2px solid var(--cyan-deep);
+  outline-offset: 2px;
+}
+
+.taxonomy-page__results {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.taxonomy-page__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 480px) {
+  .taxonomy-page__form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

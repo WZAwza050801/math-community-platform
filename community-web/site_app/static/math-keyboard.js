@@ -3,6 +3,7 @@
   document.querySelectorAll('[data-math-keyboard-panel]').forEach(panel => {
     const form = panel.closest('form');
     const input = form.querySelector('textarea[name="sourceMarkdown"]');
+    const editor = () => window.EditorVisual?.get(form);
     const opener = form.querySelector('[data-math-keyboard-open]');
     const container = panel.querySelector('[data-math-field-container]');
     const status = panel.querySelector('[data-math-keyboard-status]');
@@ -21,6 +22,7 @@
       if (window.mathVirtualKeyboard) window.mathVirtualKeyboard.hide();
     }
     opener.addEventListener('click', async () => {
+      if (!editor()?.canCommand()) { status.textContent = '请返回源码编辑后使用数学键盘。'; return; }
       const menu = opener.closest('details');
       if (menu) menu.open = false;
       panel.hidden = false;
@@ -51,15 +53,14 @@
         status.textContent = '数学键盘加载失败；仍可直接在正文中输入 LaTeX。';
       }
     });
-    panel.querySelector('[data-math-keyboard-close]').addEventListener('click', () => { close(); input.focus(); });
+    const focusEditor = () => { const current = editor(); if (current) current.focusActiveSurface(); else input.focus(); };
+    panel.querySelector('[data-math-keyboard-close]').addEventListener('click', () => { close(); focusEditor(); });
     panel.querySelectorAll('[data-math-keyboard-insert]').forEach(button => button.addEventListener('click', () => {
       const latex = field && field.value;
       if (!latex || !latex.trim()) { status.textContent = '请先填写公式。'; return; }
       const block = button.dataset.mathKeyboardInsert === 'display';
       const caret = input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd;
-      input.focus();
-      input.setSelectionRange(caret, caret);
-      if (!document.execCommand('insertText', false, block ? '$$\n' + latex + '\n$$' : '\\(' + latex + '\\)')) {
+      if (!editor()?.replaceRange(block ? '$$\n' + latex + '\n$$' : '\\(' + latex + '\\)', caret, caret)) {
         status.textContent = '插入失败，公式仍保留在键盘中。';
         return;
       }
@@ -70,9 +71,10 @@
       close();
     }));
     panel.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { close(); input.focus(); }
+      if (event.key === 'Escape') { close(); focusEditor(); }
     });
     form.addEventListener('editor-preview-open', close);
+    form.addEventListener('editor-surface-change', close);
     form.addEventListener('submit', event => {
       if (event.defaultPrevented || !scratch.value.trim()) return;
       if (!window.confirm('数学键盘中还有未插入正文的公式。请先插入或另行保存，仍要发表当前正文吗？')) {

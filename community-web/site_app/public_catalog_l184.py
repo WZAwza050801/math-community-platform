@@ -115,7 +115,8 @@ def install(app):
     app.state.public_catalog_port = int(raw_port) if tls_context is not None else None
 
     def available(request):
-        if not research_guard_enabled(request) or not request.app.state.public_catalog_port:
+        if (not research_guard_enabled(request) or not request.app.state.research_role_guard
+                or not request.app.state.public_catalog_port):
             raise HTTPException(404, 'Not found')
         return request.app.state.public_catalog_port
 
@@ -228,10 +229,19 @@ def install(app):
         except (AttributeError, KeyError, TypeError, ValueError):
             raise HTTPException(503, 'Public catalog unavailable') from None
 
-    def validate_contribution_binding(request, uid, given):
+    def contribution_namespace(request, uid, given):
         from site_app.errors import ApiError
         if not _ID.fullmatch(uid) or not re.fullmatch(r'[0-9a-f]{64}', given):
             raise ApiError(422, 'invalid_field', '问题关联无效，请重新打开问题。')
+        try:
+            available(request)
+        except HTTPException:
+            raise ApiError(409, 'snapshot_unavailable', '问题关联不可用，请核对后重试。') from None
+        return service_key
+
+    def validate_contribution_binding(request, uid, given):
+        from site_app.errors import ApiError
+        namespace = contribution_namespace(request, uid, given)
         try:
             item = detail(request, uid)
         except HTTPException as exc:
@@ -240,8 +250,9 @@ def install(app):
             raise ApiError(503, 'snapshot_unavailable', '暂时无法核对问题，请稍后重试。') from None
         if not hmac.compare_digest(given, item['projectionHash']):
             raise ApiError(409, 'snapshot_changed', '已批准的问题内容已变化，请核对后重试。')
-        return service_key
+        return namespace
 
+    app.state.catalog_contribution_namespace = contribution_namespace
     app.state.validate_catalog_contribution = validate_contribution_binding
 
     def safe_url(value):

@@ -21,6 +21,15 @@
       <p class="meta" data-emoji-credit></p>
     </div>
   </details>
+  <details class="editor-tools-menu" data-viewers-menu>
+    <summary>可见范围</summary>
+    <div class="editor-tools-panel viewers-panel" aria-label="按可见范围插入">
+      <button type="button" data-math-template="posteronly">仅楼主可见</button>
+      <label>指定用户 <input type="text" data-viewers-input placeholder="多个用户名用逗号分隔" autocomplete="off"></label>
+      <button type="button" data-viewers-insert>插入指定用户可见</button>
+      <p class="meta" role="status" data-viewers-status>仅名单内用户（外加楼主、本楼作者和站务）可见。</p>
+    </div>
+  </details>
   <details class="editor-tools-menu">
     <summary>格式</summary>
     <div class="editor-tools-panel" aria-label="更多文字格式">
@@ -65,10 +74,14 @@
       <button type="button" data-math-template="audio">音频</button>
     </div>
   </details>
+  <button type="button" data-editor-surface="source" aria-pressed="true" hidden>源码编辑</button>
+  <button type="button" data-editor-surface="visual" data-editor-capability="source-leaves-v1" aria-pressed="false" title="有限支持标题和单层文字格式；仅单个文字片段可改，公式源码与换行只读" hidden>有限可视编辑</button>
   <button type="button" data-editor-history="undo" aria-label="撤销" title="撤销">↶</button>
   <button type="button" data-editor-history="redo" aria-label="重做" title="重做">↷</button>
-  <button type="button" data-preview-toggle aria-pressed="false">整篇预览</button>
+  <button type="button" data-preview-toggle aria-pressed="false" aria-controls="editor-rendered-preview" title="查看整篇渲染预览，正文仍以源码保存">整篇预览</button>
 </div>
-<script src="/static/editor-math.js?v=l184-table" defer></script>
-<script src="/static/editor-inline-quote.js?v=l184-url" defer></script>
-<script src="/static/editor-emoji.js?v=l184-url" defer></script>
+<script src="/static/editor-source-model.js?v=l184-hx-leaves-v1" defer></script>
+<script src="/static/editor-visual.js?v=l184-hx-leaves-controller1" defer></script>
+<script src="/static/editor-math.js?v=l189-w805-viewers1" defer></script>
+<script src="/static/editor-inline-quote.js?v=l184-hx-controller2" defer></script>
+<script src="/static/editor-emoji.js?v=l184-hx-b1" defer></script>

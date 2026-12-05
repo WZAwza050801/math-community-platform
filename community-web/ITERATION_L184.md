@@ -4,6 +4,126 @@
 
 执行顺序：按用户最新要求先推进其他部分，写作编辑器暂缓；阅读、导航、收藏、通知和站务等已有若干阶段回执。L184-AJ/AK 的裸链接及小程序读取已补验，完整编辑器、真实设备和 App 兼容仍未验收，不可据此部署。L169 App 原工程继续暂停。
 
+### HX 前端与展示续接（2026-12-02，进行中）
+
+- controller草稿P2修复已交回并释放写权（仅editor-visual.js与test_editor_visual.cjs）：真实草稿集成修前3过4失败（持久草稿保留中间态）、修后7/7（331.3228ms，共享Node22.23.2）；控制器全量76/76（523.3313ms）、预览回归6 passed/1既有warning；publish候选正文回滚纠正、分叶迟到input守卫、结构拒绝与no-op草稿纠正落地。独立复核已返回并完成：76/76（912.1724ms）与真实草稿7/7（254.7041ms）独立复跑通过，三处修复逐行核对到位，7项集成测试确认真实加载editor-draft.js及每fixture独立内存storage，补发input为普通Event且受publishing守卫、source模式无候选路径，未发现新确定P1/P2；合成DOM/事件契约核验，本批不记真实IME/新controller GUI通过。
+- 图片独立复核关闭原两P2：定向103 passed/94 deselected/1既有warning（2.34秒）；PNG/GIF/WebP压缩流尾随与有效ICC转sRGB两复现路径修复，未发现新确定P1/P2；内存探针（secret/ICC128→188×6样例、Adam7/APNG矩阵、16个ANMF局部帧、GIF 25有效/23异常、内存SQLite暂存发布）通过。交错APNG 4例因Pillow 13解码限制保守422；最大资源/并发/广泛fuzz与GUI未验。
+- 版本与远程：本轮只读实测HEAD=df9cb7546f47a75f87090ad505a8d5e9d9a4577f；gh repo view本轮首查TLS握手超时、复查仍HTTP401 Bad credentials，远端未对齐；未读改凭据、未提交/推送/部署。
+- 贡献筛选代理曾停摆约4小时且不回消息，经恢复询问已回应：五文件均已完成，代理报告`-k community` 21 passed/12 deselected（18.53秒，含1条既有StarletteDeprecationWarning）；但最后一次if/else断言风格清理未复跑、邻接定向与git diff --check未跑，代理已补齐并释放写权：全文件36 passed/1既有warning（48.41秒，无deselected），邻接定向test_community_page_web 3/test_topic_kind 15/test_community_directory_web 2/test_read_path 23/test_topic_placement 9全过，五文件diff --check先exit2（测试文件结尾空行，已归一修正）后exit0；独立审查尚未开始，不记GUI通过。HX合成服务进程此前自行退出（临时库随之删除），已按原命令重建并打印启动横幅、/hx-demo返回200；旧浏览器草稿在localStorage不受影响，服务端主题为全新合成库，阅读路径需重走。
+- 贡献筛选独立审查已返回并关闭：审查方独立复跑36 passed/1既有StarletteDeprecationWarning（70.74秒，无deselected），邻接test_community_page_web 3/test_topic_kind 15/test_community_directory_web 2/test_read_path 23/test_topic_placement 9全过，五文件diff --check exit0；逐条核对五类AND、分页前统一公开过滤/置顶去重、topicCount/matchedTopicCount语义、cursor签名（缺省/all时与旧版逐字符相同）、模板能力门禁与空态四种组合均与docs一致，未发现P1/P2；实施方48.41秒与审查方70.74秒仅机器负载差异，不记GUI通过。
+- 阅读路径GUI已闭环（Playwright MCP真实浏览器，非DOM激活/非API调用）：Q-A页点击source-01来源→/sources/source-01?fromProblem=Q-A（来源页含标题/第2节/来源地址）→点击「查看相关讨论第3楼」→/discussions/102?postNumber=3#post-3（#post-3实际定位top16视口内、h2「第3楼」，楼内含来源/问题互链与附件下载）→点击第3楼「从这一楼查看相关问题Q-A」→/problems/Q-A?topicId=102&postNumber=3（页面含第3楼上下文、来源链接带topicId/postNumber参数）；唯一console错误为favicon.ico 404（装饰项，非功能性）。阅读路径整体：首页→新闻详情→讨论102第3楼→Q-A→source-01→原楼回程。
+- IAB输入管线故障诊断（平台级，如实记录）：本会话内IAB页面evaluate正常，但visibilityState=hidden、hasFocus=false、document.activeElement恒为BODY；cua.click（活动标签正确坐标）与Playwright locator click均零事件零导航，插桩探针len恒0；capabilities visibility set(true)/set(false)往返及单标签重建均无法翻转hidden。上一轮成功点击时为面板可见状态，本轮webview整进程渲染hidden导致CUA与Playwright双输入路径全部失能。已关闭4个失效IAB标签（旧草稿标签在本轮ZCode进程本不存在，无102/117保护义务），GUI改用Playwright MCP真实浏览器完成；此故障为本轮环境状态，不计入产品代码缺陷。
+- 新controller实际GUI闭环（Playwright MCP真实浏览器真实点击，非DOM激活/非API调用，以HX虚拟读者身份进入102回复页）：多行文本切可视→整段保护态（status「保护状态：当前没有可编辑文字片段」），保护态真实键入被浏览器拒绝（contenteditable=false/aria-readonly=true，守卫生效）；改单行纯文本后切可视→status「有限可视编辑：仅单个文字片段内可改」，单叶kind=text/contenteditable=plaintext-only；叶上真实键盘输入（page.keyboard.type）在光标处追加，整叶替换（fill）后源/可视双向同步；工具栏真实点击撤销三次沿「…再给一例→…再给一→…再→…」回退、第四次无操作不变化，重做恢复且叶与textarea逐字一致。典型数学正文「## 标题＋$X$公式＋**粗体**＋备注段」切可视：标题分隔符/公式/换行/粗体定界符全部只读（contenteditable=false/aria-readonly=true），text叶可编辑、格式按钮启用、status正确。草稿localStorage保存→刷新后「已恢复本机草稿」且67字符完整→点删除后status「已删除，编辑框内容仍在」；全程未点发表，讨论102仍10楼、第10楼种子文本不变（2026-11-24），console唯一错误favicon.ico 404装饰项。结论：模式切换、保护态守卫、单叶真实键盘编辑、undo/redo、源面同步、草稿保存/恢复/删除与不发帖闭环全部通过。
+- 新controller GUI发现真实P2（标点白名单缺口）：isPlainProse白名单缺全角冒号「：」(U+FF1A)及·、—、–、…、～、〜、％、＝等常用中文标点，含此类字符的段落整段投影为protected（「单行紧性追问：第2节条件能否放宽」实测protected，去掉冒号立即恢复可编辑text叶；多段文仅含冒号段受保护、其余段正常，《【，；正常）。14字符内存探针确认：：:·—–…〜％＝～均protected，《【，；均text。半角「:」因:floor[…]:等扩展语法保守保护，按docs保持。判定P2：功能缺陷、源码模式可完整替代、无数据风险，但中文演示文案高频命中，演示前应修。已按车道把site_app/static/editor-source-model.js与tests/test_editor_source_model.cjs两文件唯一写权交回实施代理：仅扩isPlainProse白名单为无语法含义的常用全角标点（：·—–…～〜％＝，不得加入半角:），补回归证明含「：」段落可编辑且:floor[102:3:1]:等扩展与UTF-16孑遗fixture仍protected，不改controller/parser/其他消费者；独立审查另行安排。
+- 标点白名单P2修复已交回并释放写权（2026-12-03）：实施代理仅改isPlainProse第49行白名单字符类，在《》【】\u3000之后追加：·—–…～〜％＝九个码点（U+FF1A/U+00B7/U+2014/U+2013/U+2026/U+FF5E/U+301C/U+FF05/U+FF1D）各出现1次、半角:(U+003A)未加入、其余字符类逐字未动、未触碰其他函数；新增4个test块（第152行全角标点投影为可编辑text叶9样例、第166行含「：」段落投影origin事务ok与undo精确恢复/redo、第181行半角:与:floor[102:3:1]:及:emoji[unknown]:整段protected、第188行exactSources[18]孤立UTF-16孑遗fixture仍protected且projection事务拒为protected_range）；共享Node22.23.2代理报告79/79通过（233.48ms）；协调独立复跑79/79（275.699ms、0失败）与node --check通过，两文件diff --check/--no-index --check均无whitespace错误（仅既有LF→CRLF提示）。独立只读审查另行安排，本批不记真实IME/GUI通过，不升级整卡。
+- 标点白名单P2独立只读审查已返回并关闭（2026-12-03）：审查方共享Node22.23.2独立复跑79/79（287.9ms、0失败）、node --check通过；程序化逐码点核验九个码点在整个文件中各仅出现在第49行白名单字符类内1次（fileTotal=1、line49=1）、追加位置在\u3000之后，字符类内不含U+003A，第50–51行否定断言与其余字符类/函数逐字未动；四个新test块（实际152–200行）样例与名称一一对应、第166行含ASCII数字已核不误命中否定断言、第181行守住半角:与扩展语法契约、exactSources共19项且index18确为孤立UTF-16孑遗fixture（引用无误）；两文件在git中未跟踪（??）故无法用git diff呈现基线差异，改为静态逐码点核验＋迭代日志第18行记载交叉印证并如实记录；两文件无trailing whitespace（--no-index --check仅LF→CRLF提示）。未发现新确定P1/P2，可关闭。本批不记真实IME/GUI通过，不升级整卡。
+- 窗口阅读控件与搜索组合筛选GUI补验闭环（2026-12-03，Playwright MCP真实浏览器真实点击，非DOM激活/API调用）：①/discussions/102?window=1「只看楼主」选林安点应用→URL带author=op且仅第1/3楼渲染、第2楼消失；「只看楼主＋最新优先」→author=op&order=newest且第3楼在第1楼之前；「跳到楼层」只看楼主态填3→postNumber=3#target-floor定位第3楼，切回全部楼层填6→postNumber=6#target-floor且#post-6标题top≈29px视口内。②搜索页组合筛选：scope=discussion＋数论＋交流/新问题/证明尝试→0条；数论＋未分类→102命中（community=number-theory&kind=unlabeled）且点击结果进入/discussions/102；同调与同伦＋交流→「没有找到与「紧性」对应的公开内容。」空态；四类筛选URL参数正确。两段全程console 0 error/0 warning。未提交/推送/部署，不升级整卡。
+- 账号页GUI闭环（2026-12-03，Playwright MCP真实浏览器真实点击，HX虚拟读者身份，非DOM激活/API调用）：/account中心枢纽五区块真实渲染（我的内容/消息与反馈/资料与账号/外观与隐私/最近阅读，@hx-reader邮箱已验证）；/account/posts我的发表含回复区、/account/profile含简介、/account/reputation显示「公开等级是「普通」。净分10，只有你和有权限的站务能看到理由。」及「还没有风评记录。」、/account/notifications四页签（全部/回复/提及/审核）均真实渲染。交互控件：外观下拉真实选「暗色」→「外观已保存到本浏览器。」且保持暗色；「在页头隐藏昵称和未读数」勾选→页头昵称链接改显「我的」，取消勾选→恢复「HX虚拟读者」（演示环境中性状态已还原）；「清空最近阅读」真实点击→区域变「当前会话还没有阅读记录。」（此前含紧性假设讨论第1楼条目）。全程console 0 error/0 warning（favicon.ico 404为既有装饰项）。未提交/推送/部署，不升级整卡。
+- 账号导出GUI探针（2026-12-03，Playwright MCP真实点击，非DOM激活/API调用）：/account/news真实渲染为纯投稿表单（标题/摘要/正文/来源名称/来源地址/提交给编辑，「稿件先进入编辑草稿，不会直接出现在首页。」），无待审稿列表或导出控件；本人新闻待审稿导出位于/account/export的JSON分区（original_news_drafts），页面能力说明与account_export.py逐条一致（仅含本人非重复投稿回执、目前仍为版本1的待审稿；新投稿核对内容摘要、旧投稿标为未核验；附件打包≤100个/合计20MiB）。真实GUI填密码点「下载当前账号的数据」→HTTP 500：HX合成身份password_hash为'disabled-no-password-login'哨兵（演示脚本刻意无口令），_password_ok仅识别scrypt$与salt$digest两种格式、未知格式直接`salt, digest = stored.split("$", 1)`解包抛ValueError（服务日志traceback实证），登录等共用路径同样不设防；产品数据哈希均经hash_password/pilot_mail生成、正常数据流不可达该500，判定为防御性加固缺口（低严重度），非HX合成身份或演示脚本缺陷。writes.py现由W19实施代理持唯一写权且该函数不在其范围，本批不修、登记待后续硬化批次；故W31本人新闻待审稿导出GUI下载在HX因无口令身份不可完成，FW工作区TestClient证据仍为历史依据，不记GUI通过。另：traceback显示行号与当前磁盘行号不符为服务在跑已加载副本＋磁盘正被W19代理改写的linecache取源码现象，非产品缺陷。未提交/推送/部署，不升级整卡。
+- 数学编辑GUI闭环（2026-12-03，Playwright MCP真实浏览器真实点击，非DOM激活/API调用）：compose页工具栏完整渲染（公式▾含行内/块级/分数/根号/积分/矩阵/分段函数/多行对齐/数学键盘九模板，源码编辑/有限可视编辑/整篇预览）；真实点击「行内」模板→源码插入\\(\\)且渲染预览同步出现；正文真实填入行内\\(x^2 + y^2 = 1\\)与块级$$\\sum_{n=1}^{\\infty}\\frac{1}{n^2}=\\frac{\\pi^2}{6}$$→实时预览KaTeX渲染2节点（含1个display，带查看源码/复制LaTeX控件）；真实点击「数学键盘」→MathLive math-field面板可见（插入行内公式/插入块级公式/关闭三按钮），math-field真实键盘输入x^2+y^2→真实点击「插入行内公式」→源码尾部追加\\(x^2+y^2\\)、预览KaTeX节点2→3；真实点击「关闭」→面板hidden（display:none）；正文清空→草稿sourceMarkdown=""中性还原、未点提交主题、未发表任何内容；全程console 0 error/0 warning。补齐HV历史缺口（MathLive输入未验成），本批仅HX合成环境，不升级整卡，未提交/推送/部署。
+- 问题档案GUI闭环（2026-12-03，Playwright MCP真实浏览器真实点击，非DOM激活/API调用）：首页→开放问题→/problems问题列表（PROBLEM INDEX/问题列表/公开档案，Q-A与Q-B两条均带编号、标题与「当前状态待核验」）→真实点击「Q-A的有限域特例」→/problems/Q-B详情（面包屑开放问题/问题详情、本页目录01问题陈述/02假设/↗来源/◷时间线四个锚点导航、问题陈述区「只考虑有限域上的对应陈述。核验这个特例不会把原题标成已解决。」与「查看陈述源码」控件、假设「有限域」、来源列表「特例说明，第1节」、时间线E2·2025-06形式化核验已接纳与E3·2025-06-18撤回已接纳且「更正或撤回事件：E2」跨事件引用、侧栏问题信息编号Q-B/当前状态待核验/「状态以已记录的证据和核验为准。」）→真实点击「查看陈述源码」→源码展开显示→真实点击「特例说明」来源→/sources/source-02?fromProblem=Q-B（h1特例说明、第1节、来源说明未提供、来源地址/sources/source-02、返回问题Q-B）→真实点击「返回问题Q-B」回程；E3来源「撤回E2的依据」真实点击同样进入source-02?fromProblem=Q-B；全程console 0 error/0 warning。问题档案浏览/定位、证据时间线、跨事件引用与来源互链真实点击全通；Q-A主档案详情在本轮阅读路径GUI已闭环（h1紧性条件下的数论极值、来源与讨论互链）。不升级整卡，未提交/推送/部署。
+- ⑤发布准备只读核查关闭（2026-12-03）：只读代理已返回并关闭，全程未写任何文件、未跑测试、未重启或触碰任何进程/服务（未动HX 127.0.0.10:18976、v6/v7、HS/HV/HW、HQ），未读凭据/密钥/staging.env/真实学生数据，git仅status/log/ls-files等只读命令、未访问GitHub远端。逐卡结论：W32合成库专项（SQLite 38/合成PG 4/相关组合66或74 passed+1 warning）留证充分但仅合成库、未部署，demo-two-path-record等关键证据件untracked；W34 node01 100人90秒混合压测p95读224/登录468/回复178ms、6秒集中登录p95 9.67s在账，本机Windows 20并发p95 618–655ms可重跑，BP/CF优化代码在脏树未提交，「服务降级」无独立本地方案文档；W35 community-web无LICENSE、pyproject.toml（hatchling）+uv.lock已具雏形但无wheel/sdist打包发布验证、498件演示证据与合成脚本混放docs/tuesday-demo待清分；W36本机HEAD多次游移至9b15887e、gh仍exit1/HTTP401、无Dockerfile/一键预发布产物、持续运行依赖linger/系统服务（共享账号未启用）、大量M+约150件untracked；W37 ops/rollback_rehearsal.py与rollback-boundaries.md核实rollback_ready=False属实，HH/HI证明恢复快照重曝已撤内容、旧版读升级库泄露，风险有记录未解决、recovery.md明示正式演练需独立论坛与预发布环境。三层.gitignore白名单模式齐全、本机无staging.env（属node01部署方0600维护）、git status无未跟踪凭据文件、open_problem_db/pilot/.env与_scratch证书均已被忽略。账实不符点（证据在盘、账上无据）登记待有写权车道提交；需服务器侧与负责人决策事项保持待验，不做本地代行。GitHub只读对齐本轮如实记录：gh HTTP 401、origin https://github.com/WZAwza050801/math-community-platform.git 未变。不升级整卡，未提交/推送/部署。
+- 编辑器工具栏GUI补验（2026-12-03，Playwright MCP真实浏览器真实点击，非DOM激活/API调用）：compose页正文源码真实键盘填入「测试文字」→Ctrl+A全选→真实点击粗体/斜体/下划线/删除线依次包裹（**测试文字**→*测试文字*→[u]*测试文字*[/u]→~~[u]*测试文字*[/u]~~，每步选择态刷新后包裹正确）；空正文点「链接」→光标处插入[](https://)；「媒体」菜单真实展开（图片外链/视频/B站/音频四按钮）→图片外链插入![图片]()（叠加于链接占位选择态）、视频[video][/video]、B站[bili][/bili]、音频[audio][/audio]；「表情」菜单真实打开→manifest动态加载两组（圆规猫9项：打招呼/大笑/思考/惊讶/赞同/困了/害羞/庆祝/证明完成＋证明小怪兽分组）与素材声明「原创素材：OpenAI imagegen 生成，数学社区整理（2026）」→真实点击「圆规猫：赞同」→源码插入:emoji[compass-cat-approve]:且预览img渲染/static/emoji/compass-cat-approve.png；「引用楼层」菜单真实打开→真实粘贴http://127.0.0.10:18976/discussions/102?postNumber=3→真实点击「插入引用」→核对原楼（post-window）后源码插入:floor[102:3:1]:且状态「已插入引用。」；全程console 0 error/0 warning；正文清空后草稿中性（compose/reply两草稿键均无正文、pendingMath null）、未提交主题。格式▾（字号/文字颜色两选择）与全部模板已在快照确认渲染。不升级整卡，未提交/推送/部署。
+- W19待审回复退回：只读复核现状已完成（posts.state无CHECK约束、reply_review_actions唯一索引与必填列校验允许加action TEXT列、staff_replies.html仅通过表单、作者侧posts.html与_pending_reply_attachment按p.state='pending'把关、主题退回先例_revise/STATE_LABELS）；五文件最小范围已登记实施代理唯一写权（db.py仅reply_review_actions加action列ALTER、writes.py退回/重投/作者理由投影/附件状态扩展、staff_replies.html退回表单、posts.html理由与重投表单、test_pending_reply_review.py扩展回归）；硬约束：不改公开计数/活动、不发公开通知、保留原稿附件引用、批准对已退回行upsert保持post_id UNIQUE、既有测试全保持通过；实施已完成并交回释放（2026-12-03）；P2/P3修复与GUI闭环、独立审查见下方关闭条目。
+- 新闻链路GUI闭环（Playwright MCP真实浏览器真实点击，非DOM激活/API调用）：首页点击「学院简讯：数论讨论进入第三楼」→/news/news-demo-01（h1、作者江禾/来源学院数学通讯（合成）/归档2026-11-20/本站发布、查看原始来源/查看相关问题Q-A/进入讨论第3楼/返回新闻）→点击「进入讨论第3楼」→/discussions/102#post-3（#post-3 top16视口内）→返回详情点「返回新闻」→/news列表（全部2条、按日期今天/本周/本月筛选、按内容类型全部/编辑选编/自动收录预印本、按日归档2026-11-20与2026-11-18）→点击2026-11-20归档→1条正确→编辑选编→1条→自动收录预印本→0条且显示「这段时间暂无公开新闻。」空态与「查看全部」返回→详情点「查看相关问题Q-A」→/problems/Q-A（h1紧性条件下的数论极值、来源与讨论互链）→详情点「查看原始来源」→/sources/source-01（h1合成讲义：紧性假设笔记、查看关联问题Q-A、查看相关讨论第3楼）→点击第3楼→/discussions/102?postNumber=3#post-3（top16视口内）；全程console 0 error/0 warning。
+- 搜索GUI闭环（Playwright MCP真实浏览器真实点击）：首页搜索框真实填入「紧性」点搜索→/search?scope=all&q=紧性返回2条（问题「紧性条件下的数论极值」+讨论「紧性假设是否还能省去」，类型标签正确）；范围改「讨论」再搜→仅1条讨论102（URL带scope=discussion&kind=all）；范围改「问题」再搜→仅1条问题Q-A（scope=problem）；搜索页含关键词/范围（全部/讨论/问题/新闻/专题）/讨论专题（全部/数论/同调与同伦/数学写作与讨论/空专题）/主题类型（全部/交流/证明尝试/新问题/未分类）控件与「选择专题或主题类型时仅搜索讨论」提示，无更多分页提示正常；console 0 error/0 warning。
+- 首页→专题目录→讨论列表GUI闭环（Playwright MCP真实浏览器真实点击，非DOM激活/API调用）：首页点「栏目」展开手机栏目导航（数学新闻/专题/最新讨论）→点「专题」→/communities专题目录（三组四专题：代数与数论·数论公开主题13、几何与拓扑·同调与同伦1、数学交流·数学写作与讨论0、研讨·空专题0，各带描述与计数）→点「数论」→/communities/number-theory（公开主题13·当前条件命中13，关注专题/发表主题/最新/最近活动链接、主题类型与研究贡献两组筛选与说明、置顶「数论讨论：计数与高度」+12条讨论列表+「没有更多了」）→点「紧性假设是否还能省去」→/discussions/102?window=1分段阅读视图（查看全部楼层/只看楼主、顺序从早到晚/最新优先、首段/上一段/下一段/最新楼与跳到楼层控件；第3楼两处KaTeX公式渲染、无法渲染的\badcommand{x}保留源码、金额$100与代码card_uid不误判、Q-A与来源互链、附件PNG与PDF下载链接）；全程console唯一错误为favicon.ico 404（装饰项）。
+- W19待审回复退回GUI闭环与P2/P3修复关闭（2026-12-03）：实施代理五文件已交回并释放写权（db.py仅reply_review_actions加action TEXT列ALTER；writes.py仅_return_pending_reply与API/Web退回路由、_approve_pending_reply对已退回行upsert、_resubmit_reply与API/Web重投路由、_my_posts回复投影退回理由、pendingAttachments查询扩('pending','returned')、_pending_reply_attachment状态扩、STATE_LABELS加'returned':'已退回'、退回私信正文常量；staff_replies.html退回表单；posts.html已退回理由＋重投表单；test_pending_reply_review.py扩展回归）。独立只读审查发现并复现P2（第二轮退回HTTP 500：event_key不带版本与UNIQUE(user_id,event_key)冲突，服务日志sqlite3.IntegrityError）与P3（退回通知未归类reply_review、通知箱跳转错向）；修复为writes.py event_key版本化review-reply-return:{post_id}:{expected+1}＋_is_reply_review_notification正则扩展，新增2项回归，协调复跑24 passed/1 warning/54.66秒（修复前22 passed）。GUI闭环（Playwright MCP真实浏览器真实点击，非DOM激活/API调用）：读者发回复→/account/posts「回复已提交，等待审核」→站务/staff/replies待审→填退回理由「退回并告知作者」→作者「已退回。退回理由…」→修改并重新提交→待审v3→站务填审核理由通过→读者可见第2楼＋楼层链接；修复后复验：第二轮退回不再500、作者第二轮理由正确显示、通知箱两条退回通知均「查看我的回复」→/account/posts#my-replies；全程console 0 error/0 warning。验收环境为18977独立变体服务（仓外启动器以importlib加载当前工作树代码，验收后已停）；常驻18976旧代码服务全程未触碰——其进程启动于2026-12-02 23:53早于修复时刻，模板热载但路由冻结致W19路由404，如实记录为旧基线。gh只读仍HTTP 401、origin未变、HEAD 9b15887。不升级整卡，未提交/推送/部署。
+- W22负反馈GUI真实点击闭环（2026-12-03，Playwright MCP真实浏览器真实点击，HX虚拟读者/作者双身份，非DOM激活/API调用；负反馈映射W19/W22）：未登录态每楼显示「负反馈 0 · 仅表达阅读反馈，不扣分、不触发处罚，也不判定数学结论。」＋「登录后可以提交负反馈」入口，与赞同、举报三入口并列独立。读者身份第1楼：真实点击「负反馈」→0→1、状态「你已提交负反馈」、其他楼层不受影响；重复点击仍1（幂等）；真实点击「赞同这一楼」→赞同0→1且负反馈仍1（并存独立）；真实点击「撤回负反馈」→1→0、赞同仍1；再设恢复1。切作者身份：公共计数负反馈1/赞同1保留、作者本人状态均「尚未」（账号隔离）；作者真实点击「负反馈」→公开1→2、作者「已提交」、赞同仍1；切回读者：公开2、读者「已提交」、赞同1「已赞同」（换号双向隔离、本人状态保留）；读者「撤回负反馈」→公开2→1（仅撤自己的、作者那份保留）；读者「取消赞同」→赞同1→0、负反馈公开仍1（完全独立）。风评账本双身份均「公开等级是「普通」。净分10…」「还没有风评记录。」且页面无「负反馈」字样（反馈不入风评账本）；全程console 0 error/0 warning。未用取消赞同/举报/风评扣分冒充点踩。不升级整卡，未提交/推送/部署。
+- 演示流程与离线回退12-03续补（2026-12-03）：hx-evidence.md「5–8分钟演示及离线回退」节已在12-02旧版（DOM证据）后追加12-03续补——建议7分钟流程全部为本轮真实点击GUI闭环路径（价值与入口1.5分钟：首页→专题→数论→102分段阅读；阅读与知识导航2分钟：新闻→第3楼→Q-A→source-01回程＋问题档案Q-B四锚点/时间线跨事件引用/来源互链＋搜索组合筛选；数学编辑1.5分钟：公式九模板/KaTeX实时预览/MathLive回写/工具栏；账号与治理1.5分钟：/account五区块外观隐私＋W19站务退回重投全链＋W22负反馈双身份隔离；待验条件与问答0.5分钟弹性至8分钟），并如实记录环境提醒（常驻18976为旧代码进程、W19路由冻结404，正式演示含W19需重建当前代码服务核版本）与离线回退（20页PDF指纹＋assets三张哈希PNG＋frozen-demo v2/v4与各record；不重建PDF）。旧版流程文字保留为历史。
+
+- 新闻列表筛选与站务发布撤下、会员投稿GUI闭环12-03补验（Playwright MCP真实浏览器真实点击，非DOM激活/API调用；18976常驻服务，路由为旧代码基线但新闻模块未改动，Jinja模板热载、sqlite数据热写）：①新闻列表筛选补验——/news?period=all&kind=editor两编辑稿均在列（合成库无arxiv-前缀稿，editor=非arxiv正确）、kind=papers 0条「这段时间暂无公开新闻。」空态＋「查看全部」返回2条、period=day与period=week与period=month均为0条空态（今天为2026-12-03、两条发布于2026-11）、按日归档2026-11-20精确1条、日期+类型组合（date=2026-11-20&kind=papers）0条空态、日期输入框max=2026-12-03钳制未来日期；分页/游标守卫：cursor=bogus→409「操作未完成·刷新列表」、period=bogus→422「请选择全部、今天、本周或本月。」；②W27站务闭环——/staff/news?state=draft草稿1篇→打开news-draft（标题/摘要/正文/来源为空，即「缺来源时不能发布」fixture）→草稿行「发布」负路径HTTP 422＋「发布前请补全来源名称和有效链接。」→编辑表单真实填写标题「待编草稿不公开（HX合成验收补源）」/摘要/正文/来源名称HX合成来源/原始链接/sources/source-01→「保存草稿」notice=saved新id news-ac5b47（422后无newsId保存即新建，草稿2篇）→「预览」稿件预览区（标题/来源/摘要/正文/查看原始来源）→「发布」notice=published已发布3篇→公开面/news全部3条新稿在列→新稿详情（归档2026-12-03/查看原始来源/返回新闻）→站务已发布列表「撤下」notice=withdrawn已撤下2篇（与WITHDRAWN-SECRET-TITLE并列）→公开详情404「这项内容现在不可用」→/news回到2条且2026-12-03归档标题消失；已撤下列表按标题查找「HX合成验收」→q=参数URL、1篇命中、哨兵标题不泄漏；③W28会员投稿闭环——切读者身份/account/news投稿表单（标题/摘要/正文/来源名称/来源地址，说明「稿件先进入编辑草稿，不会直接出现在首页。」）→真实填写提交→回执「已进入编辑草稿，还没有公开。」→读者身份访问/staff/news被302至/login?next=/staff/news（站务路由权限守卫）→切站务/staff/news?state=draft草稿2篇含「HX会员投稿：合成短讯」→行「发布」notice=published→公开面/news全部3条新稿在列；全程console 0 error/0 warning（新稿发布/撤下后各访问路径均0/0）。不升级整卡，未提交/推送/部署。
+- 问题档案GUI补验12-03（Playwright MCP真实浏览器真实点击，18976常驻服务，非DOM激活/API调用）：Q-A详情（五锚点01问题陈述/02假设/↗来源/◷时间线/↗相关讨论、E1作者主张已提交待核验/E2形式化核验已接纳/E3撤回已接纳且「更正或撤回事件：E2」跨事件引用、「作者在第3楼的公开讲解」/「特例说明」/「撤回E2的依据」三条来源、侧栏问题信息编号Q-A/当前状态待核验）→「查看陈述源码」真实点击展开显示源码、再点收起隐藏；侧栏「查看相关讨论第3楼」→/discussions/102?postNumber=3#post-3 top16视口内；别名解析：/problems/Q-OLD→302至/problems/Q-A（别名表）；不存在编号/problems/Q-ZZ→404「这项内容现在不可用」；来源回程：/sources/source-01?fromProblem=Q-A（第2节/来源地址/返回问题Q-A）→真实点击返回Q-A；跨档案来源访问守卫：/sources/source-02?fromProblem=Q-A→回程仍「返回问题Q-A」且「来源关联问题：Q-B」如实展示归属；全程console 0 error/0 warning。不升级整卡，未提交/推送/部署。
+- 通知内跳转GUI闭环12-03（Playwright MCP真实浏览器真实点击，18976常驻服务，非DOM激活/API调用）：读者在105（同调与同伦，reply_premod=1）真实填写含$H_1(X;\mathbb{Z}/p)$公式回复→回执「回复已提交，等待审核」→站务/staff/replies真实点击「通过并公开」→读者/account/notifications出现「你的回复已通过审核。 · 未读」→真实点击「标为已读并打开」→/account/posts#my-replies（第3楼已公开＋「查看楼层」）→真实点击→/discussions/105?postNumber=3#post-3（h2「第3楼」top≈229px视口内、1个KaTeX节点）→通知页回查已转「已读」；全程console 0 error/0 warning。补齐HV「通知内跳转未验成」历史缺口；审核动作跑在18976旧基线（W19退回修复前），通知/跳转/已读链路与当前工作树一致（磁盘_approve_pending_reply通知发射行已核对）。不升级整卡，未提交/推送/部署。
+- 密码重认证防御性加固关闭12-03（低严重度，登记于账号导出GUI探针）：_password_ok对未知哈希格式（如HX哨兵'disabled-no-password-login'，无$分隔符）此前split解包ValueError致HTTP 500；现仅在该分支fail-closed——stored.split("$",1)包try/except ValueError返回False，scrypt$前缀与旧式salt$digest正反路径逐字不变；新增tests/test_password_ok.py三组定向回归（scrypt正反、旧式salt$digest正反、哨兵与空串/无分隔符/裸$等畸形格式全False）3 passed/16.50s。writes.py本批唯一写权仅该函数hunk（W19五文件已交回释放后无注册写者，协调自登并即释放）。GUI导出下载负路径复验闭环12-03：按18977同模式建18978当前代码变体（仓外临时启动器、importlib加载当前工作树含修复、全新临时合成库，验收后已停，未留仓库）——/hx-demo/as/reader→/account/export真实填错密码→点击「下载当前账号的数据」→HTTP 401＋「密码不正确，请重新输入。」优雅失败（18976旧基线同路径实测为500，对照见控制台日志）；console仅favicon.ico 404与预期401负路径条目，无产品错误。W31本人新闻待审稿导出GUI下载正路径（正确口令的真实下载）仍待验，FW TestClient证据为历史依据。未提交/推送/部署。
+
+- 治理链GUI闭环12-03（W24/W25，Playwright MCP真实浏览器真实点击，18976常驻服务，非DOM激活/API调用；举报/裁决/申诉路由在进程启动时已存在、当前脏树git diff无涉链路——writes.py仅_my_report_receipts为上下文行）：读者在105（同调与同伦）第1楼真实提交举报（规则abuse、说明真实填写）→回执/account/reports/rep-49066635「举报已受理」→站务/staff/moderation（举报人hx-reader、被举报人lin-an、规则abuse）真实填处理理由＋勾选「限制发表讨论」→「确认成立并记录风评」→待处理队列清空、decisions新增dec-225d7b4c（-3、restriction posting、无截止）、账本-3 'decision'；被处罚人为合成夹具账号lin-an（以合成口令真实登录，非身份切换）：风评「观察」净分7＋「发表限制生效中；无预设截止时间。」＋通知「有一条与你相关的处理结果。 · 未读」→真实填写回复并点发表→HTTP 403「当前账号被限制发表讨论，请在风评页面查看处理结果或提出申诉。」且表单内容保留→提交申诉「该楼内容为正常数学讨论，请求复核撤销处理。」→「待复核」；原处理站务打开申诉表单fieldset disabled＋「原处理人不能复核这件申诉，请由另一名站务处理。」（回避生效）→另一站务（沈一事以合成口令真实登录）填复核理由→「撤销原决定」→两队列清空、appeals apl-dec-225d7b4c closed/reverse、decisions.appeal_state='reversed'、账本+3 'reversal'净归零；被处罚人回查：风评「普通」净分10＋条目「申诉 已撤销原决定」＋复核理由展示＋「本条发表限制已结束」＋通知「申诉复核有了结果。」→真实重发回复→「回复已提交，等待审核」（premod=1，发布限制已解除，非403）。全程console 0 error/0 warning。不升级整卡，未提交/推送/部署。
+
+- 公开面引用跳转与撤下/恢复GUI闭环12-03（W20/W22，Playwright MCP真实浏览器真实点击，18976常驻服务，非DOM激活/API调用）：W20——读者在105真实填写含:floor[105:1:1]:楼层引用的回复发表→「回复已提交，等待审核」→站务/staff/replies填审核理由「通过并公开」→公开面第5楼渲染引用链接（「引用 林安 · 2026-11-24T07:00:00Z · 第 1 楼：这是公开的开篇。」，href=/discussions/105?postNumber=1#post-1）→真实点击→#post-1 top=16px视口内；W22——站务/staff/discussions/105真实填撤下理由→「撤下主题」→「主题已撤下，公开页面不可访问。」→读者身份/discussions/105→404「这项内容现在不可用」且/communities/homotopy列表标题消失→站务填恢复理由→「恢复主题」→「可回复 · 版本 5」、操作记录撤下/恢复两条→读者/communities/homotopy标题回来、/discussions/105正常打开；全程console 0 error/0 warning（404负路径条目为预期）。不升级整卡，未提交/推送/部署。
+
+- 首页入口与问题搜索点击补验12-03（W04/W14，Playwright MCP真实浏览器真实点击，18976常驻服务，非DOM激活/API调用）：首页「栏目」手机导航「最新讨论」→/discussions?sort=new列表（102/105/101/112多主题按发表时间）→点「紧性假设是否还能省去」→/discussions/102?window=1正常打开；首页搜索范围选「问题」真实填「紧性」→/search?scope=problem&q=紧性命中「紧性条件下的数论极值」（问题标签、没有更多了）→真实点击→/problems/Q-A档案正常打开；全程console 0 error/0 warning。不升级整卡，未提交/推送/部署。
+
+- 专题真实投稿→审核→公开GUI闭环12-03（W18，Playwright MCP真实浏览器真实点击，18976常驻服务，非DOM激活/API调用）：读者在数论专题点「在这个专题发表主题」→/communities/number-theory/compose真实键盘填标题「新问题：二次剩余加权和的符号分布」、主题类型选「新问题」、正文源码含勒让德符号与$$S(p)=…$$显示公式→「提交主题」→/account/posts?message=主题已提交回执「新问题：二次剩余加权和的符号分布 · 新问题，待审」→切站务/staff/topics见主题117待审（正文KaTeX完整渲染，「未审主题不入榜」）→真实填审核理由→「通过」→队列消失→切读者/communities/number-theory列表出现该主题→真实点击→/discussions/117?window=1公开面正常（第1楼 · HX虚拟读者 · 楼主 · 2026-12-02 19:10:48 UTC、公式渲染、回复讨论/收藏讨论入口齐）→通知「主题审核有了结果。」（未读）→「查看我的投稿」显示「新问题，已公开」；全程console 0 error/0 warning。不升级整卡，未提交/推送/部署。
+
+- 附件公开面一致性GUI闭环12-03（W21，Playwright MCP真实浏览器真实点击，18976常驻服务，非DOM激活/API调用）：主题117回复页真实点「添加图片或附件」→文件选择器真实选择本地337字节「附件样例-小素数验证.md」→「附件已上传，可插入正文；发表时会一起提交。」→真实点「插入正文」→回复源码插入[附件样例-小素数验证.md](/api/v1/attachments/file-e3f870f9c54af857e5a7b7d5a583d42e/content)、预览渲染链接（草稿态/me/file-drafts/…/content）→真实点「发表回复」→跳转/discussions/117?postNumber=2#post-2第2楼公开面正文内链接＋「查看附件：附件样例-小素数验证.md」→作者身份真实点击下载→Playwright落盘337字节、SHA-256 16c07d78c4c541a56934a0cf568c8e851dd36b6532df7fd7e3ed74e605b03b5b与上传原件逐字节一致→切站务身份同样可见第2楼附件链接并真实点击下载→同哈希（非作者也可公开取得）；作者本人回复直接公开（未出现「等待审核」回执，与105读者回复预审路径不同，如实记录）；全程console 0 error/0 warning。不升级整卡，未提交/推送/部署。
+
+- 最新独立审查：模型75/75（221.2794ms）、控制器69/69（647.8867ms）通过，但加载真实editor-draft.js的内存存储探针（38.9239ms）确认P2：单叶IME候选因新增结构被拒绝后，模型/textarea回滚，草稿仍保存中间态。已将两文件唯一写权交回原实施代理并发出修复任务，仅editor-visual.js及test_editor_visual.cjs，补回滚通知与真实草稿集成回归；尚无修复交付。compose/reply两模板CSS缓存、有限支持说明及无障碍名称小改已完成释放，独立静态核对兼容；本批不记真实IME/GUI通过。
+- 图片修复两文件已最终交回释放：原实施P2定向87 passed/110 deselected（6.66秒），完整附件197 passed/1既有warning（29.73秒），差异空白检查exit0。PNG/APNG逐流zlib边界/预算、GIF有界LZW/EOI、WebP静态及ANMF独立帧exact无损规范化、受限8位RGB(A) ICC转sRGB已落地；原独立审查代理已恢复核验，尚无独立结论。动画/16位/灰度/调色板/CMYK ICC、冲突颜色声明等保守422，无raw回退；JPEG仍有损，WebP输出超过20MiB返回413。下方83/193或无交付仅此前阶段。
+- 阅读GUI：独立阅读页直接导航已证实的新闻详情URL成功，实际读到Q-A、source-01及讨论102第3楼链接。详情“进入讨论第3楼”高层点击超时后新快照仍为详情，受控标签页无预期变化且用户标签为空；首页入口也尚未通过。直接导航不替代入口点击验收，两个旧回复草稿未动。
+- W19待审回复退回只读定位已完成：当前仅pending→published通过，无回复自身退回及作者理由展示。最小候选为writes.py、db.py、staff_replies.html、posts.html与test_pending_reply_review.py；尚未授予实施写权，不代表已有主题退回路径失效。贡献筛选五文件仍由原代理独占实施，尚无交付；未重启服务或重建PDF。
+
+- controller四文件已交回释放：实施共享Node22.23.2控制器69/69（806.86ms）、Python非浏览器6项（3.12秒）及合成隔离表单/模板5项（11.54秒）通过；JS语法及四文件差异空白检查通过。独立只读审查已安排，尚无本批GUI/真实IME结果。支持标题/单层格式的单个text叶；公式raw atom、换行及复杂结构只读，完整叶删除、跨叶及结构变化拒绝，完整无损双模式仍未完成。协调另登记compose.html/reply.html仅静态说明、无障碍名称与CSS缓存查询小改。
+- 续接只读版本重核：HEAD=56f43f6052f108673f50c6b9d713b8f94b8920a5，gh repo view仍exit1/HTTP401 Bad credentials；远端未对齐，服务器未验，下方10d74a7为此前时点。四台账差异空白检查通过（仅LF→CRLF提示），后续增量另检；未重启/重建PDF/提交/推送/部署。
+
+- 续记：恢复SMTP修复独立源码与测试逻辑复核已完成，未发现确定P1/P2，原同步等待SMTP的P2关闭；本次独立审查未执行测试，13/77仍仅原实施批结果。后台投递为进程内任务，真实邮件/身份、客户端时序及全部负载差异另验。图片原代理已重新登记仅file_uploads.py与test_file_uploads.py实施：PNG/APNG严格压缩流边界和展开预算、GIF有界LZW与EOI后载荷拒绝/清尾、WebP独立帧无损规范重编码；受支持静态8位RGB(A)有效ICC先转sRGB，无法保留颜色/动画/位深语义则422。本批尚无交付或新测试结果，旧110项不覆盖两P2。
+- 专题贡献筛选已登记独立代理五文件实施：read_api.py专题读模型、main.py专题API/网页上下文、community.html、test_research_contributions.py、docs/research-contributions.md。五类researchContributionKind与kind取交集，置顶/普通列表分页前统一公开过滤及去重，新增独立命中数与游标签名，链接保条件且模板设能力门禁；不扩schema/投稿或全站讨论。本批尚无交付/GUI结果，现有HX进程未重启，新Python代码不自动加载。两个回复草稿继续保留。
+
+- 最新只读版本查询：HEAD=10d74a7a5a9e8703d605b7fcf485792d1f615ccf，gh repo view退出1/HTTP401 Bad credentials；远端未对齐，服务器未验。并行L188提交不代表HX工作树增量已提交；下方0f458fd为此前实测，未重建PDF/重启/提交/推送/部署。
+- 最新交回及审查：source-leaves-v1模型独立只读审查未发现确定P1/P2，共享Node22.23.2独立75/75及18个纯内存边界样例通过，未改文件。controller已登记原方案代理四文件实施（editor-visual.js、test_editor_visual.cjs、editor-workspace.css、editor_math.html），协调暂停该模板写入，尚无本批交付。恢复SMTP修复两文件已交回释放；代理专项13 passed/40 deselected/20.22秒及四入口77 passed/1既有warning/155.33秒，证明API/HTML完整202先发送、SMTP仍阻塞、原连接已close且令牌commit、独立连接可取写锁，异常脱敏；独立复核中。进程内投递非持久，不代表真实邮件或消除全部时序差异。
+- 图片独立审查确认2项P2、未发现确定P1：PNG IDAT zlib结束后、GIF LZW结束后子块及WebP VP8/VP8L码流后私有尾随仍被保留；移除有效线性RGB ICC未做色彩转换，灰128应管理显示188却仍128。原110项为代理交回结果，不覆盖这些缺口；已交原代理只读拟定可靠边界清理/拒绝及色彩转换/拒绝方案，尚未重新授予图片写权，不记清理与显示保真通过。下方“审查中/尚未实施”均保留此前时点。
+
+- 窄屏输入/预览闭环续记：390×844在原24个UTF-16单位纯文本可视面真实输入“窄屏”，成为26单位；整篇预览异步生成并显示新增文字，返回可视后原文/焦点/26–26选区保留，Ctrl+z恢复原24单位及24–24。随后恢复名义1280×720，页面报告innerWidth1281、innerHeight720，原文/焦点/24–24保持且无整页横向溢出。102未发表，117未动；截图图像输入被省略，仅交互和几何通过，不记视觉。下方“有限纯文本窄屏输入预览完全未验”为此前时点；真IME、全格式/附件/MathLive窄屏同批闭环、reset实景、原生提交及完整双向无损仍缺。
+- 并行交回与下一批：模型两文件已释放，代理共享Node22.23.2最终75/75（原39+新36；续接364.7739ms）、语法及新增差异空白检查通过；图片两文件已释放，代理最终110 passed/1既有warning/52.90秒。两批均正独立只读审查，不能视为协调复跑或完整GUI。图片保守422包括非1方向多帧、需方向变换16位多通道PNG及GIF纯文本绘制扩展；JPEG质量95无色度抽样重编码并检误差。controller四文件只读方案已完成，实施尚未开始。恢复SMTP确定P2已按方案登记原代理仅writes.py与test_account_recovery.py实施：commit/close后安排BackgroundTasks，API/HTML完整202先发送、后台投递；专项使用阻塞SMTP及最外层ASGI事件，不以TestClient总耗时判断。该修复尚无结果，进程内任务不保证持久投递，也不声称消除全部时间侧信道。
+- 最近实际版本续记：git为0f458fdde3d831245149a318cbe291fa1bcdea47，gh只读exit1/HTTP401 Bad credentials；本机、远端、服务器分开记录，远端仍未对齐。此前a40等为历史；未重建PDF、重启服务、提交、推送或部署。
+
+- 恢复最终验证与独立审查续记：五文件已交回释放，代理最终四指定入口65 passed/1既有警告（71.66秒），未访问真实SMTP。只读审查确认1项P2：只有可恢复账号在统一202前同步等待SMTP，仍可形成响应时间枚举差异；其余指定gate、摘要/用途、TTL/限频、原子改密/会话撤销及登录竞争路径未发现确定P1/P2。已让原实施代理只读提出响应后投递的最小修复方案，尚未重新授予写权。下方首轮60及“最终未返回/审查中”为此前时点历史；65项没有独立复跑，不代表真实投递或身份通过。
+
+- 390×844实际GUI补验：102纯文本可视面缩窄后原始24个UTF-16单位、焦点及24/24选区保持，页面无横向溢出。真实键盘切源码、Home插入临时`# `后全选形成0–26 backward选区；切可视进入只读保护，完整26单位源码保留且聚焦，返回源码仍为0–26 backward。Ctrl+z撤销标题标记恢复原24单位及插入前0/0选区，焦点仍在源码。102未发表，117未动；仅该窄屏保留与保护态反向选区路径通过，真IME、完整窄屏输入/预览闭环及完整双模式仍未验成。下方“逆向选区/窄屏完全未验”仅为此前时点历史。
+- 并行实施续记：账号恢复五文件已落盘，代理首轮四指定入口报告60 passed/1既有警告（64.56秒），新增边界断言后的最终复跑未返回，独立审查尚未完成。图片两文件已授权容器清理和静态方向归一化，非1方向多帧保守拒绝422 invalid_image，普通动画保留压缩帧与播放控制；细粒度模型两文件实施固定source-leaves-v1，controller尚未接入。图片及模型本批尚无完成测试结果，不升级整卡。
+- 最近实际版本查询为a40ea08efce5e8f26f905885f9a8303058d5195c，gh只读仍HTTP401；远端未对齐。此前版本均保留历史，本段未重建PDF、重启服务、提交、推送或部署。
+
+- 有限纯文本实际GUI闭环补记：102回复页后续真实Enter产生trusted keydown/click并切到可视面；源码/可视往返保留原文，可视输入A后源码Ctrl+z/Ctrl+y恢复24/25单位，可视全选删除后两次undo依次恢复25及原始24单位。整篇预览已生成，按钮改名曾使旧locator超时，新快照确认后Enter返回可视编辑；最新原文逐字一致24个UTF-16单位（中文/换行/emoji）、plaintext-only、编辑框聚焦且DOM选区24/24。102本机草稿未发表，117未操作；没有调用产品控制器代替GUI。早先切面失败保留历史，根因仍未知，只读事件诊断已完成、无确定新增修复依据；空文现场无BR，不独立证明bareBR分支。真IME、保护态逆向选区、异步reset实景、原生提交、窄屏可视及完整双模式仍待验/实现，七个既有浏览器用例未重跑。
+- 账号恢复最小设计只读完成：现表结构可复用，拟独立purpose/15分钟恢复码、持久限频、事务改密并删除全部旧session，保留登录插session时密码摘要重核；demo邮箱只展示verify，恢复门禁限定staging且demo关闭及邮件配置合格。已登记五文件范围准备实施，当前没有恢复测试或真实投递结果。三套卡静态核对另发现多格式图片元数据、贡献分类筛选、待审回复退回等缺口，按单写者分批推进；不升级整卡。
+- 版本历史补记：最近实际查询为132165e77530831ddf64829ffaef142b53c9b016，GitHub只读仍HTTP401，远端未对齐；下方bb391c1及各次提交保留为历史，L188提交不代表HX增量提交。本次GUI补记没有重跑历史35/39模型或38合成DOM测试，未重建PDF、提交、推送或部署。
+
+- 控制器交付后补验：独立只读复核未发现三项P2确定回归，核对11项新增测试与实现对应；38通过仍为修复代理执行证据。102实际回复页刷新后DOM确认editor-visual/inline-quote均为controller2，另五份资源为controller1，控制器按钮初始化；新合成正文24个UTF-16单位（中文、换行、emoji）填入并本机保存，未发表。可视按钮Enter及新鲜DOM/CUA点击均暂未改变源码模式，后续新观察仍源码按钮pressed，已回派只读事件路径诊断，不记可视GUI通过；117页未动。
+- 正文控制器交付与三项P2修复补记：实际调用路径核对后，异步消费者在落笔前重核正文、版本、选区方向和活动编辑面，不增加源码模型selection token。B首批已释放原范围，代理报告Node **27 passed（260.0254ms）**，非浏览器pytest **18 passed / 7 deselected / 1 warning（12.11秒）**，九脚本语法及diff检查通过；该Node使用本机Programs/nodejs路径，未推断为共享Node版本。独立审查提出单裸BR空文、保护态选区保存、同源码reset后旧引用响应三项P2，修复代理现已交回并释放三文件：修前 **32 passed / 6 failed**，修后 **38 passed / 0 failed / 0 skipped（241.7752ms）**，含原27及新增11；三文件语法与diff检查通过，新增文件no-index退出1为有差异且无空白错误。均为代理报告与合成DOM回归，协调已读修复代码，尚不能替代真实GUI/IME。细粒度标题/inline/math设计已完成但未实施，完整双模式仍未完成。
+- 缓存与导航补记：此前math_assets、mention_candidates、formula_live、image_upload、editor_draft五模板已更新对应变更脚本的查询版本，协调diff检查通过；本批另将editor_math中editor-visual与editor-inline-quote改为controller2。实际档案“返回讨论第3楼”经DOM/CUA到达 `/discussions/102?postNumber=3#post-3`，第3楼标题距视口顶约28.91px（720高）；保留此前Enter失败历史。回复链接Enter未出现预期页面，受控/用户标签联合检查无新页；新鲜DOM的e20经DOM/CUA激活后已进入102独立回复页，源码初始为空、控制器按钮完成初始化。117原草稿页未改动；修复后的编辑行为仍待验。
+- 版本再次实测：本批 `git log -1` 为 **bb391c1b70370b394271994cfc1987b558bcb118**；上一批efc2c6778551dc98bf3cd64c86f21afca92bcf27另作历史。`gh api repos/WZAwza050801/math-community-platform/commits/main --jq .sha` 实际退出1、HTTP401 Bad credentials，远端对齐仍未完成。未读/修复凭据，未操作L188或服务器，未提交/推送/部署；PDF不为控制器证据重建。
+
+- 统一历史选区补齐：协调新增模型 `setSelection({expectedVersion, selection})`，仅同步合法UTF-16选区，不改变正文版本、撤销/重做深度；后续正文事务记录用户实际编辑前的选区。共享Node22.23.2定向 **39 passed / 0 failed（386.2157ms）**，含原35项及新增4项，语法检查通过；覆盖redo保留、方向/冻结隔离、过期/非法边界拒绝、撤销选区及重入保护。B直接接入该API，未使用第二套选区历史。细粒度数学投影只读设计已完成但未实施；页面接入及实际GUI待验，完整双模式未完成。再次只读观察原回复页仍保留74字符与当前/待确认草稿提示，未刷新/恢复/删除或发表。
+
+- 源码模型独立复核：协调使用共享 `C:/DevToolchain/Node22/node.exe` **v22.23.2** 执行 `node --test --test-reporter=spec tests/test_editor_source_model.cjs`，**35 passed / 0 failed（356.9173ms）**；模型语法检查通过。代理此前使用v22.22.3，两次环境分开记录。两新增文件已释放；当前projection仅严格纯文本，遇可能语法整文保护，没有标题/inline/math可视编辑，不算完整双模式。B已登记唯一写入者接入正文控制器、有限可视编辑及全部正文写入的统一历史，后端与模型不在B范围。
+- 768×900键盘续验补记：新库117回复草稿完整74字符、textarea焦点和选区74/74保留；Enter一次打开整篇预览，后续新观察确认两公式及“尚未发表”，Enter返回源码后仍逐字一致、焦点及选区74/74。当前及待确认草稿保留，未发表、恢复或删除草稿；仅两个按钮键盘路径，不外推鼠标、通知、真实IME或视觉验收。
+- 本轮版本查询：本机 `7ea39ce3bfaaba742d21d1ef4b1e77063df9e8fc`；GitHub只读API再次返回HTTP401 Bad credentials，未取得远端提交。30b2208仍为最终PDF历史制报基线，不重建PDF；未操作L188、服务器或生产环境，未提交/推送/部署。
+
+- 最终展示交付补记：`docs/tuesday-demo/hx-presentation.pdf` 已完成，主报告16页（含封面）＋附录4页，共20页、1,227,707字节，SHA-256 `bfc0936126e397b3ab0d9a82cbdce52522985bdb4c8400ad3b887f016fa06ae2`。生成源40,989字节/`3f78987423bf0c5c7793e2e4820b58852bb6a9a6e669fdfde0e2437b2574903d`，证据说明12,523字节/`51fbd89812757d41b1ad54c74e8e7acee0e7cd632492eaf7353dd8196b184623`，三者均由协调独立核对；D已释放四目标。20页渲染、文本/嵌字/字形/几何及图片检查通过；官方pdf_qa.py实际退出1（缺PyMuPDF/fitz），替代检查为PASS_WITH_VISUAL_LIMITATION，逐页视觉未通过。负反馈统一映射W19/W22；旧指纹只作历史，不为新增键盘事实重建。
+- 键盘预览补记：当前新库117回复页在1440及360宽度，分别通过按钮Enter打开整篇预览、等待新观察确认两公式与“尚未发表”、再Enter返回源码；完整74字符保留，焦点回textarea，当前及待确认草稿保留。仅这两个按钮键盘路径，不外推鼠标、通知键盘、真实IME或完整视觉通过。完整双模式仍未实现；下一批仅新增 `editor-source-model.js` / `test_editor_source_model.cjs`，实现保留原文的范围事务基础，尚不算产品双模式完成。
+- 本次只读版本查询为 `806c48e39164640fa15053979931259cd55d14ed`（并行L188第六批/portable-v58文档）；最终PDF中的30b2208是制报时实测基线，下方各次版本记录保留为历史。未操作L188，HX增量未提交；远端此前401与服务器未验仍保留。
+
+- 版本复测补记：本次 `git log -1` 实测当前HEAD为 `30b220856c93ceb59cdc9891d2504756f2a4a133`（L188第五批接入/portable-v57文档提交）；`bc1454612d80ee1e00a263c184046ca85f0c796e` 为上一轮实测基线，`4273cc3` 为更早基线。并行L188提交不代表HX脏增量已提交；未操作L188文件。PDF上一版20页/1,227,588字节/`24397daa673a0bba5b17fd3a2b8c958ee290f806d395a849fbf8a6df7989b10d`已构建，正修订版本与W19/W22映射后重建；不把旧指纹写成最终版。
+
+- 最新实际 GUI 续验：仅重启自有 HX，加载本轮解析器与负反馈实现；新临时库主题117为「【HX合成续验】群的秩、引用与阅读反馈」，首楼时间 2026-12-02 02:52:49 UTC。实际预览及公开页均有语义 blockquote、两处有效公式，代码美元、金额和未知命令源码回退保留。下方旧117的三楼与通知记录属于已停止的旧临时库，不能与新117混用；强制停止未单独确认旧目录清理。
+- 扩窗最终修复仅改 `content-preview.js` 与 `test_editor_preview_position.py`，六个新增 VM 探针修前3失败/3通过；修后定向 **9 passed / 7 deselected / 1 warning（9.32秒）**，含六个VM及三个TestClient检查，未跑七个既有浏览器用例。新回复页实际1440→390→1440：**74字符逐字相同、焦点始终在textarea、390隐藏整个预览、回1440预览恢复且有两处公式**；未发表该回复，当前及待确认草稿保留。旧70字符失败保留为历史，不能替代此次结果；真实IME、原生键鼠与完整可视化双向无损仍未验成。
+- 独立负反馈实际页面 DOM 激活链路：0→1、重复保持1；赞同0→1时负反馈仍1；切作者公共计数各1、本人状态均未提交；切回读者本人状态均保留；撤回负反馈→0且赞同仍1、重复撤回仍0并返回 `?postNumber=1#post-1`；取消赞同→0。没有直接调用业务API；此处不记为原生鼠标/键盘或风评审计通过。此前47项及追加2项测试为历史专项，本次未重跑。
+- 本机HEAD已核对为 `bc1454612d80ee1e00a263c184046ca85f0c796e`，`4273cc3` 仅早期证据基线；脏增量与L188提交不得混作HX提交。新截图实际生成但模型图像输入仍被平台省略，完整视觉未通过。展示PDF由D仅在四个HX目标更新最终GUI事实；GitHub此前401仍未完成对齐，服务器本轮未验，未提交/推送/部署。
+
+- 引用块代码与定向回归完成：`textutil.py`/`test_editor_formatting.py` 增加最多128行的显式单层普通文本引用，保持扁平 `paragraph.inlines`、原 `sourceMarkdown` 和旧客户端可读标记，复杂容器保留原回退。格式专项 **29 passed / 1 warning（5.84秒）**；六文件关联公式、列表、表格、代码围栏、引用权限组合 **105 passed / 1 warning（43.10秒）**，为两次命令。旧HX尚未加载新解析器，不能据此记实际引用块GUI通过。实际读者已键盘发表主题117第3楼（两处公式）；70字符经1440→390→1440保留，但扩回桌面整篇预览仍隐藏，已分配JS与既有测试两文件补恢复通路，真实根因尚未确认。
+
+- 外观补验：`hx-shell.css` 的七组高优先级焦点选择器已补强制颜色 `Highlight` 覆盖，`appearance.css` 明确亮色 `color-scheme`，代理静态检查及 diff 检查通过并释放。实际账户页下拉选择暗色、亮色、跟随系统成功，出现本浏览器保存提示；系统当前亮色（systemDark=false）。仅DOM与控件状态，未验操作系统主题变化事件或强制颜色实际外观。上游固定版本、源码路径、逐项许可与本批未复制代码的回执已追加到决策修订§6。
+
+- 独立非惩罚性负反馈五文件已交回并复核核心表/写入/读取/模板保护：新增独立表、严格布尔幂等设置/撤回、会话 CSRF、本人状态、匿名仅计数、撤下隐藏及 private/no-store；不改赞同、举报、处罚或排序。代理专项及关联回归 **47 passed（83.26秒）**，另两项补测 **2 passed / 19 deselected（6.77秒）**，不是一次49项整组执行。旧HX进程尚未加载，实际GUI待验。
+- 实际390引用回复经页面按钮DOM激活成功公开为主题117第2楼，两个公式节点与系统引用显示；激活「引用讨论117第1楼」后原楼可见。新回复页整篇预览区域已隐藏；高层鼠标点击仍超时，完整视觉未通过。C获 textutil.py/test_editor_formatting.py 两文件修复Markdown引用块；A获 hx-shell.css/appearance.css 修正强制颜色焦点与亮色原生控件声明。原PDF代理无产物后停止，替换代理仅占既定HX四目标制作。
+
+- 缩窗修复后专项 **4 passed / 6 deselected（11.65 秒）**，覆盖整个预览区域隐藏、1440→390→1440及源码保留，未重跑首批30＋12。实际390页面通过键盘整篇预览→返回源码→提交主题，287字符正文保持完整，主题117回执为已公开；公开页观察到5处有效公式、代码美元/金额及未知命令源码回退。鼠标高层点击仍超时，链接使用实际DOM激活；引用块仍显示带 `>` 的普通段落，完整视觉和引用/通知链路待验。
+- GitHub只读对齐尝试：`gh api repos/WZAwza050801/math-community-platform/commits/main` 返回 HTTP401 Bad credentials，未取得远端提交或完成对齐；未读取/输出凭据、未提交推送。
+
+- 共享外壳首批：`base.html` 与新增 `hx-shell.css` 已完成导航、焦点和窄屏配色修正；代理报告导航 5 passed、模板 12 组及合成样式 28 组通过，均非活动页面完整视觉验收。编辑器首批八文件完成，Chromium 合成自动化 **30 passed / 3 deselected（41.66 秒）**，接口/模板 **12 passed / 1 warning（14.05 秒）**。实际 HX 页面桌面左右分栏、450ms 实时预览及有效公式节点已观察，代码美元/金额与未知公式源码保留；390px 由桌面缩小时外层预览区域未隐藏，已回派三文件修正，不能将首版窄屏记通过。
+- 账号首批修后专项：`test_auth_form_web.py` **13 passed / 1 warning（29.96 秒）**，警告仍为 Starlette/httpx 弃用。实际登录帮助经 DOM 激活展开；360/390/768/1440 宽度下文档宽度均未超过视口，360 截图已生成，但图像输入被平台省略，未记视觉或原生操作通过。A 已获 `base.html`/`hx-shell.css` 两文件范围修正共享导航，C 分栏首版等待最终回归。
+- 账号首批：`login/register/verify.html` 与 `auth-form.css` 增加账号步骤、响应式表单卡片、帮助/重发区和用户名说明关联，移除固定演示口令。登录页如实提示当前无自助密码找回/重置通道；未将 W8-15 记完成。实际浏览器已读取新版登录入口与帮助，视觉和原生点击仍待验。
+- 本轮代码调整前，账号、赞同可见性/会话隔离及撤下关联组合 **25 passed / 1 warning（40.79 秒）**；警告为 Starlette/httpx 依赖弃用。本批模板修改后的账号回归另行记录，不将此前结果充作修后通过。首页新闻→Q-A问题档案→讨论102第3楼的页面链接激活已走通，仅DOM激活，不算原生鼠标/键盘通过。C 已获八文件互斥范围实施实时分栏，完整可视化与独立负反馈仍待完成。
+
+- 执行顺序按本次用户决定更新：优先 W04/W33、W16/W17/W8-15、W18/W20/W21 与 W8-03/W8-08；上方「编辑器暂缓」是历史顺序，本轮已恢复。源码复用新决定已追加到 [决策修订 §6](DECISION_AMENDMENT_2026-11-28.md#6-2026-12-02-源码复用与数学编辑决策补记)，保留 W01–W40、W0–W7、W8 编号和旧回执。
+- 新建 [HX 隔离启动源](docs/tuesday-demo/community-hx-demo.py)，临时合成 SQLite、独立 `127.0.0.10:18976` 与虚拟身份入口。浏览器已打开入口，并通过可见节点点击首页；高层鼠标自动点击超时、键盘 Enter 未导航，而 DOM 节点点击成功，尚未定性业务故障。截图实际生成，但当前主模型图像输入被平台省略，不能记为实际看图通过。本轮没有重跑全量测试或生产验收。
+
+### W3 数学编辑与阅读修复（L184-HW，2026-12-01，本批完成）
+- 共享解析器增加单美元行内公式与顶层 ATX 标题，保留自定义块、代码/列表/表格、楼层引用及回复隐藏；即时预览补单美元触发。真实混排发现的金额与代码美元误配增加 5 项回归，先 5 failed，修复后 31 新专项与 160 相关既有测试共 **191 passed / 1 warning（43.69 秒）**；Node 语法和 diff 格式检查通过，未重跑 HQ 全量。
+- 实际页面已验 MathLive 正常键入 x+1 并插入正文 `\(x+1\)`、纯单美元即时预览、最终版本主题及第2楼数学回复发表、读者赞同0→1、作者回复通知未读→已读并定位第2楼。最终 1100/390 页面共16有效数学节点，金额/代码及未知命令源码保留，整页无横向溢出；仅 DOM/几何证据，截图未获得可读图像输入，不算完整视觉或真机通过。见 [HW 六栏及步骤](docs/tuesday-demo/editor-hw-record.md) 和 [样品](http://127.0.0.9:18975/discussions/1)。整卡仍进行中、独立踩未实现、其他 HV 点击不稳根因未完全确认；只用独立临时合成库，HW/HV/HS 保留，停止 HW 清理样品数据。未部署、提交或推送，未改 v6/v7、L188 或 App。
+
+### W3 社区虚拟账户实际验收（L184-HV，2026-12-01，部分通过）
+- 在独立 `127.0.0.8:18974` 合成库，以真实网页编辑器发表 BSD/同余数与椭圆曲线推导主题和第 2 楼数学评论；读者甲赞同 0→1→0→1，读者乙个人状态区分。举报 `rep-8fa870e6` 经说明输入框 Enter 受理，站务网页关闭不扣分，举报人已处理回执、通知与已读清零通过；作者收到回复通知，通知内跳转未验成。公开页共 11 个数学节点。
+- 未实现独立踩；行内 `$…$` 与 `##` 标题仍显示源码，MathLive 加载成功但输入未验成；多处鼠标自动点击超时，键盘回退部分成功，根因未确认。未将块级节点存在算作完整 LaTeX/视觉通过。产品源码只读，未验窄屏/真机或正式环境，样品临时库保持供查看，正常停止即清理。六栏及实际步骤见 [HV 回执](docs/tuesday-demo/community-acceptance-hv-record.md)。未部署、提交或推送，保留 HS，未改 v6/v7、L188 或 App。
+
 ### A0 候选详情迟到核权保护（L184-FD，2026-11-30，部分完成）
 - 模拟跨标签通知和后台定时器不可用时，旧审校者的成功核权响应在换号后迟到可使候选标题重新显示；现显示前再次核验当前会话角色与校园资格。v53 副本两种宽度的延迟响应复测通过，相关专项 **41 passed**。网络检查之间仍有并发变化窗口，已交付浏览器的数据不能收回；实际服务、真实账号和设备未验。[记录](docs/tuesday-demo/research-page-guard-record.md)
 
@@ -1490,3 +1610,316 @@
 
 ### v7 冻结回归及暂停交接（L184-GT/GU）
 - v6 冻结基线仅替换公开问题公式相关三文件，独立目录全量 **1223 passed / 1 skipped**，2129 个文件及样例测试前后不变。v7 独立演示脚本已准备但未创建实例或启动，用户要求暂停；具体状态与恢复步骤见 `docs/tuesday-demo/HANDOFF-2026-12-01-v7.md`。
+
+### W3/A2 前端写作样品与小程序清理（L184-HS，2026-12-01）
+- 用户恢复编辑器开发并要求 subagent 并行、明日前端优先。A 修复提交按钮按下后草稿区增高导致松开命中其他元素；原 JS 核心矩阵 **12/12 失败、0 POST**，最终 JS 核心及校验/拦截/取消/键盘/204 留页/指针与样式共 **24 passed**。最终脚本摘要 `c1ae32a8754b818c28fb52832da4748d821b09d8b308c36021f0a834e3f7d034`，缓存号 `l184-drafts12`；保留原生提交、CSRF、草稿及幂等保护。
+- 主线程为主题与回复添加局部编辑区样式；B 使用稳定源码、实际临时合成站与 Chrome 1100/390px 完成中文/公式/表情/TEX 同帖、选区格式、撤销重做、光标插入、预览失败与恢复、精确草稿重载、提交失败恢复、主题及普通/引用回复原生点击、引用回原楼，**30/30 通过**。真实 POST 与 API 逐字相同，原生表单有 LF→CRLF；验收服务停止、临时库删除，2 主题/6 楼/2 附件 112 字节，完整性 ok。网页相关七文件回归 **95 passed / 1 warning**，非全站冻结回归。
+- C 修复小程序讨论与已批准问题页换号/来源变化/离页及相关 401/403 的旧内容清理，迟到响应不能回填，正常 onShow 重读；**72 项既有测试 + 11 项新增合成探针通过**。失权后正文/公式/附件 0/0/0，正常重读恢复 1/2/1；下载 403 清理合成临时文件。未启动微信或暂停的 Flutter App。
+- 独立可重启样品入口 `http://127.0.0.7:18973/hs-demo`，运行 `docs/tuesday-demo/editor-hs-demo.cmd`。连续两轮正常 SIGINT 处理、临时目录删除及新目录启动通过；未实际按 OS Ctrl+C，强制结束可能遗留临时数据，浏览器草稿另行保留。旧 HS 地址已停用以避开 v7 预留地址。主线程确认新入口可进入合成作者编辑器。
+- 旧 v6 504 个源码文件与冻结清单一致，但本轮健康请求连接拒绝，未重启或更改旧演示。真实 IME/手机、微信原生预览、完整 20 MB 边界与格式、真实身份/HTTPS 和同条件 CC98 对照待验；A0 与 W7 安全回退仍未通过，HQ 中断结果仍未完成。详见 [HS 统一回执](docs/tuesday-demo/editor-hs-record.md)、[混排结果](docs/tuesday-demo/editor-hs-mixed-db9578cc-result.json)、[小程序结果](docs/tuesday-demo/editor-hs-mini-verified.json)。
+
+### A0 默认候选保护与附件边界（L184-HT，2026-12-01）
+
+HT 按主线程、A0 只读复核和附件测试三线并行。只使用独立临时合成 SQLite；未修改 L188 数据、稿件、意见、release 或备份，未改活动 v6、未启动 v7 或暂停的 App，未部署、提交或推送。HS 样品端口继续保留。
+
+缺少 `PROBLEM_RESEARCH_ROLE_GUARD` 时，旧 `enabled()` 返回 false，校园内部模式的普通已验证成员因而能读候选。修复前新专项缺省、`0`、无效配置均返回 200 而非预期 404。现将校园内部模式的识别与开关分离，缺省启用保护，显式关闭或无效值拒绝全部候选；内部路由中间件、详情、列表、搜索继续共用当前会话角色判断。公开目录另保留关闭开关时的门禁，普通站点既有公开读取保持兼容。这是候选集合级 `archive_editor` 保护，完整对象/字段授权仍未实现。
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| HT-01 默认候选保护 | 缺省、关闭、启用、无效配置均按六身份拒绝或允许候选与来源读取 | 修复及独立代码复核完成；新增授权专项 7 项均在扩大组合中通过。匿名/非校内/未验证在外层拦截，普通成员和仅站务角色不能读候选；关闭或无效配置时审校角色也被拒 | Windows、Python 3.12.13、临时合成 SQLite、TestClient | [保护实现](site_app/research_access_l184.py)、[六身份专项](tests/test_research_defaults_ht.py)、[独立入口补查](tests/test_research_boundary_extra_l184.py) | 真实身份、逐对象/字段、真实公开批准和跨服务竞态待验；未部署 |
+| HT-02 默认撤权重核 | 角色撤销后直链、已打开页面核权与旧游标失效，关闭目录不访问上游 | 新增默认配置撤权、页面核权、旧游标 409、新列表/搜索空结果及非空目录端口禁止取上游断言，均在扩大组合中通过；属于上述 7 项授权专项，不重复计数 | 临时合成 SQLite、TestClient、上游调用失败替身 | [撤权及目录专项](tests/test_research_defaults_ht.py) | 不是实时推送、真实 OIDC 或完整跨服务撤权证明 |
+| HT-03 上传大小与上传中撤权 | 无 Content-Length 多块累计限制；校验后提交前重核；失败无暂存并能重试 | 附件专项 13 passed 中的 5 项通过：20,971,520 字节成功、+1 为 413；未进入格式校验/未暂存；撤会话、邮箱验证和发表资格均拒绝，旧记录不变，恢复后同 intent 可重试 | 直接 ASGI 多事件、临时合成 SQLite、TestClient，无外网 | [附件专项](tests/test_attachment_boundaries_ht.py) | 实现是 20 MiB，UI 的“20 MB”不能据此解释成十进制 20,000,000；全部格式和跨端大文件阅读未由本轮证明 |
+| HT-04 PDF 旧内容地址 | 取得预览壳后，后续文件请求依当前权限重新判断 | 附件专项中的 5 项通过：读者解锁撤销、主题/专题转私有、待审主题/回复站务撤权；先请求旧壳提取的内容 URL 即拒绝，壳也拒绝，无正文/文件名且 no-store | 合成单页 PDF、临时 SQLite、TestClient | [PDF 撤权专项](tests/test_attachment_boundaries_ht.py) | 未测实际 PDF 渲染、浏览器已加载内容即时清理或网络在途请求 |
+| HT-05 B 站原站回退 | BV/AV/URL 保留分 P，默认不加载 iframe，回退锚点独立存在 | 附件专项中的 3 项通过：默认 P1、AV P3、URL P2，输出对应原站链接及播放器参数 | 本地渲染函数与 HTML 解析，无浏览器或 B 站请求 | [媒体回退专项](tests/test_attachment_boundaries_ht.py) | 实播、播放器失败交互和真机网络未在本轮复测 |
+| HT-06 W7 条件核对 | 停写、一致备份、兼容版本、完整对账后方能讨论安全回退 | 未达到：既有演练已明确 `rollback_ready=False`；旧代码泄漏、旧快照重新公开与丢失后续写入的断言已有证据。本轮只读核对，没有实际回退 | 既有离线合成演练与源码审阅，未重跑历史实验 | [演练](ops/rollback_rehearsal.py)、[否定条件测试](ops/test_rollback_rehearsal.py)、[回退边界](docs/rollback-boundaries.md)、[HI 差异记录](docs/tuesday-demo/rollback-diff-hi-record.md) | 停写及跨库一致性、语义对账、缓存、真实角色与恢复时限仍未验；不批准回退 |
+| HT-07 目录投稿浏览器服务退出 | 1100/390 投稿、待审、审核回链检查完成，临时服务线程在 15 秒内退出 | 两轮扩大组合的服务退出断言失败；孤立复测 1 passed / 1 warning。Windows 测试服务改用独立 SelectorEventLoop、关闭宽限 5 秒，原断言保留；修后同组合 **74 passed / 1 warning，109.10 秒**，含本项双视口业务及线程退出断言 | 临时合成 SQLite、回环 TLS 上游、Chrome 无头 1100/390、Python 3.12.13 服务与 Python 3.13 浏览器脚本 | [浏览器测试](tests/test_public_catalog_binding_l184.py)、[路径脚本](docs/tuesday-demo/catalog-binding-browser.py) | 原生点击可能使用既有键盘回退；此项不替代 HS 点击专项、真机或完整端到端验收；未部署 |
+
+验证记录：附件子代理在 `community-web` 执行以下命令，结果 **13 passed / 1 warning，29.90 秒**。警告为现有 Starlette TestClient/httpx 弃用提示。
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 'D:/数学研究平台开发/community-web/.venv/Scripts/python.exe' -B -X utf8 -m pytest 'D:/数学研究平台开发/community-web/tests/test_attachment_boundaries_ht.py' -q --tb=short -p no:cacheprovider
+```
+
+授权早期相关组合为 **24 passed / 1 deselected / 1 warning，32.58 秒**。扩大后的首次组合为 **5 failed / 54 passed / 1 warning，241.07 秒**：其中四项是搜索框回显查询词被测试误判成候选泄漏，已改用不与完整私有标记重叠的搜索输入；另一项页面浏览器检查完成，但本地 uvicorn 测试线程 15 秒内未退出，并有 Windows 10054 日志。最终授权专项的首轮另为 **4 failed / 3 passed**，同属上述回显断言问题。修正后的扩大组合为 **73 passed / 1 failed / 1 warning，252.11 秒**；唯一失败仍是目录投稿浏览器测试的服务线程退出断言，新授权 7 项和附件 13 项均在已通过的 73 项内，不额外相加。该浏览器用例随后孤立复测 **1 passed / 1 warning，16.20 秒**；孤立通过不能覆盖组合失败。
+
+只读诊断未发现指定测试修改进程全局 asyncio policy。已安装 Python 3.12 的 Proactor 连接丢失处理在 `socket.shutdown()` 抛 WinError10054 后会跳过后续关闭及服务器连接计数释放，uvicorn 最后的 `server.wait_closed()` 因而可能一直等待；此链条与日志吻合，但未取得失败线程栈，不能认定为该次唯一根因。仅在 [目录投稿浏览器测试](tests/test_public_catalog_binding_l184.py) 的 uvicorn 配置中，为 Windows 选择独立 SelectorEventLoop，关闭宽限设为 5 秒，保留业务、双视口及 `join(15)` 后线程退出断言；未改运行时源码、全局 policy 或已安装依赖。修后同一 74 项组合 **74 passed / 1 warning，109.10 秒**，包含双视口业务与服务线程退出断言；这是一轮相关组合回归，非全站冻结或完整跨端验收。
+
+扩大组合命令（工作区根目录）：
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 community-web/.venv/Scripts/python.exe -B -X utf8 -m pytest -q --tb=short -p no:cacheprovider --rootdir=community-web community-web/tests/test_research_defaults_ht.py community-web/tests/test_research_boundary_extra_l184.py community-web/tests/test_research_role_boundary_l184.py community-web/tests/test_research_page_guard_l184.py community-web/tests/test_catalog_receipt_hl.py community-web/tests/test_public_catalog_l184.py community-web/tests/test_public_catalog_links_l184.py community-web/tests/test_public_catalog_compose_l184.py community-web/tests/test_public_catalog_binding_l184.py community-web/tests/test_internal_archive.py community-web/tests/test_attachment_boundaries_ht.py
+```
+
+孤立命令使用相同解释器与 pytest 参数，仅将文件列表替换为 `community-web/tests/test_public_catalog_binding_l184.py::test_bound_contribution_in_both_browser_viewports`。附件记录另经只读独立复核，确认 ASGI 多块/无长度、旧 PDF 内容地址优先请求及 B 站静态 HTML 的证据口径一致；复核未重跑测试。
+
+逐项覆盖核对：混排编辑、原生点击及小程序旧内容清理沿用 HS 的实际证据，不重复宣称为 HT 新增结果；附件新增证据限上述服务端及静态 HTML。完整 A0、W7 安全回退、同条件 CC98、真实 IME/微信与实体设备、正式身份/OIDC 仍未通过或待外部条件。旧 App 3 MiB PDF/TEX 过滤问题保持暂停记录；HS 样品与旧活动 v6 状态分开，不据工作区测试宣称线上已修复。
+
+## L184-HU：PDF 翻页失败恢复（2026-12-01）
+
+只读子代理定位并复核，主线程以隔离合成浏览器复现后修复 `site_app/static/pdf-preview.js`：新增目标页状态，重试、焦点重核与取消后排队刷新沿用目标，最后成功页仍单独记录，原权限和 generation 检查保留。
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+|---|---|---|---|---|---|
+| HU-01 翻页失败重试 | 失败后恢复目标页，可继续翻页，仍重新核权 | 修复前 503 下一页在 1100/390 的重试/焦点恢复 **4 failed**，均应第 2 页却显示第 1 页；修后上一页/下一页、503/403/画布异常、重试/合成焦点矩阵 24 passed | Chrome 无头、真实模板/CSS/PDF.js、生成三页 PDF、随机回环 HTTP、Python 3.13，无应用数据库/外网 | [完整回执与命令](docs/tuesday-demo/media-recovery-hu-record.md)、[修复前输出](docs/tuesday-demo/media-recovery-hu-before.log)、[结果与源码摘要](docs/tuesday-demo/media-recovery-hu-result.json) | HTTP/渲染故障为注入，非真实服务端撤权、实体机或全格式验收 |
+| HU-02 焦点与旧响应 | 取消旧任务后保留目标，重新核权再显示 | 另 2 passed：持有已收到的 200 Response、合成 focus 清空显示、释放旧响应后 generation 不提交，重新核权显示第 2 页；合计 **26 passed，50.78 秒**；结果 26 项及源码 SHA-256 已核对 | 同上，1100/390 独立上下文；fetch 包装器持有响应 | [最终输出](docs/tuesday-demo/media-recovery-hu-after.log)、[测试](tests/test_media_recovery_hu.py) | 串行重核，不证明新页成功后旧失败响应迟到；不能撤销已交付字节，不代替完整生命周期验证 |
+| HU-03 相关检查 | 保留服务端 PDF 权限与媒体已有行为，JS 语法正确 | 修复前并行运行既有 `test_pdf_preview.py` + `test_editor_media.py` **20 passed / 1 warning，14.07 秒**；后端源码未改；Node 语法通过。首次复现因 canvas 选择器匹配内部画布 **2 failed**，改为预览专用属性后才取得上述产品失败 | Python 3.12.13、TestClient、临时合成 SQLite；Node 22.23.2 | [相关输出](docs/tuesday-demo/media-recovery-hu-related.log)、[首轮定位器失败](docs/tuesday-demo/media-recovery-hu-harness.log) | 警告为既有 Starlette/httpx 弃用；非修后服务端组合或全量回归，未重跑 HQ/HT 全组 |
+
+最终只读复核未发现范围内明确回归，未独立重跑测试。四份台账同步；本批不改变整卡完成状态。未部署、提交、推送或修改运行样品；HS 样品保留（未重新检查健康），旧 v6 未重启，v7/App 继续暂停，L188 受限资料未改。完整 A0/W7、真实身份/IME/微信与实体设备、全部格式、数学复制顺序、屏幕阅读器及正式环境仍待完成。
+
+
+### L184-HX：W20 引用后来源撤下可见性三态（12-03）
+
+本轮在自建的 HX 隔离合成服务（127.0.0.10:18976，临时库，进程随本批结束时仍在运行）上用 Playwright MCP 真实浏览器真实点击走完三态闭环，非 DOM 激活、非业务 API 调用。
+
+| 项 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| HX-W20-01 建立引用 | 读者能引用指定楼层的选中文字并公开发表 | 通过：读者身份在 `/discussions/102?window=1` 真实点第 3 楼「引用此楼」→引用页标题「引用第 3 楼」、带入引用片段「这一楼公开讲解一个尚未核验的想法。」→真实键入正文→真实点「发表引用」→跳转 `/discussions/102?postNumber=12#post-12`；公开面渲染「引用讨论 102 第 3 楼 · 林安 · 2026-11-23T08:00:00Z：这一楼公开讲解一个尚未核验的想法。」 | HX 合成库 18976；Playwright 真实浏览器；HX虚拟读者 | [第12楼](http://127.0.0.10:18976/discussions/102?postNumber=12#post-12) | — |
+| HX-W20-02 来源撤下后降级 | 已存引用按当前权限给出说明，公开快照不残留原正文 | 通过：站务在 102 第 3 楼展开「站务处理此楼」真实填理由→「撤下此楼」→站务页「已撤下回复」出现第 3 楼并列出保留附件「合成图示.png」「合成讲义.pdf」，楼层操作记录「第 3 楼 · 撤下 · HX虚拟站务 · 2026-12-03T02:29:36Z」＋理由全文；读者公开面第 12 楼显示「引用来源已撤下或不可用」，全页检索原正文片段 0 命中；匿名 `/api/v1/discussions/102` 全字段扫描 0 处含原片段，`quoteRef.state=withdrawn`、`excerpt=null`，公开楼层列表 11 条不含第 3 楼；`/search?q=尚未核验的想法` 实际 0 条结果（字面 3 次命中全为查询词回显与空态文案） | 同上；HX虚拟站务/读者；匿名 HTTP | [撤下态截图链路](docs/tuesday-demo/w20-quote-after-restore.png) | 真实论坛权限变化同步、跨服务缓存仍待真实实例 |
+| HX-W20-03 恢复后回弹 | 恢复楼层后引用重新可用且不冒充旧摘录 | 通过：站务真实填理由「恢复此楼」→楼层操作记录「第 3 楼 · 恢复 · HX虚拟站务 · 2026-12-03T02:30:31Z」；读者公开面第 12 楼回弹为可点击链接，但因楼层版本已变化显示「原楼内容已变化，请查看原楼」且 `excerpt=null`（`sourceChanged=true`）；API posts 恢复 11 条并含第 3 楼 | 同上 | [恢复后第12楼截图](docs/tuesday-demo/w20-quote-after-restore.png) | 同上 |
+
+结论：W20「被引用的楼层后来被撤下了怎么办」这一后顾之忧在合成环境已实测闭环——降级、不泄漏、恢复后不信任旧摘录三条都成立。整卡不因此升级（真实论坛、跨服务、真机与完整视觉仍缺）。全程 console 0 error / 0 warning，唯一 favicon.ico 404 为装饰项。未提交、未推送、未部署。
+
+### L184-HX：W21 草稿附件越权负向矩阵与 W22 五入口一致性（12-03）
+
+| 项 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| HX-W21-01 草稿附件权限矩阵 | 普通账号不能凭链接取到他人未发表附件，且闸门是精确权限而非一刀切 | 通过：同一未发表草稿附件 `file-39812c14057352cdb96b80054e0838e1`——作者本人 `GET /api/v1/me/file-drafts/{id}/content` → 200 可下载；站务同址 → 404；站务 `GET /pdf-preview/draft/{id}` → 404；站务 `GET /api/v1/attachments/{id}/content` → 404；清除 Cookie 后匿名 `GET /api/v1/attachments/{id}/content` → 404（页头已确认显示「登录/注册」）。对照组：已发表附件 `file-e3f870f9c54af857e5a7b7d5a583d42e` 走 `/api/v1/attachments/{id}/content` 匿名 → 200 可下载，证明 404 来自权限判定而非路由缺失 | HX 合成库 18976；Playwright 真实浏览器负路径 | [附件公开闸门](site_app/read_api.py)、[草稿写入路由](site_app/writes.py) | 预期 4xx 为协议结果非产品错误；20MB 精确上限、并发与大文件资源、真机仍待验 |
+| HX-W22-01 主题撤下五入口一致 | 撤下后搜索/专题列表/详情/三档热榜结论一致，恢复后计数与可见性回原值 | 通过：站务在 `/staff/discussions/116` 真实填理由点「撤下主题」→回执「主题已撤下，公开页面不可访问。」；读者核查专题列表命中 116=0（公开主题计数 14→13）、`/search` 命中 0、`/discussions/116` → 404「这个讨论已经撤下或不存在。」、`/discussions/hot` 七日/三十日/历史三档均命中 0。站务填理由「恢复主题」→ 页面「可回复 · 版本 3」（版本 1→3）、操作记录出现撤下与恢复两条（恢复条目「恢复主题 · HX虚拟站务 · 2026-12-03T00:30:05Z」）；专题计数回到 14、搜索 1 命中、详情页 200 正常打开 | HX 合成库 18976；Playwright 真实浏览器；HX虚拟站务/读者 | [主题管理动作](site_app/writes.py) | 真实论坛权限变化同步、跨服务缓存联合失效、断连降级仍待真实实例 |
+
+说明：这两条与本批 W20 三态共用同一 HX 临时库与同一浏览器会话链路；W22 的计数与 404 属预期协议结果，不计为产品错误。整卡均不升级。
+
+### L184-HX：W09 / W16 缺口定性（12-03）
+
+本轮在自建 HX 临时库（127.0.0.10:18976，全新临时 SQLite）以 Playwright MCP 真实浏览器复核两卡公开面，只定性不动卡。
+
+| 编号 | 事项 | 结论 |
+| --- | --- | --- |
+| HX-W09-GAP | 开放问题档案还差什么 | 已有并复核：/problems 列表两题带编号/标题/状态；Q-A 详情五锚点齐（01 问题陈述、02 假设、来源「合成讲义：紧性假设笔记，第 2 节」、时间线 E1「2024（精度：年份）」、相关讨论第 3 楼）；Q-OLD→/problems/Q-A 302、Q-ZZ→404。缺口：①无方向/状态/关键字筛选，`problem_list()` 签名只有 cursor/limit，`/problems` 路由不传筛选，条件无法进网址；②无「复制档案链接」按钮（全站仅 floor-copy.js 复制楼层）；③列表行缺陈述摘要与来源；④`read_api.problem_list` 自注「no approved public-snapshot authority yet」，include_research=False 返回空列表，公开面读的是试样 `problems` 表而非批准公开副本。 |
+| HX-W16-GAP | 邮箱注册与单点登录还差什么 | 真实浏览器：/register 仅「当前环境尚未开放邮箱验证，暂时不能在网页注册。」；/login 自助找回提示「当前网页尚未开放自助找回和重置密码」；/verify 无 token 为 400。源码：`CampusMail.from_settings` 需 https 源站 + `PILOT_SMTP_HOST/FROM/AUTHORIZATION/EMAIL_DOMAINS` + secret≥32，否则 503；HX 启动器固定 http 且清空 `PILOT_*`，故按设计关闭。site_app 内无 OIDC/SSO 实现，既有 OIDC 原型在 ai_math_recommend，与本社区站点不是同一系统。 |
+
+说明：两条均属外部条件/跨车道写域受阻，本批只登记缺口与证据，不升级整卡；W09 的交互缺口落在 `templates/{problem,problems}.html` 与 `read_api.problem_list`，该写域已有多条 L188 车道登记，本车道不单方面改。全程未读取任何凭据，未提交、未推送、未部署。
+
+### L184-HX：G23 网页侧无障碍 / 键盘 / 窄屏四档走查（12-03）
+
+在自建 HX 临时库（127.0.0.10:18976）用 Playwright MCP 真实浏览器做 G23 网页侧走查；真机读屏不在本轮范围，只覆盖网页侧，不升级整卡。
+
+| 编号 | 事项 | 结论 |
+| --- | --- | --- |
+| HX-G23-01 四档视口与长内容 | 360/768/1440 排得下，长标题与宽公式不撑破页面 | 通过：16 条公开路由 ×1440/390 全部 200、console 0 error、0 破损图、文档 scrollWidth==clientWidth（1425/376 为滚动条宽度差）。新建 117 主题（63 字长标题＋超宽公式）在 1440/768/390/360 四档实测：h1 高 63/94/157/188px 且 overflow-wrap:anywhere 无溢出；文档 scrollWidth 恒等 clientWidth（1425/753/376/345）；公式块 clientWidth 312、scrollWidth 763、可滚 450.42px，只在自身框内横向滚动（文档宽保持 376）；代码 `$x$` 与金额「100 元」原样保留。 |
+| HX-G23-02 键盘全通路 | Tab 无死角、焦点可见、Enter 可触发 | 通过：102 详情 1440 连续 45 个停靠点、102 详情 390 共 45、首页 1440 共 39、Q-A 390 共 20，落点均为 a/button/select/input/summary 且逐个计算样式带 outline 或 box-shadow，无「有焦点无可见指示」项；首 Tab 为「跳到内容」；26 次 Tab 到「引用此楼」，Enter 真实跳转 /discussions/117/reply?postNumber=1 并预填被引楼层原文。 |
+| HX-G23-03 语义与可访问名 | 语种、地标、单 h1、alt、控件名、状态播报 | 通过：9 个代表页 lang=zh-CN、header/main/nav 地标齐、每页恰 1 个 h1 且无层级跳跃；图片全部带 alt；无名 button/a/input 计数 0；讨论页 4 个 live region。ARIA 树抽查 117：h1 为完整长标题、楼层为 level=2 标题、宽公式以 math 角色暴露 MathML 文本（∑…Li₂）、按钮具名（收藏讨论/查看源码/复制 LaTeX/负反馈/赞同这一楼/提交举报/屏蔽 HX虚拟读者）。 |
+
+说明：真机 TalkBack/VoiceOver 与小程序、App 侧仍未验，G23 不升级整卡。观察项：举报表单 select 渲染为原生深色（rgb(20,35,45)、0px 圆角），与青色胶囊按钮（rgb(23,100,122)、999px）不一致；`discussion.html` 与 `site.css` 属其他车道登记写域，本批只记录不修改。截图存档 `docs/tuesday-demo/g23-a11y/` 共 11 张。未读凭据、未提交/推送/部署。
+
+### L184-HX：W34 本机读负载三档实测（12-03）
+
+| 编号 | 事项 | 结论 |
+| --- | --- | --- |
+| HX-W34-01 冷/热/并发 | 有 p50、p95、错误率、响应体大小与数据规模 | 冷启动单次（新连接）：首页24.3ms/7447B、专题26.2ms/4819B、问题列表29.4ms/3782B、Q-A 35.1ms/7442B、搜索21.9ms/4724B、102详情48.7ms/20157B，全部200。热态顺序12轮/路径：p50 29.7–48.0ms、p95 32.4–53.0ms、0错误，响应体字节与冷态一致。20并发×6路径×5轮＝600请求，7.03秒、85.3 rps、0错误，p50 212.5ms、p95 368.8ms、max 465.3ms。 |
+| HX-W34-02 降级可核验范围 | 外部来源不可用时本地内容可读且不多显示 | HX 未启用 `PUBLIC_RESEARCH_EXPERIMENT`（需 staging + TLS + CA 文件），`public_catalog_port` 为空，讨论页不渲染外部关联块；问题与新闻均由本地 SQLite 直读，首页/问题/Q-A/搜索在无外部服务时全部 200。真实论坛断连、数据库锁等待与索引收益未测，属外部条件。 |
+
+说明：数据规模为 HX 临时库（1 社区、117 主题以内的合成内容），不代表真实档案批次下的表现；W34 不升级整卡。未读凭据、未提交/推送/部署。
+
+### L184-HX：G27 网页侧草稿跨路由、换号隔离与幂等重放（12-03）
+
+| 编号 | 事项 | 结论 |
+| --- | --- | --- |
+| HX-G27-01 跨路由恢复 | 离开页面再回来，草稿仍在 | 通过：HX 专题 compose 填「G27跨页草稿验收」＋正文→访问 /discussions/102→返回 compose，标题与正文逐字恢复，状态「已恢复本机草稿，请核对后再提交。」 |
+| HX-G27-02 跨标签页互见 | 其他标签页的草稿可被发现与恢复 | 通过：两标签页各填一份，互相在「其他本机草稿」列出（count=1），选项文案带「编辑中 · 」前缀与32字正文摘要；`storage` 事件触发150ms 防抖重扫。截图 [g27-drafts.png](docs/tuesday-demo/g27-drafts.png)。 |
+| HX-G27-03 换号隔离 | 换账号看不到、也不删掉别人的草稿 | 通过：作者2个 key（`community-editor-v1:[["user","hx-author"],"/communities/hx-mathematics/compose",""]` 及其 snapshot）；切 hx-reader 后编辑框为空、其他本机草稿 count=0 并隐藏、页面不含作者正文；切回作者原样恢复；切 hx-staff 同样0泄漏，作者 key 仍为2。 |
+| HX-G27-04 同 intentId 重放 | 重复请求只产生一条记录 | 通过：真实点击「发表主题」→303 `/account/posts?message=主题已提交`；把捕获的同一份表单体（同 CSRF、同 intentId）原样重放两次，两次都回到同一回执地址且无报错；专题列表该标题命中 1 次。 |
+| HX-G27-05 失败保留 | 提交被拒后草稿不丢 | 通过：匿名提交被「请先登录。」拒绝，草稿仍在；返回 compose 提示「有提交结果待确认的草稿。请先检查是否已发表，再决定是否恢复。」 |
+| HX-G27-GAP-a 退出登录不清理 | 卡片要求退出后本机草稿被精确清掉 | 未达到：`/logout`（writes.py:1105）只 `DELETE FROM sessions` 并 `delete_cookie('session')`，未触达 localStorage；实测退出前后 `["user",...]` 前缀 key 均为 2，重登后草稿恢复。当前行为是「保留且仅本人可见」，比字面要求更安全但不合「干净」口径，需负责人决定改实现还是改验收口径。 |
+| HX-G27-GAP-b 游客草稿登录后不可达 | 游客→登录后草稿应可找回或明确清理 | 未达到：游客 key 前缀为 `["guest"]`，登录后 `editor-draft.js` 只枚举 `["user", handle]` 前缀，故「其他本机草稿」count=0、界面无入口；数据仍留在 localStorage 未被清理。 |
+
+说明：以上为网页侧单机验收；微信小程序与 App 侧未验，G27 不升级整卡。未读凭据、未提交/推送/部署。
+
+### L184-HX：W30 跨页引用一致性与撤回后历史（12-03）
+
+HX 合成库 127.0.0.10:18976，Playwright MCP 真实浏览器点击 + 站务档案表单真实提交。
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| HX-W30-01 新闻→档案→楼层可复现 | 三处入口互相跳转、路径可反复复现 | 通过：news-demo-01 →「查看相关问题 Q-A」→ /problems/Q-A（五锚点齐）→「查看相关讨论第 3 楼」→ /discussions/102?postNumber=3#post-3，`#target-floor` 存在、top=16px、h1 正确；连走两轮结果一致。102 页 13 条 Q-A 反向链接（页头 1 + 每楼 1）。 | HX 127.0.0.10:18976 | w30-timeline.png | 新闻页不渲染问题总体状态，三处读同一状态目前只有档案可读 |
+| HX-W30-02 特例不升级原题 | 特例接纳/形式化记录不得改原题总体 | 通过：追加 E4（特例、形式化核验、已接纳）后提示「已记入时间线。」，公开档案仍「当前状态待核验」；把形式化记录勾「计入总体结论」→422「作者声明或形式化记录不能自动成为总体核验决定。」未写库。 | 同上 | w30-retract-history.png | overall_verifier 无 GUI 授予入口，总体核验链路在 HX 无法走通 |
+| HX-W30-03 撤回与楼层版本核对 | 依据撤回后历史仍在；楼层改版后原核验标需重确认 | 通过：追加 E7 撤回 E4 后 7 条事件全保留，E4↔E7 双向文字互指，总体不变；E6 绑定第 12 楼（版本 1），作者经 /discussions/102/posts/12/correct 更正（1→2）后 E6 显示「来源楼层版本已变化，原核验需要重新确认。」，E5（第 3 楼未变）不受影响。精度标签 年份/月份/日期 均按记录保留。 | 同上（含真实更正流程） | w30-retract-history.png | 冲突证据裁决未验；真实论坛与本地库版本不同步未验 |
+
+说明：以上为网页侧单机验收；`problem.html`、`discussion.html`、`read_api.py` 属其他车道，本轮只读不改。未读凭据、未提交/推送/部署。W30 因冲突裁决与真实论坛接入未验，不升级整卡。
+
+### L184-HX：W24 举报闭环与 W25 独立复核申诉（12-03）
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| HX-W24-01 举报受理到风评落账 | 回执不改风评；决定、流水、举报状态三处一致；举报人可见结果 | 通过：hx-reader 在 /discussions/102 第 4 楼（作者 user-b）举报「刷屏」，回执 rep-f94de99c 并提示「受理不代表举报成立，举报本身不会自动改变风评。」；hx-staff 在 /staff/moderation 确认成立、扣 −2、限制发表讨论；reports(upheld, v2)、decisions(dec-3bee0c69, −2, uphold)、ledger(led-dec-3bee0c69, −2, decision) 一致；举报人 /account/reports 显示「已处理」。 | HX 合成库 127.0.0.10:18976，GUI 真实提交 + DB 只读 | 本行记录（rep-f94de99c / dec-3bee0c69 / led-dec-3bee0c69） | 真实论坛未接入；不升级整卡 |
+| HX-W25-01 原处理人回避与另一站务撤销 | 原处理人被禁用；另一站务撤销后流水成对回冲、净分与等级同步 | 通过：双站务隔离实例上 hx-staff 处理 rep-d62fffa7（dec-fd2be179 −3）后，其打开申诉卡见「原处理人不能复核这件申诉，请由另一名站务处理。」且 fieldset disabled=true；hx-staff2 选 reverse 提交成功，appeals(outcome=reverse, reviewer_id=hx-staff2)、appeal_state=reversed、ledger −3/+3 成对；作者净分 7→10、等级 观察→普通、显示「申诉 已撤销原决定」。 | 127.0.0.11:18977 仓库外隔离实例，GUI 真实提交 | w25-reversed.png、apl-dec-fd2be179 | 产品内无第二名站务与角色授予入口；真实论坛未接入；不升级整卡 |
+| HX-W25-02 只读观察两项 | 记录发现，不改他人车道文件 | 第一，_report 无自举报拦截，GUI 上 hx-reader 举报自建主题 118 首楼成功（rep-cee68fda，举报人=被举报人）；第二，/staff/moderation 1440 宽下 hasWrap:false 贴边无留白（moderation.html 用 article.reading，与 staff.html 同款），无横向溢出。 | Playwright DOM 度量；两文件属他车道，只读 | w24-staff-queue.png | 自举报拦截与站务页留白待对应车道定口径 |
+
+说明：以上为网页侧单机验收；`writes.py`、`moderation.html`、`reputation.html` 属其他车道，本轮只读不改。未读凭据、未提交/推送/部署。W24、W25 因真实论坛与产品内第二站务入口缺失，不升级整卡。
+
+### L184-HX：W21 PDF 站内预览与附件阅读一致（12-03）
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| HX-W21-01 种子 PDF 预览与下载一致 | 预览画面/文字层正确，下载字节等于库内原件 | 通过：102 第 3 楼站内预览 demo-pdf-1，canvas 1099×1423、文字层 3 span 内容与 PDF 原文一致，第 1/1 页，缩放 100%→125% 重绘正常；下载 694 字节 SHA-256 f9a95306…c587eb 与 attachments.content 哈希相同；图像附件预览 404「PDF 附件不存在或不可访问。」 | HX 127.0.0.10:18976，真实点击 + DB 只读 | w21-pdf-1440.png | 加密/损坏样本沿用 HU/CC 历史；不升级整卡 |
+| HX-W21-02 上传三页 PDF 到公开面一致 | 上传→插入→发表→公开面预览翻页选字→下载等于原件；非作者可读 | 通过：站务身份真实上传 1735 字节三页 PDF（file-c53670239acfe568b63a8f204ee90661）、插入正文并发表为 117 第 2 楼；公开面三链接齐全；预览 1/3→2/3→3/3 文字层逐页正确、末页下一页 disabled、文字可选中；390 无横向溢出、1440 缩放 125% 页内滚动；读者身份可读并下载，落盘 1735 字节 SHA-256 e89a11ef…a858 与上传原件一致；响应头 inline/no-store/nosniff 正确。 | 同上；真实文件选择器与真实下载 | w21-pdf-3page-1440.png、w21-pdf-3page-390.png、w21-floor-1440.png | 20 MB 上限/并发/真机沿用 HT；不升级整卡 |
+| HX-W21-03 只读观察：resize 不重排 | 记录发现 | 视口 390→1440 后 canvas 仍 359px 宽，需翻页或缩放才重绘；pdf-preview.js 无 resize 监听。无溢出、无功能错误。 | Playwright 视口切换 + DOM 度量 | 同上 | 文件属 L184-HU 车道，只读；补不补 resize 重排由该车道定 |
+
+说明：以上为网页侧单机验收；`pdf-preview.js`、`pdf_preview.html`、`main.py` 属其他车道，本轮只读不改。未读凭据、未提交/推送/部署。W21 因边界与真机证据沿用历史，不升级整卡。
+
+### L184-HX：W37 备份恢复演练计时与对账（12-03）
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| HX-W37-01 恢复演练计时 | 备份→恢复→完整性→业务抽查可复现，记录耗时与对账 | 通过：快照 2026-12-03T03:11:48Z、sha256 d0c4efed…e511；哈希一致、integrity ok；102#3 可见、Q-A pending_verification、撤下内容不可见、净分 9→9；快照后回复只在原库可见且恢复库缺失；进程内 recovery_seconds 0.547、墙钟 6.635s。 | 本机 .venv，一次性合成 SQLite | 命令输出 JSON | 单次本机观测，非生产 RTO；正式演练需独立论坛/预发布环境 |
+| HX-W37-02 回滚演练与旧版差异 | 记录 rollback_ready、旧版暴露面与计时 | 通过：快照 sha256 7fe9f4ed…2242、哈希一致、完整性 ok；恢复重曝已撤图片（对账后隐藏）、丢失快照后回复；当前版四路径隐藏 true×4、旧版 f11716c 四路径暴露 false×4；旧版缺有效分值字段、页面显示原始 −3（当前 effectivePointsDelta=-1）；legacy_sample_checks_passed=false、rollback_ready=false；elapsed 5.672s、墙钟 11.050s。 | 同上；旧版 git archive 一次性目录 | 命令输出 JSON | 不授权真实回滚；旧版缺字段与暴露面待有写权车道排期 |
+| HX-W37-03 脚本回归 | 两套自测本批通过 | 通过：pytest ops/test_recovery_rehearsal.py ops/test_rollback_rehearsal.py -q → 3 passed, 1 warning, 14.22s（仅 httpx 弃用警告）。 | 同机 .venv，本批结果 | 命令输出 | 无 |
+
+说明：`ops/*` 属 L68 车道，本轮只读运行不改；未触碰 HX 主实例、演示进程与 v6/v7，未读凭据、未提交/推送/部署。对账仅覆盖 1 张合成撤下图片与 1 条快照后回复，通用回放/RPO 未定；W37 不升级整卡。
+
+### L189：W8-01 主题投票（12-03）
+
+按 DECISION_AMENDMENT_2026-11-28 §4 登记独立车道 L189，仓库外隔离实例（127.0.0.11:18977）真实点击验收。
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| L189-W8-01-01 一次投票/改票/截止/公开范围 | 单主题单投票；一人一票可改；截止后拒投；分项本人投票后或截止后可见，总人数公开，不公开名单 | 通过：作者真实表单建投票（3 选项、不设截止）→「共 0 人投票」；作者投「清楚」；读者只见「共 1 人投票」+「投票后可见分项结果」+单选表单；读者投「有实质性疑问」→「共 2 人投票」「你的一票：有实质性疑问（截止前可改票）」、50%/50%、改票表单当前项勾选；截止时间改为过去后显示「已截止」+分项公开+「投票已截止，不能再投票。」；访客（清 cookie）同样只见总数与分项、无 radio。合成库 topic_polls 1 行、poll_votes 恰 2 行（hx-author→0、hx-reader→2）。 | 127.0.0.11:18977 隔离实例（最终代码），Playwright 真实点击 + DB 只读 | w801-reader-voted.png、w801-closed-guest-final.png、w801-author-create.png | 改票点击与 390px 版式沿用首轮实例截图（w801-poll-voted.png、w801-poll-closed-390.png）；真实论坛接入后重测 |
+| L189-W8-01-02 重复投票与权限边界 | 并发/重复只留一票；权限与校验有测试；不进入证明核验与风评 | 通过：pytest 专项 9 项（401/403/404、422 选项与天数、409 重复建投票与截止后投票、并发 3 次只留 1 行、未验证持有效 CSRF 投票 403 零写入、九表逐行不变、API 无 poll 字段）；连同负反馈与讨论窗口回归共 50 passed, 1 warning, 115.57s。 | 同机 .venv，本批结果 | 命令输出（本行记录） | 真实论坛身份源与真实并发流量未接入 |
+| L189-W8-01-03 只读观察 | 记录发现，不改他人文件 | `discussion.html` 为多车道共用：本轮仅加 1 行样式引用与 1 行 include 于 `</header>` 后，他人 17 行未提交负反馈块未触碰；投票区块样式复用 site.css 的 `--cyan-soft/--cyan-deep`，深浅主题均继承。 | git diff 核对 | discussion.html、topic-poll.css | 后续 W8 卡继续外科式追加 |
+
+说明：本轮为页面真实提交，未以直接调用业务 API 代替 GUI；未读凭据、未提交/推送/部署；未触碰 L188 数据/稿件/备份与主 HX 进程。
+
+### L189：W8-11 年度回顾（12-03）
+
+同一车道 L189 后续卡片，仓库外隔离实例（127.0.0.12:18978）真实点击验收。
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| L189-W8-11-01 开启/重生成/关闭与可见范围 | 默认关闭；本人主动开启；只统计本人公开内容；可重新生成；关闭即删除 | 通过：首访「还没有开启」零行 → 真实点击开启（区间 2026-01-01 至 2026-12-31 UTC，五项均 0）→ 真实 compose 表单发表主题「年度回顾验收：紧致性的等价刻画」→「重新生成」后 1/0/0/0/1、「常去的专题」数学写作与讨论、主题列表链接 /discussions/117 →「关闭年度回顾」后回到「还没有开启」且无计数区；合成库 hx-author 行 disabled 且 snapshot_json/generated_at 为 NULL。再开启后 390×844 无横向溢出（计数两列 165.9px、按钮满宽 343.8px）。读者身份同路径仍默认关闭，自行开启后合成库两行互不影响；访客 303 到登录。 | 127.0.0.12:18978 隔离实例（最终代码），Playwright 真实点击 + DB 只读 | w811-review-enabled.png、w811-review-disabled.png、w811-review-mobile.png | 真实活动量与跨年 UTC 边界未接入；真实身份源接入后重测 |
+| L189-W8-11-02 聚合边界与表隔离 | 排除草稿/待审/撤下/站务可见与他人内容；七表逐行不变；CSRF/访客边界 | 通过：pytest 专项 8 项（默认关闭零行、开启快照字段与本人主题、撤下后重生成减 1 且标题消失、未开启 regenerate/disable 409、关闭清空快照、错误 CSRF 403/访客 401 零写入、页面 private,no-store 且公开资料页无入口与字段、七表逐行相同且快照无 SENTINEL/private_note）；连同个人中心与导出回归共 38 passed, 1 warning, 96.23s。 | 同机 .venv，本批结果 | 命令输出（本行记录） | 真实论坛身份源与真实活动量未接入 |
+| L189-W8-11-03 只读观察 | 记录改动边界，不改他人文件 | 新建 annual_review.py/annual_review.html/annual-review.css/test_annual_review.py；外科式追加 writes.py 四路由与上下文、db.py 建表注册（逐条 execute）、account.html 单入口；其余文件与他车道台账未触碰。 | git diff 核对 | 上述四文件 + writes.py/db.py/account.html | 后续 W8 卡继续外科式追加 |
+
+说明：本轮为页面真实提交，未以直接调用业务 API 代替 GUI；未读凭据、未提交/推送/部署；未触碰 L188 数据/稿件/备份、主 HX 与 W8-01 实例。
+
+### L189：W8-22 前半 方向键翻页（12-03）
+
+同一车道 L189 后续卡片；先对改动前代码做无冲突实测，再在仓库外隔离实例（127.0.0.13:18979）用真实按键验收。
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| L189-W8-22-01 无冲突实测与键位开启 | 先实测无冲突；←/→ 对应既有分页；编辑/选择/修饰键不接管；无分页页不加载 | 通过：改动前基线按 → 不导航、无提示、无键位声明；全站仅编辑器两脚本用方向键且不在讨论页。最终代码：→ 由 postNumber=15 跳到 after=24 窗（第 25–30 楼），← 回到 before=25 窗（第 4–24 楼）；末窗 → 不跳；输入框/下拉框/正文选区/Control+→ 均不导航；详情页与首页不加载脚本样式；两组分页有 aria-keyshortcuts 与「← → 翻段」提示（390px 隐藏、无溢出）。 | 127.0.0.13:18979 隔离实例（临时库），Playwright 真实按键 | w822-keys-desktop.png、w822-keys-mobile.png | 触屏与真机键盘、Firefox/Safari 未验 |
+| L189-W8-22-02 决策矩阵与接线测试 | 键位矩阵覆盖放行与拦截；仅窗口页加载；不预写服务端提示 | 通过：node 6 passed；pytest 3 passed；连同讨论窗口/护栏/列表/可见性缓存/投票共 51 passed, 1 warning, 115.35s。 | 同机 .venv 与 node:test，本批结果 | 命令输出（本行记录） | 不引用历史测试次数 |
+| L189-W8-22-03 只读观察 | 记录改动边界，不改他人文件 | 新增 discussion-keys.js/discussion-keys.css/test_discussion_keys.cjs/test_discussion_keys_page.py；discussion.html 仅 head 两行；未触碰负反馈块。`git diff --check`=0。 | git diff 核对 | 上述五文件 | 后续 W8 卡继续外科式追加 |
+
+说明：脚本只在有分页链接时加载，零写入；未读凭据、未提交/推送/部署；未触碰 L188、主 HX 与 W8-01/W8-11 实例。
+
+### L189：W8-14 季节皮肤、首页偏好、自定义密度（12-03）
+
+纯客户端可选增强，独立实例 127.0.0.14:18980 真实操作验收；不新增服务端读接口，不写用户记录。
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| L189-W8-14-01 密度与皮肤 | 三档视口复验；不覆盖系统可读设置；素材来源明确 | 通过：三档密度仅改间距，正文 15px/24px 不变（紧凑 floor 间距 5.6px、宽松 16px）；四季皮肤只用本站色值着色页头/模块顶边/分组条，无外部素材；`prefers-contrast: more` 自动回退站点默认青色；深色+冬季皮肤下正文对比度保持。 | 127.0.0.14:18980 隔离实例，Playwright 计算样式断言 | w814-home-autumn.png、w814-prefs-desktop.png | 触屏真机、Firefox/Safari 未验 |
+| L189-W8-14-02 首页偏好与持久化 | 逐项可关、刷新保持、存储不可用降级说明 | 通过：密度/皮肤/三模块逐项即时生效并写 localStorage；刷新后热帖保持隐藏；清空存储回默认；存储抛错时仅当前页生效并说明；跨标签与整库清空重新同步。 | 同上 | w814-prefs-mobile.png | 换设备不迁移（设计如此） |
+| L189-W8-14-03 惰性增强与回归 | 服务端不输出个人化状态；未启用脚本照常 | 通过：node 8 passed；pytest 4 passed；连同 test_read_path/test_appearance_web/test_site_notices 共 35 passed, 1 warning, 65.41s。 | 同机 .venv 与 node:test，本批结果 | 命令输出（本行记录） | 不引用历史测试次数 |
+
+说明：新增 appearance-prefs.js/css、_appearance_prefs.html 与两份测试；base.html 两行、account.html 一行 include、home.html 三处挂钩。未读凭据、未提交/推送/部署；L188 与主 HX、W8-01/W8-11/W8-22 实例未触碰。
+
+### L189：W8-13 主题移动、提升与高亮（12-03）
+
+站务能力追加，独立实例 127.0.0.15:18981 真实操作验收；不新增提升概念，提升继续由精选表达。
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| L189-W8-13-01 高亮受控色板 | 只允许固定色板；不唯一语义；深色与高对比度可读 | 通过：仅 amber/teal/indigo 可保存，其余 422 不改库；站务页真实保存「青蓝」版本 1→2 并写审计；列表 3px 内阴影 + 「高亮 · 青蓝」胶囊实测 rgb(20,94,90)；深色 rgb(111,208,200)/rgb(18,51,48)；prefers-contrast:more 退回 currentColor 且边框 2px；讨论页注明不表示数学结论。 | 127.0.0.15:18981，Playwright 真实提交与计算样式 | w813-community-teal.png、w813-thread-teal.png、w813-thread-dark.png | 触屏真机、Firefox/Safari 未验 |
+| L189-W8-13-02 移动主题 | 新旧专题事务一致；稳定链接不失效；提升以精选体现 | 通过：真实把 102 由数论移到同调与同伦，版本 2→3；原置顶同事务移除；旧列表消失、新列表出现、面包屑更新；/discussions/102 不变；理由必填、目标须公开、同专题/陈旧版本/损坏置顶分别 409。提升走精选：真实提交后首页推荐阅读出现该主题。 | 同上 | w813-staff-controls.png、w813-home-featured.png | 楼层、附件、引用随主题保持不变 |
+| L189-W8-13-03 迁移与回归 | 迁移可回滚；脏值不外泄；既有站务不受影响 | 通过：highlight 列严格形状校验（非 TEXT/NOT NULL/带默认值均回滚）；旧库补列后空值；脏值 chartreuse 不外泄。本轮 pytest 14 passed；连同锁定/置顶/精选/撤下/历史/主题类型/读路径共 89 passed, 1 warning, 183.09s。390px 无溢出。 | 同机 .venv，本批结果 | 命令输出（本行记录）、w813-thread-390.png | 不引用历史测试次数 |
+
+说明：新增 topic-highlight.css 与 test_topic_highlight_move.py；db.py 增可空 highlight 列与校验，writes.py 增 highlight/unhighlight/move_topic，read_api.py 只输出色板内值，三份模板加挂钩与控件。未读凭据、未提交/推送/部署；L188 与其余实例未触碰。
+
+### L189：W8-09 PWA 离线缓存（12-03）
+
+只缓存公开读内容，撤下与换号立即失效，离线写操作明确禁止；隔离实例 http://127.0.0.1:18982。
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| L189-W8-09-01 公开读缓存 | 只缓存匿名公开读页面与静态资源；账户/站务/检索/API 不缓存 | 通过：Manifest 根路径提供（start_url=/、scope=/、standalone、SVG 图标）；/sw.js 带 Service-Worker-Allowed: / 与 no-cache。服务器与 Worker 使用同一路径白名单，匿名公开页 no-cache、其余 no-store、带 session 一律 private,no-store。实测仅 3 个公开 HTML + 26 个静态文件入缓存；/account、/staff/discussions/102、/search、/login 均未入缓存。登录后公开 HTML 缓存清零，退出后恢复。 | 127.0.0.1:18982，Playwright 真实导航 + Cache API 断言 | w809-online-thread.png、w809-offline-read.png、w809-offline-390.png | 真机安装与 iOS Safari 未验 |
+| L189-W8-09-02 撤下与换号失效 | 撤下不继续读缓存；换号不串页 | 通过：真实撤下 102 后导航 404，同次响应删除缓存条目，其余公开页保留；恢复后重新入缓存。登录后 data-private-identity 触发清空公开缓存；purge 与联网 revalidate 两条路径均有 Node 自动化（撤下、转私有、换号）。 | 同上 + Node 假 CacheStorage 驱动真实 sw.js | w809-offline-read.png | 依赖页面下次联网导航 |
+| L189-W8-09-03 离线写禁止 | 离线写明确拒绝，不伪造成功不排队 | 通过：离线真实表单 POST 返回 503「离线状态下不能发表」，明确说明不提交不入队；fetch 写请求 503 + X-Offline-Blocked:1 + no-store + error:offline_write_blocked；联网写请求正常透传。未缓存页面回退 offline.html；提示条浅色/深色/高对比度与 390px 无溢出（scrollWidth-clientWidth=0，右边界 376/376）。 | 同上 | w809-offline-write-blocked.png、w809-offline-390.png | 未接后台同步队列（按卡片要求禁止而非补发） |
+
+说明：新增 sw.js、manifest.webmanifest、offline.html、app-icon.svg、pwa-register.js、offline-indicator.css、pwa_service_worker.test.mjs、test_pwa_offline.py；main.py 增 manifest/sw 路由与缓存白名单，base.html 增 manifest 与注册脚本。本轮 pytest 7 passed、node 12 passed，连同帮助/守卫/专题/目录/列表/通知/读路径共 8 个测试文件 56 passed 1 warning。未读凭据、未提交/推送/部署；L188 与其余实例未触碰。
+
+### L189：W8-07 外站媒体同意加载（12-03）
+
+外站视频/音频与 B 站默认只给链接，同意后才播；表情素材逐文件留许可与来源；不可用有无障碍替代。隔离实例 http://127.0.0.1:18983。
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| L189-W8-07-01 外站默认只给链接 | 未同意前不创建播放器；链接可跟随 | 通过：渲染层只输出同意按钮 + `noopener noreferrer external` 链接 + noscript + status；讨论 102 第 12 楼与编辑器预览中 `video/audio/iframe` 计数均为 0，3 个按钮、3 条外链、表情 alt 齐全；测试断言无 `<video`/`<audio`/`<iframe`/`preload=`。 | 127.0.0.1:18983 隔离实例 + Playwright MCP | w807-before-consent.png、w807-390-media.png | 外站撤下时只能走链接 |
+| L189-W8-07-02 同意后才播 | 点击后才创建元素；B 站限官方播放器 | 通过：点击后经 `new URL()` 只放行 http/https，再创建带 controls/preload=metadata/aria-label 的媒体；真实音频 readyState=4、duration=1、焦点在播放器、状态已加载。B 站再校验 https、`player.bilibili.com`、无端口、`/player.html`、page 1–9999、bvid/aid 二选一后才建 sandbox iframe；真实得到 autoplay=1 的官方地址，按钮移除、外链保留。Node 7 项覆盖 `javascript:`、异站、page=0、禁用按钮。 | 同上 + node tests/media_consent.test.mjs | w807-after-consent.png、w807-published-consent.png | B 站改参数需同步校验 |
+| L189-W8-07-03 逐文件许可与无障碍替代 | 每项素材有许可/来源/作者；失败有可读替代 | 通过：manifest 18 项逐条 license/source/author，顶层 license/licenseUrl/credit；emoji.py 启动期校验缺项或越界即 ValueError；面板真实显示 CC0-1.0 credit 与许可全文链接，tooltip 带许可，img 有 alt，坏图回退 `.emoji-fallback` 文本。不可达视频真实点击后元素移除、状态写明可撤下/网络不可达并指向链接、焦点回外链；无脚本时 noscript 说明 + 直接链接；390×844 无横向溢出。 | 同上 | w807-emoji-credit.png、w807-published-consent.png、w807-390-media.png | 读屏实机与 Firefox/Safari 未验 |
+
+说明：本轮 `pytest tests/test_editor_media.py tests/test_editor_emoji.py tests/test_math_web.py tests/test_media_consent_w807.py tests/test_editor_preview_position.py tests/test_editor_formatting.py tests/test_editor_code_submission.py tests/test_inline_quotes.py` 102 passed, 7 skipped, 1 warning, 52.95s（skip 全部为缺 playwright 模块的浏览器用例，本轮结果）；`node tests/media_consent.test.mjs` 7 passed（本轮结果）。 新增 tests/media_consent.test.mjs、tests/test_media_consent_w807.py；修改 textutil.py、static/editor-media.js、static/site.css、static/editor-emoji.js、static/emoji/manifest.json、emoji.py、templates/base.html、tests/test_editor_media.py、tests/test_math_web.py。未读凭据、未提交/推送/部署，未触碰 L188 与其余实例。
+### L189：W8-10 系统推送与闪标题（12-03）
+
+闪标题、应用角标、桌面通知三项独立授权、默认全关；偏好只存本机 `localStorage`；提醒只含未读条数，不含主题标题、楼层摘要或正文。隔离实例 http://127.0.0.1:18984。
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| L189-W8-10-01 逐项授权 | 三渠道各自开关、默认关闭、未授权不触碰系统 UI | 通过：通知页三个 `data-push-toggle` 复选框默认全不勾；真实未读 1 条时标题仍为「通知 · 数学社区」、prefs 为 null、无 `setAppBadge`。勾选后标题 `(1) 通知 · 数学社区`、捕获 `setAppBadge(1)`、捕获固定文案；取消后标题还原并捕获 `clearAppBadge()`。`badgeShown` 保证从未开启过不动系统角标。 | 127.0.0.1:18984 + Playwright MCP 真实点击 | w810-push-settings.png、w810-push-settings-on.png、w810-title-flash.png | 桌面弹窗样式随浏览器而定 |
+| L189-W8-10-02 跨标签一致 | 本机各标签偏好与计数一致；换设备重新授权 | 通过：prefs 与最近计数写 `localStorage`，`storage` 事件同步复选框/标题/角标。真实双标签页：第二页取消闪标题后第一页标题同步还原。计数 60 秒轮询 + focus/visibilitychange 刷新，401/403 停止轮询；偏好不写账号。 | 同上，两个真实标签页 | w810-push-settings-on.png | 跨设备按各自重新授权实现 |
+| L189-W8-10-03 可关闭且不泄露正文 | 任一渠道可关闭；内容不含标题/摘要/正文 | 通过：任一开关取消即生效并持久化；桌面正文固定为「你有 N 条未读通知，请到站内查看。」，真实捕获不含主题标题/摘要/正文；脚本无 `topicTitle`/`postExcerpt`/`sourceMarkdown`/`item.body`，只调一次 summary（仅 `{count,handle}`、`private, no-store`）；权限被拒自动回关并说明。390×844 无横向溢出。 | 同上 + Node 合成 DOM | w810-push-settings-on.png、w810-push-390.png | 系统级权限关闭时只能提示用户 |
+
+说明：本轮 `pytest tests/test_notification_push_w810.py tests/test_notification_inbox.py tests/test_mention_notifications.py tests/test_publication_notifications.py tests/test_notification_review_target.py tests/test_account_recovery.py` 101 passed, 1 warning, 190.51s（本轮结果）；`node tests/notification_push.test.mjs` 9 passed（本轮结果）。新增 notification-push.js/css 与两份测试，修改 notifications.html。未读凭据、未提交/推送/部署；L188 与其余实例未触碰。
+
+### L189：W8-02 私信会话（12-03）
+
+两人对聊；收件范围、屏蔽、举报、保存期限、删除与会话状态逐项可用；第三人读取、写入、改状态、删除、举报一律 404。隔离实例 http://127.0.0.1:18985。
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| L189-W8-02-01 两人对聊 | 只有两名参与者能读写；第三人一律看不到 | 通过：新增 `site_app/messages.py`（dm_preferences/dm_conversations/dm_participants/dm_messages/dm_reports 五表，会话号 `dm-`+16hex）与 `/account/messages` 收件箱、`/account/messages/{id}` 会话页、`send/state/delete/report` 五条写路由。真实界面：林安从 `/users/qiao-bei` 点「发私信」建会话并发出第一条，乔北登录后在收件箱看到未读 1，读后徽标清零、回复成功，林安再读可见两条并按左右气泡分列。第三人 `wei-wei` 打开同一会话得到 404「没有这个会话」，与不存在的 `dm-0000000000000000` 响应完全一致。 | 127.0.0.1:18985 隔离实例 + Playwright MCP 真实登录点击 | [资料页入口](l189-w802/w802-01-profile-entry.png)、[首条已发](l189-w802/w802-02-thread-sent.png)、[收件箱](l189-w802/w802-03-inbox.png)、[浅色对话](l189-w802/w802-05-thread-light.png) | 群聊与附件不在本卡范围 |
+| L189-W8-02-02 收件范围 | 三档可选、默认仅已验证、无效值拒绝 | 通过：`receive_policy` 支持 `all`/`verified`/`none`，无记录时按 `verified`。真实界面默认「仅邮箱已验证用户」；未验证账号 `wei-wei` 发起被 403 拦下并提示「对方只接收邮箱已验证用户发起的私信」；改成 `all` 后同一账号可发起；改成 `none` 后提示「对方暂不接收新的私信」。非法值返回 422。设置只写本人 `dm_preferences`，不影响对方主动发起的既有会话（页内文案已写明）。 | 同上 | [收件范围展开](l189-w802/w802-04-policy-open.png) | 黑白名单细化需另立卡 |
+| L189-W8-02-03 屏蔽 | 任一方向屏蔽即双向禁止私信 | 通过：发送与发起会话都先查 `blocks` 双向关系。真实界面发起屏蔽后，屏蔽方与被屏蔽方发送均 403 并提示「你们之间存在屏蔽关系」，会话页隐藏输入框、显示状态说明；解除后可恢复。屏蔽管理页文案保持「屏蔽只影响你自己的个人流」，私信层单独收紧，不改公开讨论可见性。 | 同上 + `pytest` 断言 | [对话页状态](l189-w802/w802-05-thread-light.png) | 未做屏蔽名单导入导出 |
+| L189-W8-02-04 举报 | 只存快照交站务；不扣分、不公开、不进通知 | 通过：`dm_reports.message_snapshot` 保存举报时正文；无 `decisions` 写入、无 `notifications` 写入（测试断言 0 行）。真实界面：乔北点开「举报这个会话里的消息」，选消息、选理由、填说明后得到回执 `mrep-b6a6de11`（状态「处理中」）；同一目标再次举报返回 409「你已经举报过这条内容」。站务队列显示举报人、被举报人、理由、说明与正文快照；普通用户访问 `/staff/message-reports` 被拒。填写处理说明后「标记为已处理」，队列清空；重复关闭返回 409。 | 同上 | [举报表单](l189-w802/w802-08-report-form.png)、[回执](l189-w802/w802-09-receipt.png)、[站务队列](l189-w802/w802-10-staff-queue.png)、[处理完毕](l189-w802/w802-11-staff-closed.png) | 站务批量处理与申诉不在本卡范围 |
+| L189-W8-02-05 保存期限 | 到期清空正文并标记已过期；可重新开新会话 | 通过：`RETENTION_DAYS=180` 自 `dm_conversations.updated_at` 起算；`purge_expired()` 在收件箱、会话页、站务队列加载时执行，删除该会话全部 `dm_messages`、把 `last_read_message_id` 归零、状态置 `expired`。测试把 `updated_at` 改到 2020 年后打开会话：正文不再出现、显示「正文已按保存期限清空」、输入框消失、再次发送 409；随后可重新建会话且会话号不同。会话页固定显示「正文自最后一条消息起保存 180 天，到期自动清空」。 | 同上 + `pytest` 断言 | [收件箱说明行](l189-w802/w802-03-inbox.png) | 期限值写死 180 天，改期限需迁移 |
+| L189-W8-02-06 删除与会话状态 | 关闭/重开；删除只对自己生效 | 通过：`state` 仅允许 `open`/`closed`，关闭后历史可读、发送 409「会话已关闭」，重新开启后可继续。删除只把本人 `dm_participants.state` 置 `hidden`：删除方列表不再出现，对方列表仍在；对方再发一条后会话回到删除方列表（`send_message` 同时把接收方置回 `active`）。过期会话的 `state` 变更返回 409。 | 同上 + `pytest` 断言 | [操作区与删除](l189-w802/w802-05-thread-light.png) | 永久删除双方记录需另立卡 |
+| L189-W8-02-07 与既有机制的边界 | 私信正文不进公开搜索/推荐/通知；导出与注销覆盖新表 | 通过：私信正文只存在 `dm_messages`，不写 `notifications`、不进 `reports`、不改风评；未读数是独立的 `viewer.unreadMessages`，只在导航 `data-dm-badge` 与个人中心显示，不进 `notification_inbox.KINDS`。「导出本人数据」新增 `direct_messages`（仅本人发出）、`direct_message_reports`、`messages_receive_policy` 三组；注销时清空本人发出的私信正文、把本人参与状态置 `hidden`、删除本人 `dm_preferences`，举报快照保留给站务。测试断言对方仍能读到自己写的那条、看不到已清空的对方消息。 | 同上 + `pytest` 导出/注销断言 | — | 注销后站务队列中的历史快照保留期限未定 |
+
+说明：本轮 `pytest tests/test_private_messages_w802.py tests/test_account_export.py tests/test_account_navigation.py tests/test_notification_inbox.py tests/test_bookmarks_write.py tests/test_following_feed.py tests/test_account_closure_tokens.py tests/test_governance.py` **100 passed, 1 warning, 190.64s**（本轮结果）。新增 `site_app/messages.py`、`templates/messages.html`、`templates/message_conversation.html`、`templates/message_report_receipt.html`、`templates/message_reports.html`、`templates/message_reports_staff.html`、`static/message-inbox.css`、`tests/test_private_messages_w802.py`；修改 `site_app/db.py`（注册五表建表 + `_clear` 列表）、`site_app/main.py`（`install_messages`）、`site_app/writes.py`（`unreadMessages`、资料页 `messageState`、注销清理）、`site_app/account_export.py`（三组查询）、`templates/base.html`（私信导航）、`templates/account.html`（两个入口）、`templates/user.html`（发私信表单）。未读凭据、未提交/推送/部署；L188 与其余实例未触碰。
+
+### L189：W8-05 限制可见内容（12-03）
+
+三种范围（回复后可见 / 仅楼主可见 / 指定用户可见）在服务端同一处判断，正文、API、索引、引用、附件、通知、缓存与旧客户端契约为同一结论。隔离实例 http://127.0.0.1:18986（临时 SQLite 在 `%TEMP%\community-hx-w805.sqlite`，独立 `SESSION_SECRET`）。
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| L189-W8-05-01 三种范围与解析兜底 | 三种范围语义正确；标签不配对时保守隐藏，不因畸形标记泄露 | 通过：`reply_visibility.py` 由 HEAD 的 183 行单模式扩到 399 行三模式。`_segments()` 走栈式切分，`_MAX_NESTING=32`；多余结束标签、开闭不一致一律整段隐藏，未闭合开放标签只在开口 base 位截断、保留公开前缀。权限矩阵实测：本楼作者/主题作者/站务三种范围全可读；回复后可见要求同主题有一条当前公开回复；仅楼主可见即使回复过仍遮盖；指定用户可见只认 `allowviewers=` 名单（小写字母数字连字符 3–32 位，重复合并，非法与不存在用户不授权，上限 20）。嵌套随外层：`[posteronly]` 内嵌 `[allowviewers=qiao-bei]`，qiao-bei 本人仍只见「【仅楼主可见】」。 | `pytest tests/test_restricted_visibility_w805.py` 22 passed 1 warning 15.73s | 见下条证据 | 无脚本时退回服务端渲染，不额外依赖 JS |
+| L189-W8-05-02 正文与 API 一致授权 | 页面与 `/api/v1` 投影对同一账号给同一结论；旧客户端仍能读公开部分 | 通过：所有读路径经 `_post_payload`（`read_api.py:1074`，仅 `discussion_detail` 与 `discussion_window.py:101` 两个调用方，各带本事务 `reply_cache`）；未解锁时 `source` 换成 `visible_post_source()`，公开前缀与占位符随模式下发，API 保留公开段落。真实浏览器：访客 3 个占位符 0 泄露；作者三段全文；非名单内已回复用户 `jiang-he` 只见 REPLYVIEW 解锁、另两段仍是占位符；名单内且已回复的 `qiao-bei` 三段全可见。 | 127.0.0.1:18986 + Playwright MCP 真实登录与真实发表回复 | [访客三占位](l189-w805/w805-01-anonymous-all-placeholders.png)、[作者全可见](l189-w805/w805-02-author-sees-all-three.png)、[名单内读者](l189-w805/w805-03-allowlisted-replier-sees-replyview-and-allowviewers.png)、[非名单回复者](l189-w805/w805-04-nonallowlisted-replier-allowviewers-locked.png) | 小程序与旧 App 只读服务端已裁剪的文字 |
+| L189-W8-05-03 索引与引用 | 受限文字不进搜索索引；系统引用摘录按读者权限裁剪 | 通过：建索引走 `visible_post_source()`，三模式标签与正文都不落索引，全文检索 102 不因受限段落命中。系统引用（`:floor[…]`）走 `inline_quotes._reveal_for`，按 `(mode, viewers)` 逐 span 决策；`_quote_ref` 的摘录比对只在 `excerpt_allowed` 为真时成立。**本轮修复一处真实越权**：`read_api.py::_quote_ref` 原写作 `reveal = bool(visible and (not has_restricted(...) or visibility_policy(...)))`，`Policy` 对象恒为真导致 `or` 短路成 `True`，跨主题引用与附件摘录对所有人全量可见；已改为 `if not visible: False / elif has_restricted(...): <Policy> / else: True` 显式分支。修复后此前 4 项失败用例全部转绿。 | 同上 + `pytest`（引用/附件/缓存四文件 38 passed） | — | 正文前 32 个引用解析，其余保留源码并提示 |
+| L189-W8-05-04 附件与提及通知 | 一楼含受限内容时其附件同权限；受限区内的 @ 不发通知 | 通过：`public_attachment` 在任一限制 span 未被允许时返回 404，元数据与下载入口同步隐藏；正文源码中的附件标准链接、标签、文件名与常见标识由 `_redact_attachment_paths()` 遮盖，原稿不变，解锁后恢复。提及通知只从可见文字里取候选：`[posteronly]` 里的 `@user-u` 产生 0 行 `notifications`，同一楼公开段落旁的 `@user-u` 仍正常通知（证明不是整楼静音）。 | 同上 + `pytest` 通知断言 | — | 上传流程不能区分附件属于正文哪一段，故整楼附件一起受限（文档已写明） |
+| L189-W8-05-05 缓存与撤下后不复活 | 同事务缓存不跨请求；回复撤下后重新锁定 | 通过：`Policy` 只在单次 `reply_cache` 内记忆 `(mode, viewers)`，同一事务内重复 span 复用同一结论（`[False, True, False]` 实测），下一请求重新查库。真实界面：`qiao-bei` 的公开回复撤下后 REPLYVIEW 段落立即回到占位符，而 ALLOWVIEWERS 仍按名单正常可见；撤下主题的附件不因缓存复活。所有受限页面响应 `Cache-Control` 为 `private, no-store`。 | 127.0.0.1:18986 真实撤下后再登录读取 + `pytest` 缓存断言 | [撤下后重新锁定](l189-w805/w805-09-withdrawn-reply-relocks-replyview.png) | 浏览器已交付的旧内容无法收回，页面切后台/返回时重新核对（`editor-syntax.md:64` 已写明） |
+| L189-W8-05-06 编辑器插入与语法文档 | 编辑器能插入三种范围；文档与实现一致 | 通过：`editor_math.html` 新增「可见范围」`<details>` 面板（仅楼主可见按钮 + 指定用户输入与插入按钮 + 状态行），脚本 `?v=l189-w805-viewers1`；`editor-math.js` 的 `insertViewers()` 按 `[,，\s]+` 分割、小写化、`new Set` 去重、`/^[a-z0-9-]{3,32}$/` 校验、上限 20，实测 `qiao-bei, lin-an, qiao-bei` 插入为 `[allowviewers=qiao-bei,lin-an][/allowviewers]` 且光标落在两标签之间；嵌套插入在光标处生效。`docs/editor-syntax.md` 表格新增两行并在第 60–62 行补全三模式规格与八道闸门。 | 127.0.0.1:18986 真实输入与点击 | [可见范围面板](l189-w805/w805-05-editor-viewers-menu.png)、[名单去重插入](l189-w805/w805-06-editor-allowviewers-inserted.png)、[嵌套预览](l189-w805/w805-07-editor-nested-preview.png) | 可视化编辑器（W8-08）不在本卡范围 |
+
+说明：本轮 `pytest tests/test_restricted_visibility_w805.py` **22 passed, 1 warning, 15.73s**；连同 `test_discussion_visibility_cache.py`、`test_inline_quotes.py`、`test_quote_permissions.py`、`test_mention_notifications.py`、`test_notification_inbox.py`、`test_publication_notifications.py`、`test_read_path.py`、`test_discussion_window.py` 共 **135 passed, 1 deselected, 1 warning, 114.96s**（本轮结果）。新增 `tests/test_restricted_visibility_w805.py`、`docs/tuesday-demo/l189-w805/` 九张证据；修改 `site_app/reply_visibility.py`（+292 行，三模式与 Policy）、`site_app/read_api.py`（+101 行，`_post_payload` 投影与 `_quote_ref` 越权修复）、`site_app/inline_quotes.py`（逐 span 决策）、`site_app/textutil.py`（渲染占位符与附件遮盖）、`templates/editor_math.html`、`static/editor-math.js`、`docs/editor-syntax.md`。
+遗留观察（非本卡缺陷、未改他车道代码）：`tests/test_public_attachments.py::test_public_floor_exposes_and_serves_only_its_synthetic_attachments` 断言匿名 `/discussions/102?postNumber=3` 的 `Cache-Control` 为 `no-store`，而工作树里另一车道未提交的 W8-09 改动（`site_app/main.py` 的 `_offline_cacheable_path`）对匿名公开讨论页给 `no-cache`；该用例的附件签名/MIME/`X-Content-Type-Options` 断言本轮全部通过，仅这一行缓存断言冲突，已按车道边界保留原样并登记，等 W8-09 落盘时由其负责人决定改代码或改测试。
+未读凭据、未提交/推送/部署；L188 数据、稿件、审校意见、服务器 release、四库备份与 `data/l188-internal-qa` 未触碰；未停止或重启任何既有隔离实例（18977–18985）。
+
+- CC98 参考：`Forum@d25e2e41bbd7ebe08a2a90160ecc09eb50604d20` 的 `Ubb/NeedReplyTagHandler.tsx`、`Ubb/PosterOnlyTagHandler.tsx`、`Ubb/AllowViewerTagHanlder.tsx`（上游文件名原样拼写为 Hanlder）。三处路径经 GitHub trees API 逐个核对存在，未取用文件内容；本站按服务端渲染模型重新实现（栈式解析、`Policy` 权限对象、`visible_post_source` 投影、占位符与附件遮盖），未复制上游代码，故不涉及新的许可处理。上游是客户端 UBB 渲染器，本站把判断收敛到服务端单点，差异与理由记于 `docs/editor-syntax.md` 第 60–62 行。
+
+### L189：W8-12 公开粉丝与二级标签（12-03）
+
+两半合成一张卡：公开粉丝先定披露规则再开放（默认不公开、本人显式开启、关闭立即生效、站务也不能绕过）；二级标签由服务端校验「一层根 + 一层子」，旧字段与旧数据零迁移。隔离实例 http://127.0.0.1:18987（临时 SQLite `%TEMP%\community-hx-w812.sqlite`，本实例专属 `SESSION_SECRET`，每次启动重建）。
+
+| 任务编号 | 完成条件 | 实际结果 | 验证环境 | 证据链接 | 剩余工作或外部条件 |
+| --- | --- | --- | --- | --- | --- |
+| L189-W8-12-01 披露规则先定 | 默认不披露；只有本人能开启；关闭立即无残留 | 通过：新增 `site_app/followers.py`，`follower_disclosure` 表按 `users(forum_user_id)` 存 `public`，无行即不公开。资料页在未开启时**整条粉丝信息不渲染**（不显示 0 人，避免数量本身成为泄露）；名单页 `/users/{handle}/followers` 对未开启者返回 404 并只带「这项内容现在不可用」，页面里没有任何可推断的账号痕迹（测试断言响应体不含 `qiao-bei`/`乔北`）；本人从 `/account/followers` 显式开启后才出现总数与入口，关闭后总数与名单同时消失、名单页立即回到 404。 | pytest + 127.0.0.1:18987 真实点击 | [默认无入口](l189-w812/w812-01-profile-default-no-follower-entry.png)、[他人同样无入口](l189-w812/w812-02-other-member-still-no-entry.png)、[本人开关默认关](l189-w812/w812-03-owner-switch-default-off.png) | 披露规则文案已写进页面说明，尚无「历史已公开账号」需要迁移（新表从零开始） |
+| L189-W8-12-02 名单与总数同源 | 总数与名单永不矛盾；屏蔽/注销过滤对称 | 通过：名单与总数共用同一段 SQL 谓词 `_VISIBLE_FOLLOWER`（`JOIN users u ON u.forum_user_id=f.user_id WHERE f.target_id=? AND u.closed=0 AND NOT EXISTS(blocks 双向)`），不存在两处各写一遍而漂移。实测开启后资料页「公开粉丝 2 人」、名单页「共 2 人」并列出 qiao-bei 与 jiang-he；本人屏蔽 user-b、user-e 反向屏蔽本人后名单只剩 ruan-dang 且计数同步变 1，把 ruan-dang 置 `closed=1` 后变「共 0 人」。名单用 `LIMIT 201` 取 200+1 判断是否截断，超出时页面写明只显示最近若干人、总数以计数为准。 | pytest + 真实开启/关闭 | [开启后列表](l189-w812/w812-04-owner-enabled-with-list.png)、[资料页总数与入口](l189-w812/w812-05-profile-shows-count-and-link.png)、[公开名单页](l189-w812/w812-06-public-follower-list.png)、[关闭后 404](l189-w812/w812-07-disabled-again-404-and-profile-hidden.png) | 名单不显示关注时间、不进搜索/推荐/通知（页面已写明）；未做分页翻页，只做截断提示 |
+| L189-W8-12-03 权限与缓存边界 | 匿名/他人/站务都不能绕过；写操作要 CSRF | 通过：匿名访问 `/account/followers` 303 到 `/login?next=/account/followers`；他人与站务访问未开启者的名单页同样 404，站务的切换页只返回站务本人设置（断言页面不含 `qiao-bei`）。切换页与名单页均 `Cache-Control: private, no-store`；POST 走 `_check_staff_csrf`，缺 CSRF 返回 400/403 且不写行。 | pytest 四身份断言 | 见上组截图（匿名与成员视角） | 无 |
+| L189-W8-12-04 二级标签服务端校验 | 最多两层；父子必须同根；停用只拦新挂载 | 通过：新增 `site_app/taxonomy.py`（`taxonomy_terms` + `topic_taxonomy` 两表）。`create_term()` 校验 slug `^[a-z0-9-]{1,40}$`、名称非空且 ≤40、重名 409、父必须存在且本身是根（拿子标签当父时明确报「标签最多 2 层」）。`assign()` 要求「一个根 + 它的一个直接子」：只给子不给父 422、子不属于所选父 422、父/子已停用 422、话题不存在 404、父子都空表示清空。建标签页的父下拉只列未停用的根标签，**第三层在界面上就选不出来**（实测下拉只有「（作为根标签）/ 分析」两项）。 | pytest + 真实创建/挂载 | [两级标签树](l189-w812/w812-08-taxonomy-tree-two-levels.png)、[挂载成功显示名](l189-w812/w812-09-taxonomy-assign-success-with-names.png) | 标签树只做单根，跨根多标签未开放（符合本卡「一层父+一层子」约束） |
+| L189-W8-12-05 展示与旧数据兼容 | 讨论页与专题列表显示「父 / 子」；未挂标签时零渲染；旧字段不变 | 通过：讨论页 `data-topic-tags` 输出「标签：分析 / 不等式」，专题列表每行输出 `.topic-tag` 胶囊（深色主题实测 `#123330` 底 / `#6fd0c8` 字 / 999px 圆角）；未挂标签的 103 页整块不出现，`/api/v1/discussions/103` 的 `topic` 不带 `tags` 键（不是空对象）。`/api/v1/discussions/102` 的 `tags` 为 `{parent:{slug,name}, child:{slug,name}}` 且旧字段 `topicKind` 原样保留。兼容路径：直接写库只留「子标签一行」的历史数据，`topic_tags()`/`tags_for_topics()` 会向上补出父标签再渲染（实测仍显示「分析 / 不等式」）。 | pytest + 真实页面读取 | [讨论页标签块](l189-w812/w812-10-discussion-thread-tags.png)、[专题列表胶囊](l189-w812/w812-11-community-topic-row-with-tag.png) | 旧话题无标签时不迁移、不改写 `topics` 既有列 |
+| L189-W8-12-06 停用语义与站务边界 | 停用不删历史；非站务只能看到拒绝 | 通过：停用 `inequality` 后标签树显示「已停用 / 恢复」，`assign()` 的子标签下拉只剩「（只挂父标签）」，而 #102 的「当前标签」与公开讨论页仍显示「分析 / 不等式」，恢复后下拉重新出现该子标签——即「停用只拦新挂载，历史照旧显示」。站务页对普通成员返回 403 且**只渲染错误页**（「无法完成这项操作 / 只有站务可以维护标签。」），不再把可编辑表单发给无权限的人（本轮据 GUI 验收发现后改）；匿名访问则 303 到登录。 | 127.0.0.1:18987 真实停用/恢复 + 成员与匿名会话 | [停用后新挂载被拦、历史仍在](l189-w812/w812-12-retired-child-blocked-but-history-kept.png)、[停用标签仍渲染](l189-w812/w812-13-retired-tag-still-renders-on-topic.png)、[成员 403](l189-w812/w812-14-member-taxonomy-403.png)、[匿名跳登录](l189-w812/w812-15-anonymous-taxonomy-login-redirect.png) | 无 |
+
+说明：本轮 `pytest tests/test_public_followers_w812.py tests/test_topic_taxonomy_w812.py` **11 passed, 1 warning, 14.40s**；连同资料页/专题页/讨论列表/讨论窗口/账号导航/关注写路径/关注流/资料设置八文件共 **60 passed, 1 warning, 69.17s**（本轮结果，与源码同一次最终运行）。新增 `tests/test_public_followers_w812.py`（5 项）与 `tests/test_topic_taxonomy_w812.py`（6 项），证据 `docs/tuesday-demo/l189-w812/` 共 15 张（w812-01 至 w812-15）。
+本轮一并修正一处**既有测试与 W8-09 新规则的口径冲突**：`tests/test_social_follows.py::test_user_follow_checks_block_closed_and_self` 原断言资料页 `Cache-Control == 'no-store'`，而工作树里 W8-09 的离线缓存中间件对带 `session` cookie 的请求统一给更严的 `private, no-store`；断言语义改为「包含 `no-store`（不可公开缓存）」，只放宽写法、不放松要求，改后该文件全绿。
+GUI 侧顺带修掉一个真实 UX 缺陷：挂载成功提示原先回显 slug（`已设为「analysis」/「inequality」。`），现由 `assign()` 一并返回显示名，提示改为 `已设为「分析」/「不等式」。`（w812-09 为修正后实拍）。
+未读凭据、未提交/推送/部署；L188 数据、稿件、审校意见、服务器 release、四库备份与 `data/l188-internal-qa` 未触碰；未停止或重启任何既有隔离实例（18977–18985）。

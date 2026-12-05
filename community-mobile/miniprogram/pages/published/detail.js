@@ -55,8 +55,15 @@ Page({
     this.setData({item,message:'',returnFloor:returned,readLoading:false});
   },
   current() {
-    return Boolean(this.readVisible && !this.data.readLoading && this.data.item &&
-      this.readEpoch===this.snapshotEpoch && origin()===this.snapshotServer && sameIdentity(this.snapshotIdentity,identity()));
+    if (!this.readVisible || this.data.readLoading || !this.data.item) return false;
+    if (this.readEpoch !== this.snapshotEpoch || origin() !== this.snapshotServer || fixtureMode() ||
+        !sameIdentity(this.snapshotIdentity, identity())) {
+      this.readEpoch++;
+      this.snapshotIdentity = null;
+      this.setData({item:null,returnFloor:null,message:'账号、会话或数据来源已变化，请重新加载。',readLoading:false});
+      return false;
+    }
+    return true;
   },
   onShareAppMessage() {
     if (!this.current()) return {title:'数学社区',path:'/pages/news/index'};

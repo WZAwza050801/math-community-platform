@@ -19,6 +19,9 @@ from site_app.errors import ApiError
 EMAIL = re.compile(r"[a-z0-9.!#$%&'*+/=?^_\x7b\x7c\x7d~-]{1,64}@[a-z0-9][a-z0-9.-]{0,252}", re.ASCII)
 HANDLE = re.compile(r"[a-z0-9-]{3,32}", re.ASCII)
 PURPOSE = "pilot-email-verify"
+RECOVERY_PURPOSE = "pilot-password-reset"
+RECOVERY_TTL_SECONDS = 900
+RECOVERY_RESEND_SECONDS = 60
 CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 log = logging.getLogger(__name__)
 
@@ -73,12 +76,44 @@ class CampusMail:
         message = f"{PURPOSE}:{user_id}:{code}".encode()
         return hmac.digest(self.secret.encode(), message, "sha256").hex()
 
+    def recovery_digest(self, user_id: str, code: str) -> str:
+        message = f"{RECOVERY_PURPOSE}:{user_id}:{code}".encode()
+        return hmac.digest(self.secret.encode(), message, "sha256").hex()
+
+    def issue_recovery(self, conn, user_id: str, now: datetime) -> str | None:
+        recent = (now + timedelta(seconds=RECOVERY_TTL_SECONDS - RECOVERY_RESEND_SECONDS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if conn.execute(
+            "SELECT 1 FROM email_tokens WHERE forum_user_id=? AND purpose=? AND expires_at>?",
+            (user_id, RECOVERY_PURPOSE, recent),
+        ).fetchone():
+            return None
+        code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(10))
+        conn.execute("DELETE FROM email_tokens WHERE forum_user_id=? AND purpose=?", (user_id, RECOVERY_PURPOSE))
+        conn.execute(
+            "INSERT INTO email_tokens(token,forum_user_id,purpose,expires_at,consumed) VALUES(?,?,?,?,0)",
+            (self.recovery_digest(user_id, code), user_id, RECOVERY_PURPOSE,
+             (now + timedelta(seconds=RECOVERY_TTL_SECONDS)).strftime("%Y-%m-%dT%H:%M:%SZ")),
+        )
+        return code
+
     def send(self, to: str, code: str) -> None:
         message = EmailMessage()
         message["From"] = self.sender
         message["To"] = to
         message["Subject"] = "数学研究平台 · 验证校园邮箱"
         message.set_content(f"你的验证代码是 {code}，30 分钟内有效。请在数学研究平台的邮箱验证页输入。\n")
+        self._deliver(message, "暂时没能发出验证码。请稍后在验证页重新发送。")
+
+    def send_recovery(self, to: str, code: str) -> None:
+        message = EmailMessage()
+        message["From"] = self.sender
+        message["To"] = to
+        message["Subject"] = "数学研究平台 · 重置密码"
+        message.set_content(f"你的密码恢复代码是 {code}，15 分钟内有效。请在数学研究平台的 /recovery 页面手动输入。\n"
+                            "如果不是你申请的，请忽略此邮件。不要向他人提供恢复代码。\n")
+        self._deliver(message, "暂时没能发出恢复代码，请至少等待一分钟后重试。")
+
+    def _deliver(self, message: EmailMessage, failure_message: str) -> None:
         context = ssl.create_default_context()
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         try:
@@ -87,8 +122,8 @@ class CampusMail:
                 if smtp.send_message(message):
                     raise smtplib.SMTPException("recipient refused")
         except (OSError, smtplib.SMTPException) as exc:
-            log.warning("campus verification delivery error: %s", type(exc).__name__)
-            raise ApiError(503, "mail_unavailable", "暂时没能发出验证码。请稍后在验证页重新发送。") from None
+            log.warning("campus mail delivery error: %s", type(exc).__name__)
+            raise ApiError(503, "mail_unavailable", failure_message) from None
 
 
 def _scrypt(password: str, salt: bytes) -> str:
@@ -121,7 +156,8 @@ def limit_attempt(conn, settings, value, operation) -> None:
     if len(email) > 254 or not EMAIL.fullmatch(email):
         email = "invalid"
     scoped = hmac.digest(settings.session_secret.encode(), f"campus:{operation}:{email}".encode(), "sha256").hex()
-    personal, total = {"login": (10, 500), "mail": (5, 300), "verify": (12, 800), "export": (10, 500)}[operation]
+    personal, total = {"login": (10, 500), "mail": (5, 300), "verify": (12, 800), "export": (10, 500),
+                       "recovery-mail": (5, 300), "recovery-reset": (12, 800)}[operation]
     window = int(datetime.now(UTC).timestamp()) // 900
     conn.execute("BEGIN IMMEDIATE")
     conn.execute("DELETE FROM campus_login_windows WHERE window<?", (window - 4,))
@@ -137,6 +173,60 @@ def limit_attempt(conn, settings, value, operation) -> None:
     conn.commit()
     if exceeds:
         raise ApiError(429, "too_many_attempts", "账号操作过于频繁，请稍后再试。")
+
+
+def request_recovery(conn, config: CampusMail, payload: dict) -> tuple[str, str | None]:
+    email = config.email(payload.get("email"))
+    conn.execute("BEGIN IMMEDIATE")
+    user = conn.execute("SELECT forum_user_id FROM users WHERE email=? AND email_verified=1 AND closed=0",
+                        (email,)).fetchone()
+    return email, config.issue_recovery(conn, user["forum_user_id"], datetime.now(UTC)) if user else None
+
+
+def reset_password(conn, config: CampusMail, payload: dict) -> dict:
+    email = config.email(payload.get("email"))
+    code = payload.get("token")
+    code = code.strip().upper() if isinstance(code, str) else ""
+    password = payload.get("password")
+    if (not isinstance(password, str) or not 12 <= len(password) <= 256
+            or password != payload.get("passwordConfirmation")):
+        raise ApiError(422, "invalid_field", "请填写 12–256 字符的新密码，并确保两次输入一致。")
+    error = ApiError(400, "invalid_token", "这个恢复代码无效、已过期或已经使用。")
+    if len(code) != 10 or not all(c in CODE_ALPHABET for c in code):
+        raise error
+    user = conn.execute("SELECT forum_user_id,password_hash FROM users "
+                        "WHERE email=? AND email_verified=1 AND closed=0", (email,)).fetchone()
+    if user is None:
+        raise error
+    uid, old_hash = user["forum_user_id"], user["password_hash"]
+    digest = config.recovery_digest(uid, code)
+    if not conn.execute("SELECT 1 FROM email_tokens WHERE token=? AND forum_user_id=? AND purpose=? "
+                        "AND consumed=0 AND expires_at>?",
+                        (digest, uid, RECOVERY_PURPOSE, datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))).fetchone():
+        raise error
+    # Expensive hashing stays outside the write lock. Everything below commits together in the caller.
+    try:
+        encoded = password_hash(password)
+    except UnicodeError:
+        raise ApiError(422, "invalid_field", "密码包含无效字符。") from None
+    conn.execute("BEGIN IMMEDIATE")
+    current = conn.execute("SELECT password_hash FROM users WHERE forum_user_id=? "
+                           "AND email=? AND email_verified=1 AND closed=0", (uid, email)).fetchone()
+    if current is None or current["password_hash"] != old_hash:
+        raise error
+    consumed = conn.execute("UPDATE email_tokens SET consumed=1 WHERE token=? AND forum_user_id=? "
+                            "AND purpose=? AND consumed=0 AND expires_at>?",
+                            (digest, uid, RECOVERY_PURPOSE, datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")))
+    if consumed.rowcount != 1:
+        raise error
+    updated = conn.execute("UPDATE users SET password_hash=? WHERE forum_user_id=? AND password_hash=? "
+                           "AND email_verified=1 AND closed=0", (encoded, uid, old_hash))
+    if updated.rowcount != 1:
+        raise error
+    conn.execute("DELETE FROM sessions WHERE forum_user_id=?", (uid,))
+    conn.execute("DELETE FROM email_tokens WHERE forum_user_id=? AND purpose=?", (uid, RECOVERY_PURPOSE))
+    audit(conn, uid, "password_reset")
+    return {"ok": True, "sessionsRevoked": True}
 
 
 def enroll(conn, config: CampusMail, payload: dict) -> tuple[str, str | None]:

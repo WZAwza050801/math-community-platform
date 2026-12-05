@@ -16,7 +16,7 @@
     function schedule() {
       invalidate();
       const current = generation;
-      if (!input.value.includes('\\(') && !input.value.includes('$$')) return;
+      if (!input.value.includes('\\(') && !input.value.includes('$')) return;
       timer = setTimeout(async () => {
         request = new AbortController();
         try {

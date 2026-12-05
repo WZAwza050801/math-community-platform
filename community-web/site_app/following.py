@@ -19,9 +19,11 @@ def following_feed(conn, actor, origin, *, scope='community', community=None, so
     community = community or None
     if community and not conn.execute("SELECT 1 FROM communities WHERE slug=? AND visibility='public'", (community,)).fetchone():
         raise ApiError(404, 'not_found', '这个专题不存在或尚未公开。')
+    # Anonymous topics must neither enter an account's author feed nor disappear when its real author is blocked.
+    anonymous_opening = 'EXISTS (SELECT 1 FROM posts opening WHERE opening.topic_id=t.id AND opening.post_number=1 AND opening.anonymous=1)'
     relation = {
         'community': 'EXISTS (SELECT 1 FROM community_follows f WHERE f.user_id=? AND f.community_id=t.community_id)',
-        'author': 'EXISTS (SELECT 1 FROM user_follows f JOIN users u ON u.forum_user_id=f.target_id '
+        'author': 'NOT ' + anonymous_opening + ' AND EXISTS (SELECT 1 FROM user_follows f JOIN users u ON u.forum_user_id=f.target_id '
                   'WHERE f.user_id=? AND f.target_id=t.author_id AND u.closed=0)',
         'saved': 'EXISTS (SELECT 1 FROM topic_bookmarks b WHERE b.user_id=? AND b.topic_id=t.id)',
     }[scope]
@@ -33,7 +35,7 @@ def following_feed(conn, actor, origin, *, scope='community', community=None, so
         "LEFT JOIN bookmark_groups g ON g.user_id=b.user_id AND g.id=b.group_id "
         "WHERE t.state='published' AND t.visibility='public' AND c.visibility='public' "
         "AND (? IS NULL OR c.slug=?) "
-        "AND NOT EXISTS (SELECT 1 FROM blocks x WHERE x.blocker_id=? AND x.blocked_id=t.author_id) AND " + relation,
+        'AND (' + anonymous_opening + ' OR NOT EXISTS (SELECT 1 FROM blocks x WHERE x.blocker_id=? AND x.blocked_id=t.author_id)) AND ' + relation,
         (actor, community, community, actor, actor)).fetchall()
     stamp = 'saved_at' if sort == 'saved' else 'last_public_activity_at'
     rows.sort(key=lambda row: row['id'])

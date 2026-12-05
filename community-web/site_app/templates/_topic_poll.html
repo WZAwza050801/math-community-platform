@@ -1,0 +1,67 @@
+{% set poll = topicPoll if topicPoll is defined else None %}
+{% if item.firstHref is not defined and (poll or (topicPollOwner | default(false) and pollCsrf | default(''))) %}
+<section class="topic-poll" id="topic-poll" aria-labelledby="topic-poll-title">
+  <h2 id="topic-poll-title">主题投票</h2>
+  {% if poll %}
+  <p class="topic-poll-question">{{ poll.question }}</p>
+  <p class="meta topic-poll-meta">
+    共 {{ poll.totalVotes }} 人投票
+    {% if poll.closesAt %} · 截止 {{ poll.closesAt | replace('T', ' ') | replace('Z', ' UTC') }}{% else %} · 不设截止{% endif %}
+    {% if poll.closed %} · <strong>已截止</strong>{% endif %}
+  </p>
+  {% if poll.voted %}<p class="state topic-poll-mine" role="status">你的一票：{{ poll.myLabel }}{% if not poll.closed %}（截止前可改票）{% endif %}</p>{% endif %}
+  {% if poll.closed or poll.voted %}
+  <ol class="topic-poll-results">
+    {% for option in poll.options %}
+    <li{% if option.selected %} class="selected"{% endif %} data-poll-option="{{ option.index }}">
+      <span class="topic-poll-label">{{ option.label }}</span>
+      <span class="topic-poll-bar" aria-hidden="true"><span style="width: {{ option.percent }}%"></span></span>
+      <span class="topic-poll-count">{{ option.count }} 票 · {{ option.percent }}%</span>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="meta">分项结果在本人投票后或截止后公开；总投票人数始终公开，不公开投票人名单。</p>
+  {% else %}
+  <p class="meta">投票后可见分项结果；投票只用于阅读取向反馈，不参与证明核验。</p>
+  {% endif %}
+  {% if viewer and viewer.emailVerified and not poll.closed and pollCsrf is defined and pollCsrf %}
+  <form class="topic-poll-vote" method="post" action="/discussions/{{ item.topic.id }}/poll/vote">
+    <input type="hidden" name="pollCsrf" value="{{ pollCsrf }}">
+    <fieldset>
+      <legend>{{ '改投另一项' if poll.voted else '选择一项' }}</legend>
+      {% for option in poll.options %}
+      <label><input type="radio" name="option" value="{{ option.index }}" {% if option.selected %}checked{% endif %} required> {{ option.label }}</label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit">{{ '改票' if poll.voted else '投票' }}</button>
+  </form>
+  {% elif poll.closed %}
+  <p class="meta">投票已截止，不能再投票。</p>
+  {% elif viewer and not viewer.emailVerified %}
+  <p class="meta">验证邮箱后可以投票。</p>
+  {% elif not viewer %}
+  <p><a href="/login?next=/discussions/{{ item.topic.id }}">登录后参与投票</a></p>
+  {% endif %}
+  {% else %}
+  <p class="meta">这个主题还没有投票。投票只用于阅读取向反馈，不参与证明核验、不影响风评。</p>
+  <form class="topic-poll-create" method="post" action="/discussions/{{ item.topic.id }}/poll">
+    <input type="hidden" name="pollCsrf" value="{{ pollCsrf | default('') }}">
+    <label>问题 <input type="text" name="pollQuestion" maxlength="120" required placeholder="例如：这个证明的关键一步是否清楚？"></label>
+    <fieldset>
+      <legend>选项（2–6 个，至少填两个）</legend>
+      {% for index in range(6) %}
+      <label>选项 {{ index + 1 }} <input type="text" name="pollOption{{ index }}" maxlength="80" {% if index < 2 %}required{% endif %}></label>
+      {% endfor %}
+    </fieldset>
+    <label>截止 <select name="pollDays">
+      <option value="">不设截止</option>
+      <option value="1">1 天后截止</option>
+      <option value="3">3 天后截止</option>
+      <option value="7">7 天后截止</option>
+      <option value="30">30 天后截止</option>
+    </select></label>
+    <button type="submit">创建投票</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}

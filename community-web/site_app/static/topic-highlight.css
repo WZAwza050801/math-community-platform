@@ -1,0 +1,40 @@
+/* W8-13：主题高亮只用受控色板。颜色只作装饰提示，不承担唯一语义，旁边始终有文字。 */
+.topic-row[data-highlight],
+.thread-head[data-highlight] { --highlight-accent: #8a5a00; --highlight-soft: #fdf3dd; }
+
+.topic-row[data-highlight="amber"],
+.thread-head[data-highlight="amber"] { --highlight-accent: #8a5a00; --highlight-soft: #fdf3dd; }
+.topic-row[data-highlight="teal"],
+.thread-head[data-highlight="teal"] { --highlight-accent: #145e5a; --highlight-soft: #e0f2f0; }
+.topic-row[data-highlight="indigo"],
+.thread-head[data-highlight="indigo"] { --highlight-accent: #3b3f8c; --highlight-soft: #e8e9f7; }
+
+.topic-row[data-highlight] { box-shadow: inset 3px 0 0 var(--highlight-accent); }
+.thread-head[data-highlight] { border-left: 3px solid var(--highlight-accent); }
+
+.highlight-badge {
+  display: inline-block;
+  padding: 0 .45rem;
+  border: 1px solid var(--highlight-accent);
+  border-radius: 999px;
+  background: var(--highlight-soft);
+  color: var(--highlight-accent);
+  font-size: .78rem;
+  line-height: 1.7;
+  vertical-align: middle;
+}
+
+/* 深色模式改用低亮度底，仍由同一色板派生，对比度不降低。 */
+html[data-color-scheme="dark"] .topic-row[data-highlight],
+html[data-color-scheme="dark"] .thread-head[data-highlight] { --highlight-accent: #e0b060; --highlight-soft: #3a2f16; }
+html[data-color-scheme="dark"] .topic-row[data-highlight="teal"],
+html[data-color-scheme="dark"] .thread-head[data-highlight="teal"] { --highlight-accent: #6fd0c8; --highlight-soft: #123330; }
+html[data-color-scheme="dark"] .topic-row[data-highlight="indigo"],
+html[data-color-scheme="dark"] .thread-head[data-highlight="indigo"] { --highlight-accent: #a9adf0; --highlight-soft: #1e2040; }
+
+/* 系统要求更高对比度时不依赖色相，退回边框与文字本身。 */
+@media (prefers-contrast: more) {
+  .topic-row[data-highlight],
+  .thread-head[data-highlight] { --highlight-accent: currentColor; --highlight-soft: transparent; }
+  .highlight-badge { border-width: 2px; }
+}

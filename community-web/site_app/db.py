@@ -105,7 +105,8 @@ CREATE TABLE IF NOT EXISTS topics (
   intent_id TEXT,
   private_note TEXT,
   review_reason TEXT,
-  topic_kind TEXT
+  topic_kind TEXT,
+  highlight TEXT
 );
 
 CREATE TABLE IF NOT EXISTS topic_research_contributions (
@@ -127,6 +128,7 @@ CREATE TABLE IF NOT EXISTS posts (
   quote_source_version INTEGER,
   version INTEGER NOT NULL,
   intent_id TEXT,
+  anonymous INTEGER NOT NULL DEFAULT 0,
   UNIQUE (topic_id, post_number)
 );
 CREATE INDEX IF NOT EXISTS posts_public_author_id ON posts(author_id, id DESC) WHERE state='published';
@@ -457,6 +459,16 @@ CREATE TABLE IF NOT EXISTS likes (
   PRIMARY KEY (user_id, topic_id, post_number)
 );
 
+CREATE TABLE IF NOT EXISTS post_negative_feedback (
+  user_id TEXT NOT NULL REFERENCES users(forum_user_id),
+  topic_id INTEGER NOT NULL,
+  post_number INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, topic_id, post_number),
+  FOREIGN KEY (topic_id, post_number) REFERENCES posts(topic_id, post_number)
+);
+CREATE INDEX IF NOT EXISTS post_negative_feedback_floor ON post_negative_feedback(topic_id, post_number);
+
 CREATE TABLE IF NOT EXISTS archive_batch (
   batch_id TEXT PRIMARY KEY,
   manifest_hash TEXT NOT NULL,
@@ -500,12 +512,16 @@ def connect(path: Path) -> sqlite3.Connection:
 
 
 def init_db(path: Path) -> None:
+    from site_app.followers import FOLLOWERS_SCHEMA
     from site_app.social_schema import SOCIAL_SCHEMA
+    from site_app.taxonomy import TAXONOMY_SCHEMA
 
     with connect(path) as conn:
         conn.executescript(SCHEMA)
         conn.executescript(FTS)
         conn.executescript(SOCIAL_SCHEMA)
+        conn.executescript(FOLLOWERS_SCHEMA)
+        conn.executescript(TAXONOMY_SCHEMA)
         _upgrade_attachment_tables(conn)
         if not conn.in_transaction:
             conn.execute('BEGIN IMMEDIATE')
@@ -550,6 +566,12 @@ def init_db(path: Path) -> None:
         if (hot_column['type'].upper() != 'INTEGER' or not hot_column['notnull'] or hot_column['pk']
                 or str(hot_column['dflt_value'] or '').strip().strip('()') != '0'):
             raise RuntimeError('热门排除字段与预期不一致，迁移已回滚。')
+        if 'highlight' not in topic_columns:
+            conn.execute('ALTER TABLE topics ADD COLUMN highlight TEXT')
+        highlight_column = next(row for row in conn.execute('PRAGMA table_info(topics)') if row['name'] == 'highlight')
+        if (highlight_column['type'].upper() != 'TEXT' or highlight_column['notnull'] or highlight_column['pk']
+                or (highlight_column['dflt_value'] is not None and str(highlight_column['dflt_value']).strip().upper() != 'NULL')):
+            raise RuntimeError('主题高亮字段与预期不一致，迁移已回滚。')
         conn.execute('''CREATE TABLE IF NOT EXISTS topic_moderation_actions (
             id INTEGER PRIMARY KEY, topic_id INTEGER NOT NULL, actor_id TEXT NOT NULL,
             action TEXT NOT NULL, reason TEXT NOT NULL, version_before INTEGER NOT NULL,
@@ -626,6 +648,12 @@ def init_db(path: Path) -> None:
                        for name, kind in review_required.items()) or ('post_id',) not in review_indexes
                 or ('actor_id', 'intent_id') not in review_indexes):
             raise RuntimeError('回复审核记录表与预期不一致，迁移已回滚。')
+        if 'action' not in review_columns:
+            conn.execute('ALTER TABLE reply_review_actions ADD COLUMN action TEXT')
+        action_column = next(row for row in conn.execute('PRAGMA table_info(reply_review_actions)') if row['name'] == 'action')
+        if (action_column['type'].upper() != 'TEXT' or action_column['notnull'] or action_column['pk']
+                or action_column['dflt_value'] is not None):
+            raise RuntimeError('回复审核记录表与预期不一致，迁移已回滚。')
         conn.execute('''CREATE TABLE IF NOT EXISTS site_notices (
             id INTEGER PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, state TEXT NOT NULL,
             starts_at TEXT, ends_at TEXT, published_at TEXT, updated_by TEXT NOT NULL, version INTEGER NOT NULL)''')
@@ -659,6 +687,13 @@ def init_db(path: Path) -> None:
         post_columns = {row["name"] for row in conn.execute("PRAGMA table_info(posts)")}
         if "quote_source_version" not in post_columns:
             conn.execute("ALTER TABLE posts ADD COLUMN quote_source_version INTEGER")
+        # W8-04：匿名只是读者投影开关，真实作者始终留在 author_id；缺列视为公开。
+        if "anonymous" not in post_columns:
+            conn.execute("ALTER TABLE posts ADD COLUMN anonymous INTEGER NOT NULL DEFAULT 0")
+        anonymous_column = next(row for row in conn.execute("PRAGMA table_info(posts)") if row['name'] == 'anonymous')
+        if (anonymous_column['type'].upper() != 'INTEGER' or not anonymous_column['notnull'] or anonymous_column['pk']
+                or str(anonymous_column['dflt_value'] or '').strip().strip('()') != '0'):
+            raise RuntimeError('楼层匿名字段与预期不一致，迁移已回滚。')
         news_columns = {row["name"] for row in conn.execute("PRAGMA table_info(news)")}
         if "source_published_on" not in news_columns:
             conn.execute("ALTER TABLE news ADD COLUMN source_published_on TEXT")
@@ -691,6 +726,12 @@ def init_db(path: Path) -> None:
         if not probe:
             conn.execute("CREATE VIRTUAL TABLE fts_probe USING fts5(x, tokenize = 'trigram')")
             conn.execute("DROP TABLE fts_probe")
+        from site_app.polls import ensure_schema as ensure_poll_schema
+        ensure_poll_schema(conn)
+        from site_app.annual_review import ensure_schema as ensure_annual_review_schema
+        ensure_annual_review_schema(conn)
+        from site_app.messages import ensure_schema as ensure_message_schema
+        ensure_message_schema(conn)
         conn.commit()
 
 
@@ -1124,7 +1165,15 @@ def _clear(conn: sqlite3.Connection) -> None:
         "bookmark_groups",
         "community_follows",
         "user_follows",
+        "follower_disclosure",
+        "topic_taxonomy",
+        "taxonomy_terms",
         "likes",
+        "dm_preferences",
+        "dm_reports",
+        "dm_messages",
+        "dm_participants",
+        "dm_conversations",
         "notifications",
         "blocks",
         "appeals",

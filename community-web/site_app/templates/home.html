@@ -30,8 +30,8 @@
   </section>
   <aside>
     {% if siteStats %}
-    <h2 class="panel-title">公开统计</h2>
-    <div class="panel">
+    <h2 class="panel-title" data-home-module="stats">公开统计</h2>
+    <div class="panel" data-home-module="stats">
       {% if siteStats.communities is not none %}<p>公开专题：{{ siteStats.communities }}</p>{% else %}<p>专题数量暂时不能核对。</p>{% endif %}
       {% if siteStats.problems is not none %}<p>公开问题：{{ siteStats.problems }}</p>{% else %}<p>公开问题数量暂时不能核对。</p>{% endif %}
       <p class="meta">分别统计当前公开专题和问题列表项目，不代表问题已解决。</p>
@@ -39,8 +39,8 @@
     {% endif %}
     {% if features %}
     {% set selected = features[featureIndex] %}
-    <h2 class="panel-title">推荐阅读</h2>
-    <div class="panel" id="featured-reading" style="overflow-wrap: anywhere">
+    <h2 class="panel-title" data-home-module="features">推荐阅读</h2>
+    <div class="panel" id="featured-reading" data-home-module="features" style="overflow-wrap: anywhere">
       <h3><a href="/discussions/{{ selected.id }}?window=1">{{ selected.title }}</a></h3>
       <p>{{ selected.reason }}</p>
       <p class="meta">来源：{{ selected.source }} · <a href="/communities/{{ selected.community_slug }}">{{ selected.community_name }}</a></p>
@@ -52,8 +52,8 @@
       {% endif %}
     </div>
     {% endif %}
-    <h2 class="panel-title">十大热帖</h2>
-    <div class="panel">
+    <h2 class="panel-title" data-home-module="hot">十大热帖</h2>
+    <div class="panel" data-home-module="hot">
       <p class="meta">{{ home.rankingNote }}。统计时点 {{ home.statsAsOf }}。</p>
       <p><a href="/discussions/hot?period=week">七日热门</a> · <a href="/discussions/hot?period=month">三十日热门</a> · <a href="/discussions/hot?period=history">历史上的今天</a></p>
       {% if home.topicsState != "ok" %}

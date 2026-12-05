@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}发表主题 · 数学社区{% endblock %}
-{% block head %}{% include "math_assets.html" %}{% endblock %}
+{% block head %}{% include "math_assets.html" %}<link rel="stylesheet" href="/static/editor-workspace.css?v=l184-hx-leaves-controller1">{% endblock %}
 {% block body %}
-<article class="reading">
+<article class="reading editor-page">
   <h1>在{{ community.name }}发表主题</h1>
   <p>提出新问题、分享证明，或展开讨论。新问题可以先发表主题，之后再由编辑编目关联。专题开启主题审核时，稿件会先进入待审，别人暂时看不到。</p>
   {% if message %}<p class="state error">{{ message }}</p>{% endif %}
@@ -14,11 +14,16 @@
   </p>
   <p class="meta">作者自选分类，不代表数学结论已审核。切换分类会重新加载页面；请先确认草稿已保存或复制正文，再核对正文与分类。</p>
   {% endif %}
-  <form class="stack" method="post" action="/communities/{{ community.slug }}/compose" data-editor-draft data-draft-owner="{{ viewer.handle if viewer else '' }}">
+  <form class="stack editor-form" method="post" action="/communities/{{ community.slug }}/compose" data-editor-draft data-draft-owner="{{ viewer.handle if viewer else '' }}">
     <input type="hidden" name="writeCsrf" value="{{ writeCsrf | default('') }}">
     <input type="hidden" name="intentId" value="{{ intent }}">
     {% if publishedProblem %}<input type="hidden" name="publishedProblem" value="{{ publishedProblem }}"><input type="hidden" name="publishedHash" value="{{ publishedHash }}"><label><input type="checkbox" name="discardPublishedBinding" value="1"> 本次不关联已批准问题</label>{% endif %}
     {% if researchContributionKinds and topicKindSupported and researchContributionKind %}<input type="hidden" name="researchContributionKind" value="{{ researchContributionKind }}">{% endif %}
+    <fieldset class="anonymous-choice">
+      <legend>发表身份</legend>
+      <label><input type="checkbox" name="anonymous" value="1"{% if anonymous %} checked{% endif %}> 匿名发表</label>
+      <p class="meta">默认公开你的昵称。勾选后楼层显示为「匿名用户」，平台不提供按账号关联这一楼的入口；正文中主动透露的信息仍可能识别身份。站务可追溯真实账号，违规内容照常处理。</p>
+    </fieldset>
     <label>标题 <input name="title" required value="{{ title }}"></label>
     {% if topicKindSupported %}<label>主题类型
       <select name="topicKind">
@@ -30,13 +35,23 @@
     </label>{% else %}<p class="meta">当前服务尚未加载主题类型功能，请在保存内容后重新启动本机演示；提交前请检查已有问题编号是否符合本次内容。</p>{% endif %}
     <label>关联已有问题编号（可留空） <input name="problemUid" value="{{ problemUid }}"></label>
     {% include "editor_math.html" %}
-    <label data-editor-source>正文 <textarea name="sourceMarkdown" required>{{ body }}</textarea></label>
+    <div class="editor-workspace" data-editor-workspace>
+      <section data-editor-source>
+        <label>正文源码 <textarea name="sourceMarkdown" rows="12" aria-describedby="editor-source-help" required>{{ body }}</textarea></label>
+        <div data-editor-visual role="textbox" aria-label="正文有限可视编辑（标题和单层文字格式）" aria-multiline="true" aria-describedby="editor-source-help" contenteditable="false" tabindex="0" hidden></div>
+        <p class="meta" data-editor-visual-status role="status">有限可视编辑支持标题和单层文字格式中的单个文字片段；公式源码、换行和复杂结构只读。跨片段或结构修改请使用源码编辑。切换不改正文。</p>
+      </section>
+      {% set editorToggle = true %}{% include "content_preview.html" %}
+    </div>
+    <p class="meta" id="editor-source-help">选中文字后可设置格式；公式、表情和附件会插入光标处。桌面并排实时预览；窄屏使用“整篇预览”切换。正文以源码保存。</p>
     {% include "mention_candidates.html" %}
     {% include "formula_live.html" %}
-    {% set editorToggle = true %}{% include "content_preview.html" %}
     {% include "image_upload.html" %}
     {% include "editor_draft.html" %}
-    <button type="submit">提交主题</button>
+    <div class="editor-submit">
+      <p class="meta">本机草稿仅保存在当前浏览器，提交后请核对页面回执。</p>
+      <button type="submit">提交主题</button>
+    </div>
   </form>
 </article>
 {% endblock %}

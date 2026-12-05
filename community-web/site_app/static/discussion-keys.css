@@ -1,0 +1,16 @@
+.discussion-pager__keys {
+  color: #6a737d;
+  font-size: .85rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .04em;
+}
+
+html[data-color-scheme="dark"] .discussion-pager__keys {
+  color: var(--muted, #9aa4af);
+}
+
+@media (max-width: 560px) {
+  .discussion-pager__keys {
+    display: none;
+  }
+}

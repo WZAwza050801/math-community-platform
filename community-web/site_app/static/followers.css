@@ -1,0 +1,106 @@
+.followers-page {
+  max-width: 46rem;
+}
+
+.followers-page__header h1 {
+  margin-bottom: 0.25rem;
+}
+
+.followers-page__message {
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--cyan);
+  background: var(--cyan-soft);
+  border-radius: 0 6px 6px 0;
+}
+
+.followers-page__switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.followers-page__state {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+
+.followers-page__switch button {
+  flex: 0 0 auto;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--cyan-deep);
+  border-radius: 6px;
+  background: var(--cyan-deep);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.followers-page__switch button:hover {
+  background: var(--cyan);
+  border-color: var(--cyan);
+}
+
+.followers-page__switch button:focus-visible {
+  outline: 2px solid var(--cyan-deep);
+  outline-offset: 2px;
+}
+
+.followers-page__count {
+  margin-left: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.followers-page__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.5rem;
+}
+
+.followers-page__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.followers-page__list li.empty {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.followers-page__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 480px) {
+  .followers-page__switch {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .followers-page__switch button {
+    width: 100%;
+  }
+
+  .followers-page__list {
+    grid-template-columns: 1fr;
+  }
+}

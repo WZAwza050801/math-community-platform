@@ -75,3 +75,18 @@ venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+local-credentials.json
+**/local-credentials.json
+credentials.json
+**/credentials.json
+
+# 演示/验收截图与运行日志：证据按治理文件另行备份，不入库。
+# 已入库的 364 个历史证据文件保持原样，这里只拦新增。
+community-web/docs/tuesday-demo/**/*.png
+community-web/docs/tuesday-demo/*.log
+community-web/docs/tuesday-demo/*.pdf
+community-web/docs/tuesday-demo/*result*.json
+community-web/docs/tuesday-demo/editor-hs-*.json
+community-web/docs/tuesday-demo/g23-a11y/
+community-web/docs/tuesday-demo/l189-*/
+community-web/docs/tuesday-demo/hx-presentation-assets/

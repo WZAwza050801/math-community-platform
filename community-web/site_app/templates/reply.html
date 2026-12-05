@@ -1,26 +1,41 @@
 {% extends "base.html" %}
 {% block title %}{% if postNumber %}引用回复{% else %}回复讨论{% endif %} · 数学社区{% endblock %}
-{% block head %}{% include "math_assets.html" %}{% endblock %}
+{% block head %}{% include "math_assets.html" %}<link rel="stylesheet" href="/static/editor-workspace.css?v=l184-hx-leaves-controller1">{% endblock %}
 {% block body %}
-<article class="reading">
+<article class="reading editor-page">
   {% if postNumber %}<h1>引用第 {{ postNumber }} 楼</h1>
-  {% if quoteMeta %}<p>引用 {{ quoteMeta.author }} · <time datetime="{{ quoteMeta.createdAt }}">{{ quoteMeta.createdAt }}</time> · <a href="{{ quoteMeta.href }}">查看原楼</a></p>
+  {% if quoteMeta %}<p>引用 {{ quoteMeta.author }}{% if quoteMeta.anonymous %} <span class="anonymous-badge">匿名</span>{% endif %} · <time datetime="{{ quoteMeta.createdAt }}">{{ quoteMeta.createdAt }}</time> · <a href="{{ quoteMeta.href }}">查看原楼</a></p>
   {% else %}<p>引用来源暂时无法显示，请核对原楼。</p>{% endif %}{% else %}
   <h1>回复讨论</h1>{% endif %}
   {% if message %}<p class="state error">{{ message }}</p>{% endif %}
-  <form class="stack" method="post" action="/discussions/{{ topicId }}/reply" data-editor-draft data-draft-owner="{{ viewer.handle if viewer else '' }}">
+  <form class="stack editor-form" method="post" action="/discussions/{{ topicId }}/reply" data-editor-draft data-draft-owner="{{ viewer.handle if viewer else '' }}">
     <input type="hidden" name="writeCsrf" value="{{ writeCsrf | default('') }}">
     <input type="hidden" name="intentId" value="{{ intent }}">
     {% if postNumber %}<input type="hidden" name="postNumber" value="{{ postNumber }}">
     <label>引用片段 <textarea name="excerpt">{{ excerpt }}</textarea></label>{% endif %}
+    <fieldset class="anonymous-choice">
+      <legend>发表身份</legend>
+      <label><input type="checkbox" name="anonymous" value="1"{% if anonymous %} checked{% endif %}> 匿名回复</label>
+      <p class="meta">默认公开你的昵称。勾选后这一楼显示为「匿名用户」，平台不提供按账号关联这一楼的入口；正文中主动透露的信息仍可能识别身份。站务可追溯真实账号。</p>
+    </fieldset>
     {% include "editor_math.html" %}
-    <label data-editor-source>你的回复 <textarea name="sourceMarkdown" required>{{ body | default('') }}</textarea></label>
+    <div class="editor-workspace" data-editor-workspace>
+      <section data-editor-source>
+        <label>回复源码 <textarea name="sourceMarkdown" rows="12" aria-describedby="editor-source-help" required>{{ body | default('') }}</textarea></label>
+        <div data-editor-visual role="textbox" aria-label="正文有限可视编辑（标题和单层文字格式）" aria-multiline="true" aria-describedby="editor-source-help" contenteditable="false" tabindex="0" hidden></div>
+        <p class="meta" data-editor-visual-status role="status">有限可视编辑支持标题和单层文字格式中的单个文字片段；公式源码、换行和复杂结构只读。跨片段或结构修改请使用源码编辑。切换不改正文。</p>
+      </section>
+      {% set editorToggle = true %}{% include "content_preview.html" %}
+    </div>
+    <p class="meta" id="editor-source-help">选中文字后可设置格式；公式、表情和附件会插入光标处。桌面并排实时预览；窄屏使用“整篇预览”切换。正文以源码保存。</p>
     {% include "mention_candidates.html" %}
     {% include "formula_live.html" %}
-    {% set editorToggle = true %}{% include "content_preview.html" %}
     {% include "image_upload.html" %}
     {% include "editor_draft.html" %}
-    <button type="submit">{% if postNumber %}发表引用{% else %}发表回复{% endif %}</button>
+    <div class="editor-submit">
+      <p class="meta">本机草稿仅保存在当前浏览器，发表后请核对页面回执。</p>
+      <button type="submit">{% if postNumber %}发表引用{% else %}发表回复{% endif %}</button>
+    </div>
   </form>
   {% if postNumber %}<form class="stack" method="post" action="/discussions/{{ topicId }}/report">
     <input type="hidden" name="intentId" value="report-{{ intent }}">

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}通知 · 数学社区{% endblock %}
-{% block head %}{% include "_private_session_head.html" %}{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}<link rel="stylesheet" href="/static/notification-push.css?v=l189-w810"><script defer src="/static/notification-push.js?v=l189-w810"></script>{% endblock %}
 {% block body %}
 {% set private_label = '通知' %}{% set private_reopen = '/account/notifications' %}
 {% include "_private_session_status.html" %}
@@ -8,6 +8,15 @@
   <p class="crumb"><a href="/account">我的</a></p>
   <h1 tabindex="-1">站内通知</h1>
   {% if message %}<p class="state error">{{ message }}</p>{% endif %}
+  <details class="push-settings" data-push-settings>
+    <summary>提醒方式（逐项授权，只存本浏览器）</summary>
+    <p class="meta" data-push-count>当前未读 {{ viewer.unreadNotifications }} 条。</p>
+    <label><input type="checkbox" data-push-toggle="title"> 在标签页标题显示未读数（闪标题）</label>
+    <label><input type="checkbox" data-push-toggle="badge"> 在应用图标上显示未读角标（浏览器支持时）</label>
+    <label><input type="checkbox" data-push-toggle="desktop"> 发送桌面通知（需浏览器授权）</label>
+    <p class="meta">提醒只包含未读条数，不包含主题标题、楼层摘要或任何正文。关闭浏览器标签后不会继续推送；偏好不写账号，换设备需重新授权。</p>
+    <p class="meta" data-push-status role="status"></p>
+  </details>
   <nav class="notification-filters" aria-label="通知类型">
     {% for value, label in [('all','全部'),('reply','回复'),('mention','提及'),('review','审核'),('system','系统')] %}
     <a href="?kind={{ value }}&amp;unread={{ unread | default('0') }}" {% if kind | default('all') == value %}aria-current="page"{% endif %}>{{ label }}</a>

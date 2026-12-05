@@ -1,7 +1,7 @@
-"""Opt-in private-research role boundary for the isolated campus demo.
+"""Default-deny candidate boundary for the isolated campus research site.
 
-This role protects the current L188 candidate set, not a per-object publication
-policy. It must not be enabled for real or public deployments without review.
+The role protects the current candidate set, not a per-object publication policy.
+Disabling the role guard closes candidate reads instead of making them public.
 """
 from __future__ import annotations
 
@@ -11,13 +11,14 @@ import json
 def enabled(request) -> bool:
     state = request.app.state
     return bool(getattr(state, 'internal_archive', False)
-                and getattr(state, 'research_access_mode', None) == 'campus'
-                and getattr(state, 'research_role_guard', False))
+                and getattr(state, 'research_access_mode', None) == 'campus')
 
 
 def may_read_candidates(conn, request) -> bool:
     if not enabled(request):
         return True
+    if not getattr(request.app.state, 'research_role_guard', True):
+        return False
     from site_app.writes import _optional_user
     user = _optional_user(conn, request)
     if user is None or user['closed'] or not user['email_verified'] or not user['campus_eligible']:

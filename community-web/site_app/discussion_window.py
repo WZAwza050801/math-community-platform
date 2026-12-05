@@ -23,8 +23,13 @@ def discussion_window(conn, origin, topic_id, *, post_number=None, after=None, b
         raise ApiError(404, 'not_found', '这个讨论已经撤下或不存在。')
 
     author_id = None
+    reset = False
     if author == 'op':
-        author_id = topic['author_id']
+        opening = conn.execute('SELECT anonymous FROM posts WHERE topic_id=? AND post_number=1', (topic_id,)).fetchone()
+        if opening and opening['anonymous']:
+            author, reset = 'all', True
+        else:
+            author_id = topic['author_id']
     elif author != 'all':
         if not re.fullmatch(r'[a-z0-9-]{3,32}', author):
             raise ApiError(422, 'invalid_field', '作者筛选无效。')
@@ -34,18 +39,19 @@ def discussion_window(conn, origin, topic_id, *, post_number=None, after=None, b
         author_id = user['forum_user_id']
 
     target_state = None
-    reset = False
     if post_number is not None:
-        target = conn.execute('SELECT state,author_id FROM posts WHERE topic_id=? AND post_number=?',
+        target = conn.execute('SELECT state,author_id,anonymous FROM posts WHERE topic_id=? AND post_number=?',
                               (topic_id, post_number)).fetchone()
         target_state = 'missing' if target is None else 'visible' if target['state'] == 'published' else 'withdrawn'
-        if target_state == 'visible' and author_id is not None and target['author_id'] != author_id:
+        if (target_state == 'visible' and author_id is not None
+                and (target['author_id'] != author_id or target['anonymous'])):
             author, author_id, reset = 'all', None, True
 
     where = "p.topic_id=? AND p.state='published'"
     parameters = [topic_id]
     if author_id is not None:
-        where += ' AND p.author_id=?'
+        # W8-04：任何按账号筛选（含「只看楼主」）都不返回匿名楼层，否则等于替读者完成跨楼追踪。
+        where += ' AND p.author_id=? AND p.anonymous=0'
         parameters.append(author_id)
     direction = 'ASC' if order == 'oldest' else 'DESC'
     reverse = 'DESC' if direction == 'ASC' else 'ASC'

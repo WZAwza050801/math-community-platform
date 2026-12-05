@@ -6,6 +6,7 @@ import threading
 import pytest
 from fastapi.testclient import TestClient
 
+import site_app.main as main
 from site_app.main import create_app
 
 
@@ -24,7 +25,7 @@ def login(client, email):
     return {'Authorization': 'Bearer ' + response.json()['token']}
 
 
-def test_notice_draft_publish_expiry_withdraw_and_retry(client):
+def test_notice_draft_publish_expiry_withdraw_and_retry(client, monkeypatch):
     staff = login(client, 's1@campus.example')
     user = login(client, 'qiao.bei@outside.example')
     create = {'title': '公告样例', 'body': '公开说明 <script>alert(1)</script>',
@@ -42,20 +43,16 @@ def test_notice_draft_publish_expiry_withdraw_and_retry(client):
     published = client.post(endpoint, headers=staff, json=body)
     assert published.status_code == 200
     assert client.post(endpoint, headers=staff, json=body).json() == published.json()
-    with sqlite3.connect(client.app.state.settings.db_path) as db:
-        db.execute("UPDATE meta SET value='2026-11-24T07:59:59Z' WHERE key='stats_as_of'")
+    monkeypatch.setattr(main, '_content_now', lambda: '2026-11-24T07:59:59Z')
     assert '公告样例' not in client.get('/').text
-    with sqlite3.connect(client.app.state.settings.db_path) as db:
-        db.execute("UPDATE meta SET value='2026-11-24T08:00:00Z' WHERE key='stats_as_of'")
+    monkeypatch.setattr(main, '_content_now', lambda: '2026-11-24T08:00:00Z')
     page = client.get('/')
     assert '公告样例' in page.text and '&lt;script&gt;' in page.text and '<script>alert(1)</script>' not in page.text
     assert client.post(endpoint, headers=staff, json={'action': 'withdraw', 'expectedVersion': 1,
                        'intentId': 'stale-notice-test-001'}).status_code == 409
-    with sqlite3.connect(client.app.state.settings.db_path) as db:
-        db.execute("UPDATE meta SET value='2026-11-25T08:00:00Z' WHERE key='stats_as_of'")
+    monkeypatch.setattr(main, '_content_now', lambda: '2026-11-25T08:00:00Z')
     assert '公告样例' not in client.get('/').text
-    with sqlite3.connect(client.app.state.settings.db_path) as db:
-        db.execute("UPDATE meta SET value='2026-11-24T08:00:00Z' WHERE key='stats_as_of'")
+    monkeypatch.setattr(main, '_content_now', lambda: '2026-11-24T08:00:00Z')
     withdrawn = client.post(endpoint, headers=staff, json={'action': 'withdraw',
                             'expectedVersion': published.json()['version'], 'intentId': 'withdraw-notice-test-001'})
     assert withdrawn.status_code == 200 and '公告样例' not in client.get('/').text
@@ -79,7 +76,8 @@ def test_notice_invalid_dates_and_cookie_csrf(client):
     assert client.get('/staff/notices').status_code == 401
 
 
-def test_notice_time_offsets_are_normalized_to_utc(client):
+def test_notice_time_offsets_are_normalized_to_utc(client, monkeypatch):
+    monkeypatch.setattr(main, '_content_now', lambda: '2026-11-24T08:00:00Z')
     staff = login(client, 's1@campus.example')
     notice = client.post('/api/v1/staff/notices', headers=staff, json={
         'title': '北京时间公告', 'body': '从北京时间十六点开始', 'startsAt': '2026-11-24T16:00:00+08:00',

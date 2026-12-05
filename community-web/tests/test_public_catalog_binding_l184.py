@@ -137,7 +137,10 @@ def test_bound_contribution_in_both_browser_viewports(guarded_site, public_upstr
         listener.bind(('127.0.0.1', 0))
         listener.listen(128)
         base = 'http://127.0.0.1:' + str(listener.getsockname()[1])
-        server = uvicorn.Server(uvicorn.Config(proxy, log_level='error', lifespan='off', ws='none'))
+        server = uvicorn.Server(uvicorn.Config(
+            proxy, log_level='error', lifespan='off', ws='none',
+            loop='asyncio:SelectorEventLoop' if os.name == 'nt' else 'auto',
+            timeout_graceful_shutdown=5))
         worker = threading.Thread(target=lambda: server.run(sockets=[listener]), daemon=True)
         worker.start()
         try:

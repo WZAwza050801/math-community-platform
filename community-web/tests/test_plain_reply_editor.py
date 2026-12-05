@@ -33,9 +33,22 @@ def test_plain_reply_uses_shared_editor_without_quote(client):
     assert page.status_code == 200
     assert 'name="excerpt"' not in page.text
     assert 'data-editor-math' in page.text and 'data-content-preview' in page.text
+    assert 'data-editor-workspace' in page.text
+    assert '正文以源码保存' in page.text
+    assert len(re.findall(r'<textarea\b[^>]*name="sourceMarkdown"', page.text)) == 1
+    assert re.search(r'<textarea\b[^>]*name="sourceMarkdown"[^>]*\brequired', page.text)
+    visual = re.search(r'<div\b[^>]*data-editor-visual\b[^>]*>', page.text).group()
+    assert 'role="textbox"' in visual and 'aria-multiline="true"' in visual
+    assert 'contenteditable="false"' in visual and 'hidden' in visual and 'name=' not in visual
+    assert '可视编辑仅支持纯文本' in page.text and '复杂正文整篇保护' in page.text
+    assert page.text.index('/static/editor-source-model.js') < page.text.index('/static/editor-visual.js') < page.text.index('/static/editor-math.js')
+    assert 'data-editor-surface="source"' in page.text and 'data-editor-surface="visual"' in page.text
     csrf = re.search(r'name="writeCsrf" value="([^"]+)"', page.text).group(1)
+    source = '普通回复与公式 \\(x+1\\)\n\n# 标题\n\n$y^2$ 与 `代码 $z$`\n\n[u]保留源文[/u]'
+    preview = client.post('/api/v1/content/preview', json={'sourceMarkdown': source})
+    assert preview.status_code == 200 and '普通回复与公式' in preview.json()['html']
     response = client.post('/discussions/102/reply', data={
-        'sourceMarkdown': '普通回复与公式 \\(x+1\\)', 'intentId': 'plain-reply-l178',
+        'sourceMarkdown': source, 'intentId': 'plain-reply-l178',
         'writeCsrf': csrf,
     }, follow_redirects=False)
     assert response.status_code == 303
@@ -44,6 +57,7 @@ def test_plain_reply_uses_shared_editor_without_quote(client):
     payload = client.get('/api/v1/discussions/102').json()
     post = next(item for item in payload['posts'] if '普通回复与公式' in item['sourceMarkdown'])
     assert post['quoteRef'] is None
+    assert post['sourceMarkdown'] == source
 
 
 def test_plain_reply_failed_submit_keeps_body_without_adding_quote(client):
@@ -54,6 +68,8 @@ def test_plain_reply_failed_submit_keeps_body_without_adding_quote(client):
     assert response.status_code == 403
     assert '需要保留的中文草稿' in response.text
     assert 'name="excerpt"' not in response.text
+    assert 'data-editor-workspace' in response.text
+    assert 'data-preview-toggle' in response.text
 
 
 def test_plain_reply_respects_premoderation(client):
@@ -78,6 +94,8 @@ def test_quoted_reply_shows_origin_and_returns_to_new_floor(client):
     assert 'href="/discussions/102?postNumber=3#post-3"' in page.text
     assert '林安' in page.text
     assert '<time datetime=' in page.text
+    assert 'data-editor-workspace' in page.text
+    assert 'data-preview-output' in page.text
     csrf = re.search(r'name="writeCsrf" value="([^"]+)"', page.text).group(1)
     data = {'postNumber': '3', 'excerpt': '', 'sourceMarkdown': '引用后新增的楼层',
             'intentId': 'quote-navigation-l184', 'writeCsrf': csrf}

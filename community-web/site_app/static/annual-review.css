@@ -1,0 +1,78 @@
+.annual-review__stamp {
+  margin: 0 0 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.annual-review__figures {
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: .75rem;
+}
+.annual-review__figures li {
+  display: grid;
+  gap: .15rem;
+  padding: .85rem 1rem;
+  border: 1px solid var(--line, #d9d5cc);
+  border-radius: 10px;
+  background: var(--cyan-soft, #e7f6fa);
+}
+.annual-review__figures strong {
+  font-size: 1.7rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--cyan-deep, #1c86a0);
+}
+.annual-review__figures span {
+  font-size: .85rem;
+  opacity: .85;
+}
+.annual-review__top {
+  margin: 0 0 1rem;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: .4rem;
+}
+.annual-review__intro {
+  margin: 0 0 1.25rem;
+  padding: .9rem 1.1rem;
+  border: 1px dashed var(--line, #d9d5cc);
+  border-radius: 10px;
+}
+.annual-review__intro h2 {
+  margin: 0 0 .4rem;
+  font-size: 1.05rem;
+}
+.annual-review__scope {
+  border-top: 1px solid var(--line, #d9d5cc);
+  margin-top: .5rem;
+  padding-top: .75rem;
+}
+.annual-review__scope h2 {
+  font-size: 1rem;
+}
+.annual-review__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1rem;
+  margin-top: 1rem;
+}
+.annual-review__actions form {
+  margin: 0;
+}
+.annual-review__quiet {
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line, #d9d5cc);
+}
+@media (max-width: 560px) {
+  .annual-review__figures {
+    grid-template-columns: 1fr 1fr;
+  }
+  .annual-review__actions form,
+  .annual-review__actions button {
+    width: 100%;
+  }
+}

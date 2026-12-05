@@ -45,9 +45,32 @@ Page({
     },
     { ...discussionView(null, "数据来源已变化，请重试。"), publishedLinks: [], publishedNextPage: null, publishedBusy: false, publishedStatus: "", notice: "" }
   ),
+  clearDiscussion(message) {
+    this.readEpoch++;
+    this.discussionIdentity = null;
+    this.publishedTicket = null;
+    this.attachmentSequence = (this.attachmentSequence || 0) + 1;
+    this.attachmentInFlight = false;
+    this.likeStatusSequence = (this.likeStatusSequence || 0) + 1;
+    this.setData({ ...discussionView(null, message), publishedLinks: [], publishedNextPage: null,
+      publishedBusy: false, publishedStatus: '', attachmentBusy: false,
+      likeBusy: Boolean(this.likeInFlight), likeStatus: 'idle', notice: '', readLoading: false });
+  },
+  currentDiscussion() {
+    if (!this.readVisible || this.data.readLoading || this.data.targetState !== 'visible') return false;
+    if (origin() !== this.discussionServer || fixtureMode() !== this.discussionFixture) {
+      this.clearDiscussion('数据来源已变化，请重新加载。');
+      return false;
+    }
+    if (!fixtureMode() && !sameIdentity(this.discussionIdentity, readIdentity())) {
+      this.clearDiscussion('账号或会话已变化，请重新加载。');
+      return false;
+    }
+    return true;
+  },
   onHide() {
-    this.readVisible = false; this.readEpoch++; this.publishedTicket = null;
-    this.setData({ publishedLinks: [], publishedNextPage: null, publishedBusy: false, publishedStatus: '' });
+    this.readVisible = false;
+    this.clearDiscussion('返回后重新核对讨论。');
   },
   onLoad(query) {
     this.initRead();
@@ -59,7 +82,7 @@ Page({
   onShareAppMessage() {
     const card = shareCard({ kind: "discussion", topicId: this.topicId, postNumber: this.postNumber });
     if (!card) return { title: "数学社区", path: "/pages/news/index" };
-    const visible = this.data.targetState === "visible"
+    const visible = this.currentDiscussion()
       && (this.data.posts || []).some((post) => Number(post.postNumber) === this.postNumber);
     return {
       title: visible && this.data.title ? `${this.data.title} · 第 ${this.postNumber} 楼` : "数学社区讨论",
@@ -115,7 +138,12 @@ Page({
     catch (_) { result = { ok: false, status: 0 }; }
     if (!this.acceptRead(ticket)) return;
     if (!sameIdentity(identity, readIdentity())) {
-      this.setData({ publishedLinks: [], publishedNextPage: null, publishedBusy: false, publishedStatus: '' });
+      this.clearDiscussion('账号或会话已变化，请重新加载。');
+      return;
+    }
+    // A rejected association read cannot confirm that the already displayed floor is still readable.
+    if (result.status === 401 || result.status === 403) {
+      this.clearDiscussion('账号或阅读权限无法核对，请重新加载。');
       return;
     }
     if (!result.ok) {
@@ -134,20 +162,20 @@ Page({
       publishedBusy: false, publishedStatus: '' });
   },
   loadMorePublished() {
+    if (!this.currentDiscussion()) return;
     const next = this.data.publishedNextPage;
     if (!Number.isSafeInteger(next) || next < 1 || !this.publishedTicket || !this.discussionIdentity) return;
     return this.fetchPublishedPage(next, this.publishedTicket, this.discussionIdentity);
   },
   openPublishedProblem(event) {
     const uid = event.currentTarget.dataset.uid;
-    const visible = this.readVisible && !this.data.readLoading && this.data.targetState === 'visible' &&
-      (this.data.posts || []).some(post => Number(post.postNumber) === this.postNumber);
-    if (!visible || !this.publishedTicket || !this.acceptRead(this.publishedTicket) ||
-        !sameIdentity(this.discussionIdentity, readIdentity()) ||
+    if (!this.currentDiscussion() || !this.publishedTicket || !this.acceptRead(this.publishedTicket) ||
         !(this.data.publishedLinks || []).some(item => item.problemId === uid)) return;
     wx.navigateTo({ url: `/pages/published/detail?uid=${encodeURIComponent(uid)}&topicId=${this.topicId}&postNumber=${this.postNumber}` });
   },
   showDiscussion(view, ticket) {
+    this.discussionServer = ticket.server;
+    this.discussionFixture = ticket.fixture;
     let handle = '';
     try { const session = loadSession(); handle = session.token && session.user && session.user.handle || ''; } catch (_) {}
     const posts = (view.posts || []).map((post) => ({ ...post, canCorrect: Boolean(handle && post.author &&
@@ -186,6 +214,10 @@ Page({
         if (this.readVisible && this.readEpoch === epoch && this.likeStatusSequence === sequence) this.setData({ likeStatus: 'unavailable' });
         return;
       }
+      if (result.status === 401) {
+        this.clearDiscussion('账号或会话已失效，请重新加载。');
+        return;
+      }
       const ids = result.body?.likedPostNumbers;
       if (!result.ok || result.body?.topicId !== this.topicId || !Array.isArray(ids) ||
           ids.some(id => !Number.isSafeInteger(id) || id < 1) || new Set(ids).size !== ids.length) {
@@ -197,6 +229,7 @@ Page({
     } catch (_) { if (current()) this.setData({ likeStatus: 'unavailable' }); }
   },
   openProblem(event) {
+    if (!this.currentDiscussion()) return;
     const uid = event.currentTarget.dataset.uid;
     const visible = this.data.targetState === "visible" &&
       (this.data.posts || []).some((post) => Number(post.postNumber) === this.postNumber);
@@ -204,7 +237,7 @@ Page({
     wx.navigateTo({ url: `/pages/problems/detail?uid=${encodeURIComponent(uid)}&topicId=${this.topicId}&postNumber=${this.postNumber}` });
   },
   openAuthor(event) {
-    if (!this.readVisible || this.data.readLoading || this.data.targetState !== "visible") return;
+    if (!this.currentDiscussion()) return;
     const number = positiveId(event.currentTarget.dataset.number);
     const post = (this.data.posts || []).find((item) => Number(item.postNumber) === number);
     const handle = post && post.author && post.author.handle;
@@ -212,6 +245,7 @@ Page({
     wx.navigateTo({ url: `/pages/user/index?handle=${encodeURIComponent(handle)}` });
   },
   question(event) {
+    if (!this.currentDiscussion()) return;
     const number = event.currentTarget.dataset.number;
     const excerpt = encodeURIComponent(event.currentTarget.dataset.excerpt || "");
     wx.navigateTo({
@@ -219,7 +253,7 @@ Page({
     });
   },
   correctFloor(event) {
-    if (!this.readVisible || this.data.readLoading || this.data.targetState !== 'visible') return;
+    if (!this.currentDiscussion()) return;
     const number = positiveId(event.currentTarget.dataset.number);
     const post = (this.data.posts || []).find((item) => Number(item.postNumber) === number);
     let session;
@@ -229,7 +263,7 @@ Page({
     wx.navigateTo({ url: `/pages/correction/index?topicId=${this.topicId}&postNumber=${number}` });
   },
   openQuote(event) {
-    if (!this.readVisible || this.data.readLoading) return;
+    if (!this.currentDiscussion()) return;
     const number = positiveId(event.currentTarget.dataset.number);
     const post = (this.data.posts || []).find((item) => Number(item.postNumber) === number);
     const quote = post && post.quoteRef;
@@ -237,14 +271,14 @@ Page({
     wx.navigateTo({ url: `/pages/discussion/detail?topicId=${quote.topicId}&postNumber=${quote.postNumber}` });
   },
   copyFloorSource(event) {
-    if (!this.readVisible || this.data.readLoading) return;
+    if (!this.currentDiscussion()) return;
     const number = positiveId(event.currentTarget.dataset.number);
     const post = (this.data.posts || []).find((item) => Number(item.postNumber) === number);
     if (!post || typeof post.sourceMarkdown !== 'string') return;
     wx.setClipboardData({ data: post.sourceMarkdown });
   },
   async openAttachment(event) {
-    if (!this.readVisible || this.data.readLoading || this.attachmentInFlight) return;
+    if (!this.currentDiscussion() || this.attachmentInFlight) return;
     const number = positiveId(event.currentTarget.dataset.number);
     const id = event.currentTarget.dataset.id;
     const post = (this.data.posts || []).find((item) => Number(item.postNumber) === number);
@@ -259,7 +293,7 @@ Page({
     const server = origin();
     const identity = readIdentity();
     if (!sameIdentity(this.discussionIdentity, identity)) {
-      this.setData({ ...discussionView(null, '账号或会话已变化，请重新加载。'), attachmentBusy: false, notice: '' });
+      this.clearDiscussion('账号或会话已变化，请重新加载。');
       return;
     }
     const current = () => this.readVisible && this.readEpoch === epoch &&
@@ -281,6 +315,10 @@ Page({
     try {
       const result = await request(`/api/v1/discussions/${this.topicId}?postNumber=${number}`);
       if (!current()) return;
+      if (result.status === 401 || result.status === 403) {
+        this.clearDiscussion('账号或阅读权限无法核对，请重新加载。');
+        return;
+      }
       const fresh = result.ok && result.body;
       if (!fresh || !fresh.topic || Number(fresh.topic.id) !== this.topicId || fresh.targetState !== 'visible' ||
           Number(fresh.targetPostNumber) !== number || !Array.isArray(fresh.posts)) {
@@ -308,6 +346,10 @@ Page({
         tempFilePath = downloaded.tempFilePath;
       }
       if (!current()) return;
+      if (downloaded && (downloaded.statusCode === 401 || downloaded.statusCode === 403)) {
+        this.clearDiscussion('账号或阅读权限无法核对，请重新加载。');
+        return;
+      }
       if (!downloaded || downloaded.statusCode !== 200 || typeof downloaded.tempFilePath !== 'string' || !downloaded.tempFilePath) {
         this.setData({ notice: '附件已撤下或下载失败，请刷新后重试。' });
         return;
@@ -339,17 +381,16 @@ Page({
         this.attachmentInFlight = false;
         if (current()) this.setData({ attachmentBusy: false });
         else if (this.readVisible && this.readEpoch === epoch && !sameIdentity(identity, readIdentity())) {
-          this.discussionIdentity = null;
-          this.setData({ ...discussionView(null, '账号或会话已变化，请重新加载。'), attachmentBusy: false, notice: '' });
+          this.clearDiscussion('账号或会话已变化，请重新加载。');
         }
         else if (this.readVisible && this.readEpoch === epoch && (origin() !== server || fixtureMode())) {
-          this.setData({ ...discussionView(null, '数据来源已变化，请重试。'), attachmentBusy: false, notice: '' });
+          this.clearDiscussion('数据来源已变化，请重试。');
         }
       }
     }
   },
   openContentLink(event) {
-    if (!this.readVisible || this.data.readLoading) return;
+    if (!this.currentDiscussion()) return;
     const number = positiveId(event.currentTarget.dataset.number);
     const blockIndex = Number(event.currentTarget.dataset.block);
     const linkIndex = Number(event.currentTarget.dataset.link);
@@ -376,12 +417,13 @@ Page({
     } });
   },
   report(event) {
+    if (!this.currentDiscussion()) return;
     wx.navigateTo({
       url: `/pages/report/index?topicId=${this.topicId}&postNumber=${event.currentTarget.dataset.number}`
     });
   },
   async likeFloor(event) {
-    if (!this.readVisible || this.data.readLoading || this.likeInFlight) return;
+    if (!this.currentDiscussion() || this.likeInFlight) return;
     const postNumber = positiveId(event.currentTarget.dataset.number);
     const action = String(event.currentTarget.dataset.desired);
     if (!postNumber || !['0', '1'].includes(action) || !(this.data.posts || []).some(post => Number(post.postNumber) === postNumber)) return;
@@ -415,6 +457,10 @@ Page({
         method: "POST", json: { desired }
       });
       if (!current()) return;
+      if (result.status === 401) {
+        this.clearDiscussion('账号或会话已失效，请重新加载。');
+        return;
+      }
       if (!result.ok) {
         this.setData({ likeStatus: 'unavailable', notice: result.status === 0 || result.status >= 500
           ? '操作结果未确认，请重试相同操作。'
@@ -442,6 +488,7 @@ Page({
     }
   },
   async blockAuthor(event) {
+    if (!this.currentDiscussion()) return;
     const handle = event.currentTarget.dataset.handle;
     const epoch = this.readEpoch;
     if (!loadSession().user) {
@@ -449,7 +496,11 @@ Page({
       return;
     }
     const result = await request(`/api/v1/me/blocks/${handle}`, { method: "PUT" });
-    if (!this.readVisible || epoch !== this.readEpoch) return;
+    if (!this.readVisible || epoch !== this.readEpoch || !this.currentDiscussion()) return;
+    if (result.status === 401) {
+      this.clearDiscussion('账号或会话已失效，请重新加载。');
+      return;
+    }
     this.setData({
       notice: result.ok
         ? `已屏蔽 ${handle}。公开讨论仍可阅读，对方风评没有变化。`

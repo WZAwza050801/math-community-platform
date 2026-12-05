@@ -9,14 +9,14 @@ import hashlib
 import os
 import sqlite3
 from contextlib import asynccontextmanager, closing, contextmanager
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -53,6 +53,28 @@ from site_app.writes import install
 ROOT = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(ROOT / "templates"))
 
+# W8-09：与 /static/sw.js 的 PUBLIC_PAGE_PATTERNS 保持一致；只有这些路径的匿名 HTML 允许离线缓存。
+_OFFLINE_PUBLIC_PATHS = (
+    re.compile(r'^/$'),
+    re.compile(r'^/communities/?$'),
+    re.compile(r'^/communities/[^/]+/?$'),
+    re.compile(r'^/discussions/?$'),
+    re.compile(r'^/discussions/\d+/?$'),
+    re.compile(r'^/news/?$'),
+    re.compile(r'^/news/[^/]+/?$'),
+    re.compile(r'^/problems/?$'),
+    re.compile(r'^/problems/[^/]+/?$'),
+    re.compile(r'^/help/?$'),
+)
+
+
+def _offline_cacheable_path(path: str) -> bool:
+    return any(pattern.match(path) for pattern in _OFFLINE_PUBLIC_PATHS)
+
+
+def _content_now() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
 
 def _discussion_view_signature(item, user):
     """Fingerprint only the current reader's already-authorized projection."""
@@ -62,7 +84,7 @@ def _discussion_view_signature(item, user):
         'targetState': item.get('targetState'),
         'problemUids': item.get('problemUids', []),
         'posts': [{key: post.get(key) for key in
-                   ('postNumber', 'version', 'sourceMarkdown', 'blocks', 'attachments', 'quoteRef')}
+                   ('postNumber', 'version', 'sourceMarkdown', 'blocks', 'attachments', 'quoteRef', 'anonymous')}
                   for post in item['posts']],
     }
     raw = json.dumps(projection, sort_keys=True, ensure_ascii=True, separators=(',', ':'))
@@ -99,7 +121,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     from site_app.research_contributions import RESEARCH_CONTRIBUTIONS
     app.state.research_contributions = RESEARCH_CONTRIBUTIONS
-    app.state.research_role_guard = os.environ.get('PROBLEM_RESEARCH_ROLE_GUARD') == '1'
+    app.state.research_role_guard = os.environ.get('PROBLEM_RESEARCH_ROLE_GUARD', '1') == '1'
     from site_app.public_catalog_l184 import install as install_public_catalog
     install_public_catalog(app)
     app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
@@ -118,6 +140,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response = await call_next(request)
         if research_guard_enabled(request) and not path.startswith('/static/'):
             response.headers['Cache-Control'] = 'private, no-store'
+        elif not path.startswith('/static/'):
+            if request.cookies.get('session'):
+                # W8-09：带登录身份的页面永不进入共享缓存或离线缓存，换号后不串页。
+                response.headers['Cache-Control'] = 'private, no-store'
+            elif not path.startswith('/api/') and 'cache-control' not in response.headers:
+                # W8-09：只有公开读路径的匿名 HTML 允许 Service Worker 离线缓存，
+                # 且 HTTP 缓存每次回源核对；账户、站务、检索等一律 no-store。
+                response.headers['Cache-Control'] = 'no-cache' if _offline_cacheable_path(path) else 'no-store'
         return response
 
     @app.get('/api/v1/research-page-access')
@@ -180,6 +210,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health():
         return {"status": "live"}
 
+    @app.get("/manifest.webmanifest")
+    def web_manifest():
+        response = FileResponse(ROOT / "static" / "manifest.webmanifest",
+                                media_type="application/manifest+json")
+        response.headers["Cache-Control"] = "public, max-age=300"
+        return response
+
+    @app.get("/sw.js")
+    def service_worker():
+        # W8-09：Service Worker 必须由根路径提供，作用域才能覆盖全站。
+        response = FileResponse(ROOT / "static" / "sw.js", media_type="application/javascript")
+        response.headers["Cache-Control"] = "no-cache"
+        response.headers["Service-Worker-Allowed"] = "/"
+        return response
+
     @app.get("/api/v1/capabilities")
     def capabilities():
         return JSONResponse({"topicKind": True, "postCorrection": True,
@@ -236,9 +281,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return community_index(conn)
 
     @app.get("/api/v1/communities/{slug}")
-    def api_community(slug: str, request: Request, sort: str = "activity", cursor: str | None = None, limit: int = 20):
+    def api_community(slug: str, request: Request, sort: str = "activity", cursor: str | None = None, limit: int = 20,
+                      kind: str = 'all', researchContributionKind: str = 'all'):
         with _conn(request) as conn:
-            return community_detail(conn, _origin(request), slug, sort=sort, cursor=cursor, limit=limit, forum_ok=_forum_ok(request))
+            return community_detail(conn, _origin(request), slug, sort=sort, cursor=cursor, limit=limit,
+                                    forum_ok=_forum_ok(request), kind=kind,
+                                    research_contribution_kind=researchContributionKind)
 
     @app.get("/api/v1/discussions")
     def api_discussions(request: Request, sort: str = "new", community: str | None = None, cursor: str | None = None, limit: int = 20):
@@ -402,8 +450,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with _conn(request) as conn:
             conn.execute('BEGIN')
             home = home_payload(conn, _origin(request), forum_ok=_forum_ok(request))
-            notices = public_notices(conn, home['statsAsOf'])
-            features = public_features(conn, home['statsAsOf']) if _forum_ok(request) else []
+            now = _content_now()
+            notices = public_notices(conn, now)
+            features = public_features(conn, now) if _forum_ok(request) else []
             stats = public_statistics(conn, _forum_ok(request), include_research=may_read_candidates(conn, request))
         selected = request.query_params.get('featured', '0')
         index = int(selected) % len(features) if features and re.fullmatch(r'[0-9]{1,6}', selected) else 0
@@ -455,7 +504,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return _page(request, "communities.html", {"index": index, 'directoryQuery': q})
 
     @app.get("/communities/{slug}", response_class=HTMLResponse)
-    def page_community(slug: str, request: Request, sort: str = "activity", kind: str = 'all', cursor: str | None = None):
+    def page_community(slug: str, request: Request, sort: str = "activity", kind: str = 'all', cursor: str | None = None,
+                       researchContributionKind: str = 'all'):
+        from site_app.research_contributions import RESEARCH_CONTRIBUTIONS
         from site_app.writes import _optional_user
 
         selected_kind = None if kind == 'all' else kind
@@ -463,26 +514,41 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with _conn(request) as conn:
             try:
                 item = community_detail(conn, _origin(request), slug, sort=sort, cursor=cursor, limit=20,
-                                        forum_ok=_forum_ok(request), kind=selected_kind)
+                                        forum_ok=_forum_ok(request), kind=selected_kind,
+                                        research_contribution_kind=researchContributionKind)
             except ApiError as exc:
                 if exc.code != 'snapshot_expired':
                     raise
                 expired = True
                 item = community_detail(conn, _origin(request), slug, sort=sort, cursor=None, limit=20,
-                                        forum_ok=_forum_ok(request), kind=selected_kind)
+                                        forum_ok=_forum_ok(request), kind=selected_kind,
+                                        research_contribution_kind=researchContributionKind)
                 item.update({'items': [], 'pinned': [], 'nextCursor': None, 'topicsState': 'expired'})
             user = _optional_user(conn, request)
             following = bool(user and conn.execute('SELECT 1 FROM community_follows WHERE user_id=? AND community_id=?',
                                                    (user['forum_user_id'], item['id'])).fetchone())
             follow_state = {'following': following, 'csrf': user['csrf']} if user else None
-        params = {'sort': sort, **({'kind': kind} if selected_kind else {})}
+            # W8-12 二级标签：一次批量查询，避免逐条 N+1；没挂标签的话题不出现键。
+            from site_app.taxonomy import tags_for_topics
+            listed_ids = [topic['id'] for topic in item.get('pinned', [])] + [topic['id'] for topic in item.get('items', [])]
+            topic_tags_map = tags_for_topics(conn, listed_ids)
+        params = {'sort': sort, **({'kind': kind} if selected_kind else {}),
+                  **({'researchContributionKind': researchContributionKind} if researchContributionKind != 'all' else {})}
         prefix = '/communities/' + slug + '?'
         next_href = prefix + urlencode({**params, 'cursor': item['nextCursor']}) if item['nextCursor'] else None
         response = _page(request, "community.html", {"item": item, "sort": sort, 'kind': kind,
+                                                       'researchContributionKind': researchContributionKind,
+                                                       'researchContributionFilterSupported': True,
+                                                       'researchContributionKinds': RESEARCH_CONTRIBUTIONS,
+                                                       'newestHref': prefix + urlencode({**params, 'sort': 'new'}),
+                                                       'activityHref': prefix + urlencode({**params, 'sort': 'activity'}),
                                                        'hasCursor': bool(cursor), 'nextHref': next_href,
                                                        'refreshHref': prefix + urlencode(params),
-                                                       'followAvailable': True, 'followState': follow_state})
-        response.headers['Cache-Control'] = 'private, no-store'
+                                                       'followAvailable': True, 'followState': follow_state,
+                                                       'topicTags': topic_tags_map})
+        # W8-09：匿名公开页允许 Service Worker 离线缓存（HTTP 缓存仍需回源核对）；
+        # 登录后页面带个人关注状态，一律 private, no-store。
+        response.headers['Cache-Control'] = 'private, no-store' if follow_state else 'no-cache'
         if expired:
             response.status_code = 409
         return response
@@ -539,6 +605,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         from site_app.writes import _optional_user
         from site_app.discussion_window import discussion_window
         from site_app.floor_links import floor_path
+        from site_app import polls
 
         if window not in (0, 1):
             raise ApiError(422, 'invalid_field', '楼层窗口参数无效。')
@@ -568,8 +635,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             current_topic = conn.execute('SELECT community_id,version FROM topics WHERE id=?', (topic_id,)).fetchone()
             raw_seed = request.query_params.get('recommendSeed', '0')
             seed = int(raw_seed) if re.fullmatch(r'[0-9]{1,6}', raw_seed) else 0
-            from site_app.read_api import _stats_as_of
-            recommendations = related_discussions(conn, topic_id, current_topic['community_id'], _stats_as_of(conn), seed) if _forum_ok(request) else []
+            recommendations = related_discussions(conn, topic_id, current_topic['community_id'], _content_now(), seed) if _forum_ok(request) else []
             hotReplies = hot_replies(conn, topic_id) if _forum_ok(request) else []
             next_recommend_params = dict(request.query_params)
             next_recommend_params['recommendSeed'] = str((seed + 1) % 1000000)
@@ -580,9 +646,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 placeholders = ','.join('?' for _ in handles)
                 traceable = {row['handle'] for row in conn.execute(
                     'SELECT handle FROM users WHERE closed=0 AND handle IN (' + placeholders + ')', handles)}
+            # W8-04：首楼匿名时整帖都不显示楼主标记，否则「楼主」会把匿名楼与同作者实名回复连起来。
+            opening = conn.execute('SELECT anonymous FROM posts WHERE topic_id=? AND post_number=1', (topic_id,)).fetchone()
+            opening_anonymous = bool(opening and opening['anonymous'])
             for post in item['posts']:
-                post['isTopicAuthor'] = bool(topic_author and post['author']['handle'] == topic_author['handle'])
-                post['canTraceAuthor'] = post['author']['handle'] in traceable
+                post['isTopicAuthor'] = bool(topic_author and not post.get('anonymous') and not opening_anonymous
+                                            and post['author']['handle'] == topic_author['handle'])
+                # 匿名楼没有可追踪的账号入口，「只看 TA」一律不出现。
+                post['canTraceAuthor'] = bool(not post.get('anonymous') and post['author']['handle'] in traceable)
             if user is not None:
                 saved = bool(conn.execute('SELECT 1 FROM topic_bookmarks WHERE user_id=? AND topic_id=?',
                                           (user['forum_user_id'], topic_id)).fetchone())
@@ -599,8 +670,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         'SELECT post_number FROM likes WHERE user_id = ? AND topic_id = ?', (user['forum_user_id'], topic_id))}
                 for post in item['posts']:
                     post['likedByViewer'] = post['postNumber'] in liked
+                # W8-04：更正入口按真实账号判定归属，匿名楼只有本人看得到「更正这一楼」。
+                mine = {row['post_number'] for row in conn.execute(
+                    'SELECT post_number FROM posts WHERE topic_id=? AND author_id=?',
+                    (topic_id, user['forum_user_id']))}
+                for post in item['posts']:
+                    post['mineByViewer'] = post['postNumber'] in mine
             else:
                 bookmark_state = None
+            topic_poll = polls.poll_state(conn, topic_id, user['forum_user_id'] if user is not None else None)
+            poll_owner = bool(user is not None and topic_author and user['handle'] == topic_author['handle'])
+            # W8-12 二级标签：没挂标签时 topicTags 为 None，模板整块不渲染。
+            from site_app.taxonomy import topic_tags
+            topic_tags_view = topic_tags(conn, topic_id)
         for post in item["posts"]:
             post["html"] = render_blocks(post["blocks"])
             post['pageHref'] = floor_path(topic_id, post['postNumber'])
@@ -618,8 +700,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                                         'guardViewer': user['handle'] if guard_signature else '',
                                                         'moderationVersion': current_topic['version'],
                                                         'moderationCsrf': user['csrf'] if user is not None else '',
-                                                        'bookmarkReturnTo': request.url.path + ('?' + request.url.query if request.url.query else '')})
-        response.headers["Cache-Control"] = "private, no-store" if request.cookies.get('session') or request.headers.get('authorization') else "no-store"
+                                                        'bookmarkReturnTo': request.url.path + ('?' + request.url.query if request.url.query else ''),
+                                                        'topicPoll': topic_poll, 'topicPollOwner': poll_owner,
+                                                        'topicTags': topic_tags_view, 'openingAnonymous': opening_anonymous})
+        # W8-09：匿名公开讨论允许离线缓存；带登录身份时页面含个人状态，必须 private, no-store。
+        response.headers["Cache-Control"] = ("private, no-store" if user is not None
+                                             or request.cookies.get('session') or request.headers.get('authorization')
+                                             else "no-cache")
         return response
 
     @app.get("/problems", response_class=HTMLResponse)
@@ -707,6 +794,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_bookmarks(app)
     from site_app.following import install_following
     install_following(app)
+    from site_app.messages import install as install_messages
+    install_messages(app)
+    from site_app.followers import install_followers
+    install_followers(app)
+    from site_app.taxonomy import install_taxonomy
+    install_taxonomy(app)
     return app
 
 
@@ -777,6 +870,7 @@ def _page(request: Request, name: str, context: dict):
             context['likeCsrf'] = user['csrf'] if user is not None else ''
             context['reportCsrf'] = user['csrf'] if user is not None else ''
             context['blockCsrf'] = user['csrf'] if user is not None else ''
+            context['pollCsrf'] = user['csrf'] if user is not None else ''
     response = templates.TemplateResponse(request, name, context)
     if context.get('viewer'):
         response.headers['Cache-Control'] = 'private, no-store'

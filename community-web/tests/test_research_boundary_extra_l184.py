@@ -32,13 +32,17 @@ def test_standalone_research_responses_do_not_cache_candidates(guarded_site):
         assert static.status_code == 200 and 'no-store' not in static.headers.get('cache-control', '')
 
 
-def test_standalone_guard_disabled_does_not_change_existing_cache_behavior(guarded_site):
+def test_standalone_guard_disabled_closes_candidate_reads(guarded_site):
     wrapped, _ = guarded_site
     app = create_app(wrapped.app.state.settings)
     app.state.internal_archive = True
     app.state.research_access_mode = 'campus'
     app.state.research_role_guard = False
     with TestClient(app, base_url='https://campus.example.edu') as client:
-        response = client.get('/api/v1/problems/p-private')
-        assert response.status_code == 200 and 'Private marker statement' in response.text
-        assert 'cache-control' not in response.headers
+        for token in (None, 'member-session', 'reviewer-session'):
+            client.cookies.clear()
+            if token:
+                client.cookies.set('session', token)
+            response = client.get('/api/v1/problems/p-private')
+            assert response.status_code == 404 and 'Private marker statement' not in response.text
+            assert 'no-store' in response.headers.get('cache-control', '')

@@ -16,6 +16,8 @@ html[data-privacy="on"] .account [data-unread-badge] { font-size: 0; }
 html[data-privacy="on"] .account [data-private-identity]::after { content: '我的'; font-size: .9375rem; }
 html[data-privacy="on"] .account [data-unread-badge]::after { content: '通知'; font-size: .9375rem; }
 
+html[data-color-scheme="light"] { color-scheme: light; }
+
 html[data-color-scheme="dark"] {
   color-scheme: dark;
   --page: #101a22;

@@ -5,7 +5,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}数学社区{% endblock %}</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#145e5a">
   <script src="/static/appearance.js"></script>
+  <script src="/static/appearance-prefs.js?v=l189-w814"></script>
+  <script defer src="/static/pwa-register.js?v=l189-w809"></script>
   <link rel="stylesheet" href="/static/site.css">
   <link rel="stylesheet" href="/static/site-navigation.css">
   {% if guarded_research_page %}
@@ -15,12 +19,15 @@
   {% if request is defined and request.app.state.internal_archive | default(false) and request.app.state.research_access_mode | default('') == 'campus' and request.app.state.research_role_guard | default(false) %}
   <script defer src="/static/research-page-guard-l184.js?v=8"></script>
   {% endif %}
-  <script defer src="/static/editor-media.js?v=l184-play"></script>
+  <script defer src="/static/editor-media.js?v=l189-w807"></script>
   <script defer src="/static/site-navigation.js?v=l184-notifications"></script>
   {% block head %}{% endblock %}
+  <link rel="stylesheet" href="/static/hx-shell.css?v=hx-a1">
   <link rel="stylesheet" href="/static/appearance.css?v=l184-bv">
+  <link rel="stylesheet" href="/static/appearance-prefs.css?v=l189-w814">
+  <link rel="stylesheet" href="/static/offline-indicator.css?v=l189-w809">
 </head>
-<body>
+<body class="hx-shell">
   <a class="skip" href="#content">跳到内容</a>
   {% set current_path = request.url.path if request is defined else '' %}
   {% macro section_links() %}
@@ -55,6 +62,7 @@
       {% if viewer %}
       <a href="/account" data-private-identity>{{ viewer.nickname }}</a>
       <a href="/account/notifications" data-unread-badge data-viewer-handle="{{ viewer.handle }}" aria-live="polite">通知{% if viewer.unreadNotifications %}（{{ viewer.unreadNotifications }}）{% endif %}</a>
+      <a href="/account/messages" data-dm-badge data-viewer-handle="{{ viewer.handle }}">私信{% if viewer.unreadMessages %}（{{ viewer.unreadMessages }}）{% endif %}</a>
       {% if "news_editor" in viewer.roles %}<a href="/staff/news">新闻编辑</a>{% endif %}
       {% if "staff" in viewer.roles %}<a href="/staff/topics">审核</a>{% endif %}
       {% if viewer.moderationUI | default(false) %}<a href="/staff/moderation">举报与申诉</a>{% endif %}
@@ -67,7 +75,7 @@
   {% if guarded_research_page %}
   <p id="research-recheck-status" data-research-owner="{{ viewer.forumUserId if viewer else '' }}" role="status" aria-live="polite">正在核对访问权限…</p>
   {% endif %}
-  <main id="content">
+  <main id="content" tabindex="-1">
     {% block body %}{% endblock %}
   </main>
 </body>

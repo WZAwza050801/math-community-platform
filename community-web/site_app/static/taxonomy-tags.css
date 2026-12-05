@@ -1,0 +1,51 @@
+/* W8-12：二级标签只作分类提示，颜色为中性青蓝，不与 W8-13 的高亮语义混用。 */
+.topic-tag,
+.thread-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .25rem;
+  font-size: .8rem;
+}
+
+.topic-tag {
+  padding: 0 .45rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--cyan-soft);
+  color: var(--cyan-deep);
+  line-height: 1.7;
+  vertical-align: middle;
+}
+
+.thread-tags {
+  margin: .25rem 0;
+  color: var(--muted);
+}
+
+.thread-tags__parent {
+  color: var(--cyan-deep);
+  font-weight: 600;
+}
+
+.thread-tags__child {
+  color: var(--ink);
+}
+
+.thread-tags__sep {
+  color: var(--muted);
+}
+
+html[data-color-scheme="dark"] .topic-tag {
+  background: #123330;
+  color: #6fd0c8;
+  border-color: #1f5a55;
+}
+
+html[data-color-scheme="dark"] .thread-tags__parent {
+  color: #6fd0c8;
+}
+
+@media (prefers-contrast: more) {
+  .topic-tag { border-width: 2px; }
+}

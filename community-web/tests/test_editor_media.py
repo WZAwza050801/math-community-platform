@@ -24,11 +24,15 @@ def test_linked_image_preserves_both_image_and_destination():
 
 
 @pytest.mark.parametrize('kind', ['video', 'audio'])
-def test_media_has_controls_and_a_fallback_link(kind):
+def test_media_is_gated_behind_consent_and_keeps_a_direct_link(kind):
     source = f'[{kind}]https://example.org/sample.{"mp4" if kind == "video" else "mp3"}[/{kind}]'
     output = html(source)
-    assert f'<{kind} ' in output and ' controls' in output and 'preload="none"' in output
-    assert '<a href="https://example.org/' in output
+    # W8-07：默认不创建媒体元素，只给「同意加载」按钮与直接链接。
+    assert f'<{kind} ' not in output
+    assert 'data-load-media="' + kind + '"' in output
+    assert 'preload=' not in output
+    assert '<a class="external-media-link" href="https://example.org/' in output
+    assert '<noscript>' in output
 
 
 @pytest.mark.parametrize(('reference', 'argument', 'part'), [
@@ -62,4 +66,23 @@ def test_invalid_or_code_media_remain_non_executable(source):
 def test_media_and_normal_markdown_link_mix():
     output = html('**观看** [仓库](https://github.com/example/repo) [video]https://example.org/a.mp4[/video]')
     assert '<strong>观看</strong>' in output and 'href="https://github.com/example/repo"' in output
-    assert '<video ' in output
+    assert 'data-load-media="video"' in output and '<video ' not in output
+
+
+def test_bili_button_precedes_the_official_link_and_carries_an_accessible_name():
+    output = html('[bili]BV1bU4y1c7it[/bili]')
+    assert output.index('</button>') < output.index('<a ')
+    assert 'aria-label="同意加载 B 站播放器并播放' in output
+    # 默认不给 iframe，也不预连外站域名。
+    assert '<iframe' not in output
+    assert 'player.bilibili.com/player.html' in output  # 仅出现在按钮的 data 属性里
+    assert 'rel="noopener noreferrer external"' in output
+
+
+def test_external_media_markup_never_autoplays_or_preloads():
+    output = html('[video]https://example.org/a.mp4[/video] [audio]https://example.org/a.mp3[/audio]'
+                  ' [bili]BV1bU4y1c7it?p=2[/bili]')
+    for forbidden in ('autoplay=1', 'autoplay="1"', '<iframe', '<video', '<audio'):
+        assert forbidden not in output.replace('data-bili-player', ''), forbidden
+    assert output.count('data-external-media=') == 3
+    assert output.count('role="status"') == 3

@@ -8,6 +8,7 @@
   <div>
   <h1>{{ profile.nickname }}</h1>
   <p class="meta">@{{ profile.handle }} · 公开等级「{{ profile.publicTrustLevel }}」{% if profile.campusBadge %} · 校内成员{% endif %}</p>
+  {% if followerCount is not none %}<p class="meta"><a href="/users/{{ profile.handle | urlencode }}/followers">公开粉丝 {{ followerCount }} 人</a></p>{% endif %}
   {% if followAvailable | default(false) %}
   {% if followState %}<form action="/users/{{ profile.handle }}/follow" method="post">
     <input type="hidden" name="csrf" value="{{ followState.csrf }}">
@@ -15,6 +16,11 @@
     <button type="submit">{{ '取消关注用户' if followState.following else '关注用户' }}</button>
   </form>{% elif not viewer %}<p><a href="/login?next=/users/{{ profile.handle }}">登录后关注用户</a></p>{% endif %}
   {% endif %}
+  {% if messageState | default(false) %}<form action="/account/messages/start" method="post">
+    <input type="hidden" name="msgCsrf" value="{{ messageState.csrf }}">
+    <input type="hidden" name="handle" value="{{ profile.handle }}">
+    <button type="submit">发私信</button>
+  </form>{% endif %}
   {% if viewer and viewer.handle == profile.handle %}<a href="/account/profile">编辑我的资料</a>{% endif %}
   </div>
   </header>

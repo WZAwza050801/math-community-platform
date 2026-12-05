@@ -1,0 +1,27 @@
+<section class="account-home__appearance appearance-prefs" aria-labelledby="appearance-prefs-title">
+  <h2 id="appearance-prefs-title">阅读偏好</h2>
+  <label>行距密度
+    <select data-appearance-density disabled>
+      <option value="comfortable">标准</option>
+      <option value="compact">紧凑</option>
+      <option value="spacious">宽松</option>
+    </select>
+  </label>
+  <label>季节皮肤
+    <select data-appearance-skin disabled>
+      <option value="none">不使用</option>
+      <option value="spring">春（嫩绿）</option>
+      <option value="summer">夏（海蓝）</option>
+      <option value="autumn">秋（琥珀）</option>
+      <option value="winter">冬（灰蓝）</option>
+    </select>
+  </label>
+  <fieldset data-appearance-home>
+    <legend>首页显示</legend>
+    <label><input type="checkbox" value="features" data-appearance-home-module disabled> 推荐阅读</label>
+    <label><input type="checkbox" value="hot" data-appearance-home-module disabled> 十大热帖</label>
+    <label><input type="checkbox" value="stats" data-appearance-home-module disabled> 公开统计</label>
+  </fieldset>
+  <p class="meta">只调整间距、装饰色与首页模块显示；不改字号、行高、系统对比度与动效设置，也不改变登录状态或内容权限。</p>
+  <p class="meta" data-appearance-prefs-status role="status">启用浏览器脚本后可修改阅读偏好。</p>
+</section>
