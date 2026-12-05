@@ -9,7 +9,7 @@
 
 | 车道 | 归属 session | 工作目录（写权限范围） | 内容 | 状态 |
 |---|---|---|---|---|
-| 内测纠错发布-20261205 | Codex（2026-12-05） | `community-web/site_app/{trial_editions,trial_corrections,internal_archive,main,read_api,writes,db,account_export,research_access_l184,contact}.py` 仅内测审批、公开投影、索引和反馈集成；`templates/{trial_*,problem,problems,search,base,contact_mine,contact_detail,contact_staff}.html`、`static/{problem-list,private-page-session}.js`、`tests/test_trial_corrections.py`、设计稿及本行、进度记录。仅隔离合成数据。 | 服务端授权、题卡纠错审批发布、本人回执和站务工作台。 | 进行中。 |
+| 内测纠错发布-20261205 | Codex（2026-12-05） | `community-web/site_app/{trial_editions,trial_corrections,internal_archive,main,read_api,writes,db,account_export,research_access_l184,contact}.py` 仅内测审批、公开投影、索引和反馈集成；`templates/{trial_*,problem,problems,search,base,contact_mine,contact_detail,contact_staff,_private_session_head}.html`、`static/{problem-list,private-page-session,research-page-guard-l184}.js`、`scripts/campus_trial_{select,build}.py` 仅明确选题、`tests/test_trial_corrections.py`、设计稿及本行、进度记录。仅隔离合成数据。 | 服务端授权、题卡纠错审批发布、本人回执和站务工作台。 | 完成并释放：最终选题及内测组合 23 项，反馈账号组合 62 项，撤下申诉通知组合 47 项（组合有重叠）；390px Chrome 全流程及 1280px 工作台通过；真实选题和服务器部署待验。 |
 | CC98 治理源码与权限设计-20261205 | Codex（2026-12-05） | 新增 `community-web/docs/community-operations-design.md`，本行及进度总表变更追加；源码外部公开快照仅在系统临时目录核查，本站代码及环境只读。 | 对照 CC98 公开桌面与移动源码，整理内测角色、事项流转、题卡版本及实现顺序。 | 讨论稿完成并释放，核对桌面、PWA 与 V4 相关公开代码；实现及真实试读验收待做。 |
 | 内测标识-20261205 | Codex（2026-12-05） | `community-web/site_app/templates/base.html`、`register.html` 仅内测提示；新增 `community-web/tests/test_trial_notice_20261205.py`、`community-web/docs/tuesday-demo/real-registration-20261205/` 内验收记录；本行及进度总表追加。仅使用合成数据和独立测试环境，不改活动服务、服务器或真实账号。 | 内测环境全站及注册页提示；验证条件显示与现有账号流程。 | 完成并释放：合成测试 7 passed，Chrome 390/1280 注册及登录页提示可见且无横向溢出；未部署、未开展公网安全验收。 |
 | 真实邮箱注册准备-20261205 | Codex（2026-12-05） | `community-web/docs/tuesday-demo/real-registration-20261205/`；服务器仅新增 `runs/campus-trial-20261204-isolated/real-registration-20261205/`，从只读内测副本隔离准备；本车道行与进度总表追加。现有服务、活动库、用户凭据只读，不对外部署。 | 准备真实邮箱注册独立数据库及不含凭据的服务器与发信配置说明。 | 进行中。 |
@@ -1035,3 +1035,5 @@
 - 2026-12-05（30 条审校包）：活库均匀抽 30 条，单文件 HTML，1280/390 均 0 公式错误、0 横向溢出。
 
 - 2026-12-05（自查纠偏）：发现 789 条旧格式稿（英文小节/`$$`），已重排 70 条；**旧格式剩 719 条**（英文标题 193）。
+
+- 2026-12-05（旧格式第二波）：入库 79；旧格式 **789→649**（英文标题 123、`$$` 601）；纯中文 12,136 条。
