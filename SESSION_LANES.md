@@ -9,6 +9,7 @@
 
 | 车道 | 归属 session | 工作目录（写权限范围） | 内容 | 状态 |
 |---|---|---|---|---|
+| 联系站务-20261205 | Codex（2026-12-05） | `community-web/site_app/contact.py`、`site_app/templates/contact*.html`、`tests/test_contact*.py`、`docs/tuesday-demo/contact-20261205/`；共享文件 `site_app/{db,main,internal_archive}.py` 仅接入和访客门禁，`site_app/writes.py` 仅注销清理，`site_app/account_export.py` 仅本人反馈导出，`site_app/templates/{base,login,account,staff,moderation}.html` 仅联系入口；本行及进度总表追加。只使用隔离合成数据库与模拟 SMTP，不触碰活动库和服务。 | 联系站务表单、成员站内回复、访客邮件回复及权限验收。 | 进行中。 |
 | 校园内测问题接入-20261204 | Codex（2026-12-04） | `community-web/scripts/campus_trial_*`、`community-web/tests/test_campus_trial_*`、`community-web/docs/tuesday-demo/campus-trial-20261204/`，本车道行及进度总表追加；独立临时数据库与隔离回环服务；服务器仅新建 `runs/campus-trial-20261204-isolated/` 用于回环验收。L188 活动库、服务、备份只读；本轮追加 `community-web/site_app/campus_trial_access.py`、`community-web/site_app/research_access_l184.py`、`community-web/site_app/internal_archive.py`、`community-web/site_app/main.py` 的研究内测授权及门禁相关代码；`community-web/site_app/static/research-page-guard-l184.js` 及 `site_app/templates/{base,problem,problems}.html` 仅限内测成员权限复核和审校链接显示；以及 `community-web/tests/test_campus_trial_*`。 | 对现有 L188 版本化副本筛选首批约 2000 条，隔离验证阅读、讨论与权限，准备校园注册与恢复联验。 | 阶段完成：校园模式可选启用精简候选成员读取，普通成员不能进审校区；匿名及撤权门禁、模拟邮件注册、单题讨论/公式回复和跨标签退出保护已验。2000 条副本、本机 Chrome 及服务器隔离 code-v3 通过；离线复制与新目录恢复演练通过但不批准回退。邮箱后缀、真实 SMTP/HTTPS、真机、授权审核、真实回退对账与发布待完成。 |
 | 网页核心流程试用-20261204 | Codex（2026-12-04） | 独立 `community-web/docs/tuesday-demo/core-trial-20261204/`、本车道行与进度总表；`site_app/templates/base.html` 仅增加已有图标的引用；使用独立回环服务和合成库。 | 从首页走查问题档案、来源、讨论和带数学公式的回复，覆盖桌面与窄屏。 | 已完成合成环境双视口走查，搜索、档案、第三楼、来源回跳、草稿恢复和公式引用回复均通过；复用已有应用图标修复 404，复验控制台及请求零错误。Python 54 项通过、修复后相关回归 32 项通过。系统输入法、实体手机、真实身份和内容待验。 |
 | W8-08 CodeMirror 接入-20261204 | Codex（2026-12-04） | `community-web/frontend/codemirror/`、`site_app/static/vendor/codemirror/`、新增 `site_app/static/editor-codemirror.js`；既有 UI 仅编辑器挂载、发帖/回复编辑区域、编辑器样式、提及/附件的输入目标和缓存引用；相关测试及本车道回执。本行及进度总表本轮记录。 | 验证开源 Markdown 源码编辑与现有 KaTeX 预览，通过后接入发帖和回复。 | 发帖与回复源码入口已接入。隔离 Chrome 1280／390 保留首行换行、连续空行、尾空格、站内 Markdown 扩展，验证行内与块级公式、草稿恢复、组合输入、撤销、提及、MathLive 和发帖审核、引用回复。中断库加载可回原表单。61 Python 通过／7 跳过，155 Node 通过。系统 IME、真机与完整富文本转换待验；见 `community-web/docs/tuesday-demo/codemirror-w808/README.md`。 |
@@ -994,3 +995,5 @@
 2026-12-05 **离线审校样稿包**：服务器仍不可达，为让师生**在库外也能先读稿**，用 `build_review_packet.py` 从已过闸门的暂存稿中取 8 条代表稿，生成 `L188-private-qa/L188_审校样稿包_2026-12-05.md`（44.5 KB）。每条含：库内编号、**与库内逐字一致**的标题、原文哈希、原文摘要、稿件正文、编辑改动记录，以及一栏空白审校意见（数学正确性 / 命题强度 / 记号与阈值方向 / 其他）。样稿包明确标注“**这些稿子尚未入库，也未经任何人工数学审核**”。这是“让校内师生参与审校”这条验收要求的第一份可交付物，不依赖服务器。
 
 - 2026-12-05（第五十五波，仍离线）：112 条过闸门；**待入库 336 条**；站内保持 11,560（90.4%）；人工审核 0。
+
+- 2026-12-05（第五十六波，仍离线）：112 条过闸门；**待入库 448 条**；站内保持 11,560（90.4%）；记一条“术语内汉字数词”口径分歧。
