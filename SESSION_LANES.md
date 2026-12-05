@@ -9,6 +9,7 @@
 
 | 车道 | 归属 session | 工作目录（写权限范围） | 内容 | 状态 |
 |---|---|---|---|---|
+| 首批试读及负责人联验-20261205 | Codex（2026-12-05） | 新增 `community-web/docs/tuesday-demo/first-read-trial/`；服务器仅新增 `math-research-platform/runs/first-read-proof-20261205/` 与独立用户服务 `math-first-read-proof-20261205`，本机仅 `%LOCALAPPDATA%/MathCommunityDemo/first-read-proof-20261205/` 和 SSH 回环端口 19483；本行及进度表。活动代码、数据库、其他服务只读。 | 核对真实首批题人工审校证据，隔离部署负责人注册和纠错演练，使用自持 QQ 凭据。 | 已部署私有合成演练和四题送审副本，Chrome/HTTPS 及 Linux 专项 7 项通过。无可核实人工通过版本，待实际审校及负责人输入 SMTP 凭据、注册纠错。 |
 | 内测纠错发布-20261205 | Codex（2026-12-05） | `community-web/site_app/{trial_editions,trial_corrections,internal_archive,main,read_api,writes,db,account_export,research_access_l184,contact}.py` 仅内测审批、公开投影、索引和反馈集成；`templates/{trial_*,problem,problems,search,base,contact_mine,contact_detail,contact_staff,_private_session_head}.html`、`static/{problem-list,private-page-session,research-page-guard-l184}.js`、`scripts/campus_trial_{select,build}.py` 仅明确选题、`tests/test_trial_corrections.py`、设计稿及本行、进度记录。仅隔离合成数据。 | 服务端授权、题卡纠错审批发布、本人回执和站务工作台。 | 完成并释放：最终选题及内测组合 23 项，反馈账号组合 62 项，撤下申诉通知组合 47 项（组合有重叠）；390px Chrome 全流程及 1280px 工作台通过；真实选题和服务器部署待验。 |
 | CC98 治理源码与权限设计-20261205 | Codex（2026-12-05） | 新增 `community-web/docs/community-operations-design.md`，本行及进度总表变更追加；源码外部公开快照仅在系统临时目录核查，本站代码及环境只读。 | 对照 CC98 公开桌面与移动源码，整理内测角色、事项流转、题卡版本及实现顺序。 | 讨论稿完成并释放，核对桌面、PWA 与 V4 相关公开代码；实现及真实试读验收待做。 |
 | 内测标识-20261205 | Codex（2026-12-05） | `community-web/site_app/templates/base.html`、`register.html` 仅内测提示；新增 `community-web/tests/test_trial_notice_20261205.py`、`community-web/docs/tuesday-demo/real-registration-20261205/` 内验收记录；本行及进度总表追加。仅使用合成数据和独立测试环境，不改活动服务、服务器或真实账号。 | 内测环境全站及注册页提示；验证条件显示与现有账号流程。 | 完成并释放：合成测试 7 passed，Chrome 390/1280 注册及登录页提示可见且无横向溢出；未部署、未开展公网安全验收。 |
@@ -1043,3 +1044,5 @@
 - 2026-12-05（`$$` 取证）：块公式站内渲染 0 错误、390 宽不溢出；531 条改判为“格式统一”而非缺陷，暂不动。
 
 - 2026-12-05（小节修复第一波）：入库 69；完全合格 **11,885→11,954**；小节越界 200→131；读者可见规格合格 **12,199**。
+
+- 2026-12-05（**阻塞**）：metadata.card_statement_hash 21,619 行 vs site 16,250 卡，身份校验恒失败；53 条待写入；已修 apply 顺序并恢复服务。
