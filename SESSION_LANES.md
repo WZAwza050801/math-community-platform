@@ -9,7 +9,7 @@
 
 | 车道 | 归属 session | 工作目录（写权限范围） | 内容 | 状态 |
 |---|---|---|---|---|
-| 内测中文昵称提示-20261205 | Codex（2026-12-05） | `community-web/site_app/pilot_mail.py`、`site_app/templates/register.html`、`tests/test_any_email_trial.py` 仅注册说明和校验信息；本行、进度表。服务器冻结源码仅只读复现，合成账号与临时库，不改现有内测账号和服务。 | 核对中文昵称，区分两字段要求和错误。 | 进行中。 |
+| 内测中文昵称提示-20261205 | Codex（2026-12-05） | `community-web/site_app/pilot_mail.py`、`site_app/templates/register.html`、`tests/test_any_email_trial.py` 仅注册说明和校验信息；本行、进度表。服务器冻结源码仅只读复现，合成账号与临时库，不改现有内测账号和服务。 | 核对中文昵称，区分两字段要求和错误。 | 完成并释放：冻结源码临时库中文昵称注册、验证及显示成功；本地注册提示更新，7 项测试通过。原现场错误未能确认；未部署。 |
 | 首批试读及负责人联验-20261205 | Codex（2026-12-05） | 新增 `community-web/docs/tuesday-demo/first-read-trial/`；服务器仅新增 `math-research-platform/runs/first-read-proof-20261205/` 与独立用户服务 `math-first-read-proof-20261205`，本机仅 `%LOCALAPPDATA%/MathCommunityDemo/first-read-proof-20261205/` 和 SSH 回环端口 19483；本行及进度表。活动代码、数据库、其他服务只读。 | 核对真实首批题人工审校证据，隔离部署负责人注册和纠错演练，使用自持 QQ 凭据。 | 已部署私有合成演练和四题送审副本，Chrome/HTTPS 及 Linux 专项 7 项通过。无可核实人工通过版本，待实际审校及负责人输入 SMTP 凭据、注册纠错。 |
 | 内测纠错发布-20261205 | Codex（2026-12-05） | `community-web/site_app/{trial_editions,trial_corrections,internal_archive,main,read_api,writes,db,account_export,research_access_l184,contact}.py` 仅内测审批、公开投影、索引和反馈集成；`templates/{trial_*,problem,problems,search,base,contact_mine,contact_detail,contact_staff,_private_session_head}.html`、`static/{problem-list,private-page-session,research-page-guard-l184}.js`、`scripts/campus_trial_{select,build}.py` 仅明确选题、`tests/test_trial_corrections.py`、设计稿及本行、进度记录。仅隔离合成数据。 | 服务端授权、题卡纠错审批发布、本人回执和站务工作台。 | 完成并释放：最终选题及内测组合 23 项，反馈账号组合 62 项，撤下申诉通知组合 47 项（组合有重叠）；390px Chrome 全流程及 1280px 工作台通过；真实选题和服务器部署待验。 |
 | CC98 治理源码与权限设计-20261205 | Codex（2026-12-05） | 新增 `community-web/docs/community-operations-design.md`，本行及进度总表变更追加；源码外部公开快照仅在系统临时目录核查，本站代码及环境只读。 | 对照 CC98 公开桌面与移动源码，整理内测角色、事项流转、题卡版本及实现顺序。 | 讨论稿完成并释放，核对桌面、PWA 与 V4 相关公开代码；实现及真实试读验收待做。 |
@@ -1059,3 +1059,5 @@
 - 2026-12-05（100 条审校包）：活库均匀抽 100 条，单文件 623 KB，2,654 公式 0 错误、双宽度 0 溢出。
 
 - 2026-12-05（300 条分领域包）：9 组、8,369 公式 0 错误、双宽度 0 溢出；未归类 99 条如实列出。
+
+- 2026-12-05（导出覆盖修复）：`out-titlefix2` 旧稿盖掉 `004077` 新稿，已移除并入库；严格合格 **12,075**；小节差 10（全被标题宏挡）。
