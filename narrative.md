@@ -1,4 +1,4 @@
-# 数学研究平台的项目方向
+﻿# 数学研究平台的项目方向
 
 > 2026 年 11 月 24 日整理。基于本地代码、数据副本和 9–10 月的项目记录。复工路线是建议，规模数字采用注明日期的历史口径。
 
@@ -38,7 +38,13 @@
 - **可复用的研究结果。** 引用影响力本地结果文件有 27,689 对，27,687 对自动定档，2 对进入这一轮的人工队列。外部手稿对照终版标出 33 对可能等价，已列出需要核查的反转与解决声称。两项产物都能帮人找证据或查错。[步骤日志 S025–S026](open_problem_db/STEP_LOG.md) · [人工查验队列](open_problem_db/MANUAL_REVIEW_QUEUE.md)
 - **第一版导出试样。** 本地有 20 张卡，带改写陈述、书目信息、数学分类、原文链接及论文时点状态。导出由问题卡编号驱动，完整问题档案还要接上统一编号、多篇证据与状态史。公开代码仓与可引用的数据发布是不同里程碑。[导出试样说明](open_problem_db/public_export/README.md) · [代码仓交接](open_problem_db/HANDOVER_2026-09-30.md)
 
-**B 级源持续扩充（2026-12-06 更新）。** 在 A 级源录入完成后，继续从 46 个 B 级专题来源补充数据。当前已完成 19/46 源，ICM Conjectures（2,898 条）、TCS500（500 条）、QIQCOP Zoo（240 条）本轮新入库 node01；DB 问题数从 47,202 增至 ****74,973**（49 源，28/46 B 级完成，本轮新增全部通过质检：0 空标签、99-100% 唯一率）**（两轮合计 +27,771），来源数据集从 33 升至 40+。第一类 PDF/网页源（Billiards 24、Rational Points 12、COLT 5、MIPLIB 240）和第二类 API 元数据源（zbMATH OAI-PMH 523 万条、OpenAlex 近 300 万篇）已探索验证，后者适合做 enrichment/查新工具而非独立卡片源。剩余 28 个源中多数为纯前端 SPA（如 ProofSearch、AIProofWatch）、PDF 数据集或需登录的机构站点，策略以源索引卡替代逐题录入。工作目录 `lts-integration-20261203/rich-lib/`，进度与原始缓存见 `b_level_gaps.csv` 与 `raw3/`。
+**B/C 级源持续扩充（2026-12-06 第三次更新）。** 在 A 级源录入完成后，继续从 46 个 B 级 + 17 个 C 级专题来源补充数据。DB 问题数从 47,202 增至 ****75,114****（52 源，三轮合计 +27,912）。
+
+本轮新增：Quantavane 391K 问题基准的 57 张家族级卡片（combinatorial optimization 55 子领域）、46 个 B 级源+17 个 C 级源全量索引卡入库（58 张 ext-idx-b/c-*）、C 级首批 26 张问题级卡片（Virtual Knot Theory 13 问 + Commutative Algebra 13 问，基于 PDF 元数据）。
+
+已完成入库存量：ICM Conjectures（2,898）、TCS500（500）、QIQCOP Zoo（240）、SPA 源（AI Science Tracker 23,703 等 5 源 23,848 题）、GitHub 结构化源（TCS500/Theorem Atlas/Cairn Commons/Coragora/openproblem.space 共 4,585 题）、Cat1 PDF 源（Billiards 24/Rational Points 12/COLT 5/MIPLIB 240）等。zbMATH OAI-PMH（523 万）与 OpenAlex（~300 万）保留为 enrichment/查新工具。工作目录 lts-integration-20261203/rich-lib/，进度与原始缓存见 _level_gaps.csv 与 aw3/。
+
+C 级源起步：3 个 PDF 已下载尝试解析（Virtual Knot Theory、Commutative Algebra、Tao Harmonic），ArXivOpenProblems（153K HF 数据集）、10m-u 等批量导入待决。
 
 **最先核验的地方是状态。** 当时的重算脚本遇到解决事件就标 `solved`，其余默认标 `open`。因此，库里的 `open` 表示规则下尚无解决事件。复工样本应让读者区分「论文当时写的是开放问题」「当前状态已核验」和「当前状态待核验」，并能看出结论针对完整问题还是特例。[状态重算脚本](open_problem_db/pilot/recompute_current_status_2026-09-30.py) · [公开导出规则](open_problem_db/public_export/v1_public_view.sql)
 

@@ -1,4 +1,4 @@
-# Windows 开发环境整理回执
+﻿# Windows 开发环境整理回执
 
 > 2026-12-06 L188：node01 数学研究平台 DB 已从 47,202 增至 ********74,973******** 问题（ICM Conjectures 2,898 + TCS500 500 + QIQCOP Zoo 240），source_datasets 33→36。B 级源进度 19/46。
 
