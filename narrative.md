@@ -44,7 +44,7 @@
 
 已完成入库存量：ICM Conjectures（2,898）、TCS500（500）、QIQCOP Zoo（240）、SPA 源（AI Science Tracker 23,703 等 5 源 23,848 题）、GitHub 结构化源（TCS500/Theorem Atlas/Cairn Commons/Coragora/openproblem.space 共 4,585 题）、Cat1 PDF 源（Billiards 24/Rational Points 12/COLT 5/MIPLIB 240）等。zbMATH OAI-PMH（523 万）与 OpenAlex（~300 万）保留为 enrichment/查新工具。工作目录 lts-integration-20261203/rich-lib/，进度与原始缓存见 _level_gaps.csv 与 aw3/。
 
-C 级源起步：3 个 PDF 已下载尝试解析（Virtual Knot Theory、Commutative Algebra、Tao Harmonic），ArXivOpenProblems（153K HF 数据集）、10m-u 等批量导入待决。
+C 级源起步：9 个高可操作源已全部入库（C01 Smale 18题/C06 FrontierMath 2/C08 Virtual Knot 13/C10 Quantum Info 5/C11 Physics 6/C12 Commutative Algebra 13/C13 AIM Catalog 1,067/C14 ArXivOpenProblems 2/C15 10m-u 5,035），合计 +6,161 张卡片。ArXivOpenProblems 153K 保留为 enrichment 工具。5 个中可操作源（Tao 综述/Kirby/NotSolved/Tianyuan/Awesome AI-Math）和 3 个低可操作源待后续评估。
 
 **最先核验的地方是状态。** 当时的重算脚本遇到解决事件就标 `solved`，其余默认标 `open`。因此，库里的 `open` 表示规则下尚无解决事件。复工样本应让读者区分「论文当时写的是开放问题」「当前状态已核验」和「当前状态待核验」，并能看出结论针对完整问题还是特例。[状态重算脚本](open_problem_db/pilot/recompute_current_status_2026-09-30.py) · [公开导出规则](open_problem_db/public_export/v1_public_view.sql)
 
