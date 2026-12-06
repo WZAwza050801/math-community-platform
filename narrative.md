@@ -38,6 +38,8 @@
 - **可复用的研究结果。** 引用影响力本地结果文件有 27,689 对，27,687 对自动定档，2 对进入这一轮的人工队列。外部手稿对照终版标出 33 对可能等价，已列出需要核查的反转与解决声称。两项产物都能帮人找证据或查错。[步骤日志 S025–S026](open_problem_db/STEP_LOG.md) · [人工查验队列](open_problem_db/MANUAL_REVIEW_QUEUE.md)
 - **第一版导出试样。** 本地有 20 张卡，带改写陈述、书目信息、数学分类、原文链接及论文时点状态。导出由问题卡编号驱动，完整问题档案还要接上统一编号、多篇证据与状态史。公开代码仓与可引用的数据发布是不同里程碑。[导出试样说明](open_problem_db/public_export/README.md) · [代码仓交接](open_problem_db/HANDOVER_2026-09-30.md)
 
+**B 级源持续扩充（2026-12-06 更新）。** 在 A 级源录入完成后，继续从 46 个 B 级专题来源补充数据。当前已完成 19/46 源，ICM Conjectures（2,898 条）、TCS500（500 条）、QIQCOP Zoo（240 条）本轮新入库 node01；DB 问题数从 47,202 增至 50,840，来源数据集从 33 升至 36。剩余 28 个源中多数为纯前端 SPA（如 ProofSearch、AIProofWatch）、PDF 数据集或需登录的机构站点，策略以源索引卡替代逐题录入。工作目录 `lts-integration-20261203/rich-lib/`，进度与原始缓存见 `b_level_gaps.csv` 与 `raw3/`。
+
 **最先核验的地方是状态。** 当时的重算脚本遇到解决事件就标 `solved`，其余默认标 `open`。因此，库里的 `open` 表示规则下尚无解决事件。复工样本应让读者区分「论文当时写的是开放问题」「当前状态已核验」和「当前状态待核验」，并能看出结论针对完整问题还是特例。[状态重算脚本](open_problem_db/pilot/recompute_current_status_2026-09-30.py) · [公开导出规则](open_problem_db/public_export/v1_public_view.sql)
 
 ## 复工只设一个里程碑
