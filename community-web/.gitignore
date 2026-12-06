@@ -14,3 +14,6 @@ L188-private-qa/
 .playwright-cli/
 # 本机运行数据
 var/
+
+# Mathlib 可视化模块（开发中，暂不入库）
+site_app/static/mathlib-graph-vis/

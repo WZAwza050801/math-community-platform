@@ -1,4 +1,4 @@
-{% set guarded_research_page = request is defined and request.method == 'GET' and request.app.state.internal_archive | default(false) and request.app.state.research_access_mode | default('') == 'campus' and request.app.state.research_role_guard | default(false) and ((item is defined and item.problemUid is defined and request.url.path.startswith('/problems/')) or request.url.path == '/internal/problem-index' or request.url.path == '/internal/editorial' or request.url.path.startswith('/internal/editorial/') or request.url.path == '/internal/cards' or request.url.path.startswith('/internal/cards/') or (request.url.path in ['/problems', '/search'] and viewer and 'archive_editor' in viewer.roles)) %}
+﻿{% set guarded_research_page = request is defined and request.method == 'GET' and request.app.state.internal_archive | default(false) and request.app.state.research_access_mode | default('') == 'campus' and request.app.state.research_role_guard | default(false) and ((item is defined and item.problemUid is defined and request.url.path.startswith('/problems/')) or request.url.path == '/internal/problem-index' or request.url.path == '/internal/editorial' or request.url.path.startswith('/internal/editorial/') or request.url.path == '/internal/cards' or request.url.path.startswith('/internal/cards/') or (request.url.path in ['/problems', '/search'] and viewer and 'archive_editor' in viewer.roles)) %}
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -37,6 +37,7 @@
     {% if followNavSupported | default(false) %}<a href="/account/following" {% if current_path == '/account/following' %}aria-current="page"{% endif %}>关注</a>{% endif %}
     <a href="/problems" {% if current_path == '/problems' or current_path.startswith('/problems/') %}aria-current="page"{% endif %}>开放问题</a>
     {% if request is defined and request.app.state.public_catalog_port | default(none) and request.app.state.internal_archive | default(false) and request.app.state.research_access_mode | default('') == 'campus' and request.app.state.research_role_guard | default(false) %}<a href="/published-problems" {% if current_path.startswith('/published-problems') %}aria-current="page"{% endif %}>已批准问题</a>{% endif %}
+    <a href="/mathlib-graph" {% if current_path == '/mathlib-graph' or current_path.startswith('/mathlib-graph') %}aria-current="page"{% endif %}>可视化图</a>
     <a href="/help" {% if current_path == '/help' %}aria-current="page"{% endif %}>帮助</a>
   {% endmacro %}
   <header class="mast">
