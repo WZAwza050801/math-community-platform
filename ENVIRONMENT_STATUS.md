@@ -1,6 +1,6 @@
 # Windows 开发环境整理回执
 
-> 2026-12-06 L188：node01 数学研究平台 DB 已从 47,202 增至 **50,840** 问题（ICM Conjectures 2,898 + TCS500 500 + QIQCOP Zoo 240），source_datasets 33→36。B 级源进度 19/46。
+> 2026-12-06 L188：node01 数学研究平台 DB 已从 47,202 增至 ****51,121**** 问题（ICM Conjectures 2,898 + TCS500 500 + QIQCOP Zoo 240），source_datasets 33→36。B 级源进度 19/46。
 
 > 2026-11-28 L171：`node01` 已在 `~/Wholeworks/wanganan/math-research-platform/deploy/current` 启动数学社区测试服务，当前发布 `05b26d8`，仅监听 `127.0.0.1:18640`。SQLite 使用独立 WAL 数据库，健康与就绪检查通过。每小时备份已启用，已把含 100 个合成账号和 100 条对应回复的快照恢复到新库，并用新库启动服务通过小程序共用接口内容核对。真实邮箱发信、校园 HTTPS 入口、导入已批准试读数据及最后登出或重启后的持续运行仍待验。运维步骤见 `community-web/ops/staging/README.md`。
 
