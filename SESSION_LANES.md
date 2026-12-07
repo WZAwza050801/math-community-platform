@@ -885,3 +885,11 @@
 - 2026-12-03（英文替换第九波）：入库 115；中文稿 **7,422**；英文待替换 5,351；备份 v330。
 
 - 2026-12-03（英文替换第十波）：入库 118；中文稿 **7,540**；英文待替换 5,233；备份 v331。
+
+- 2026-12-07 | L188 (本轮Q3) | P0-P2数据库规范化清理 | P0: 21,843行类别规范化、review_state回填。P1: TCS500/OEIS/openai/Cairn/etc全量lean_statement_text回填，100%覆盖率(70,575/70,606)。P2: 1,443条含Lean代码卡片→reviewed。70,606卡/90源/9,043 xref。证据 lts-integration-20261203/p0_normalize.py, p1_*.py, final_cleanup.py, final_fix.py, rich-lib/README.md。
+
+- 2026-12-07 | L188 (Q4) | MSC 2020 树形分类系统 | card_msc 多标签表建表；68,628/70,606 卡 (97.2%) 已归类到 63 个 MSC L1 领域；158,708 标签（平均 2.31 标签/卡）；Cross-discipline 23,713 卡按文本关键词展开到各领域；external_card_meta 新增 msc_code 列。证据: lts-integration-20261203/assign_msc.py, build_msc_tree.py, parse_msc.py, map_cats_to_msc.py, msc_tree.json, category_msc_map.json, README.md MSC 段。
+
+- 2026-12-07 | L188 (Q4续) | Erdos 问题正文补充 | openproblem.space 批量抓取 1,220/1,221 个 Erdos JSON；从 subject_code 精确分配 MSC L1；卡片全文从空标题升级为完整问题陈述。证据: lts-integration-20261203/enrich_erdos.py, erdos_bulk.jsonl, fetch_erdos.py。
+
+- 2026-12-07 | L188 (Q4) | MSC 三级融合分类完成 | 关键词库2,272词(394高区分度,63/63全域)+261中文映射；α/β/γ融合策略；65,770非10m-u卡标记,121,768标签,抽样76%准确率(排空文本后85%)。修改: build_keyword_lib.py, fusion_final.py, zh_msc_map.json, keyword_lib.json; 审计: MSC_AUDIT_REPORT.md, audit_sample.jsonl。
