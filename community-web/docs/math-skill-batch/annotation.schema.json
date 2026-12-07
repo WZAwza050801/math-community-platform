@@ -1,0 +1,602 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Per-problem core-skill annotation 1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "catalogue_version": {
+      "const": "0.3.0"
+    },
+    "catalogue_sha256": {
+      "const": "8a58f2912dba63e272f8a0029a23e2069b3193308f2f95aa039bd799c8d97357"
+    },
+    "canonical_uid": {
+      "$ref": "#/$defs/nonblank"
+    },
+    "statement_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "annotated",
+        "insufficient_input",
+        "source_record"
+      ]
+    },
+    "skill_matches": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/skill_match"
+      }
+    },
+    "core_gaps": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/pending_gap"
+          },
+          {
+            "$ref": "#/$defs/proposed_gap"
+          }
+        ]
+      }
+    },
+    "lookup_notes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/lookup_note"
+      }
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/nonblank"
+      },
+      "uniqueItems": true
+    },
+    "blocking_reason": {
+      "$ref": "#/$defs/nonblank"
+    }
+  },
+  "required": [
+    "schema_version",
+    "catalogue_version",
+    "catalogue_sha256",
+    "canonical_uid",
+    "statement_sha256",
+    "status",
+    "skill_matches",
+    "core_gaps",
+    "lookup_notes",
+    "tags"
+  ],
+  "if": {
+    "properties": {
+      "status": {
+        "const": "annotated"
+      }
+    },
+    "required": [
+      "status"
+    ]
+  },
+  "then": {
+    "not": {
+      "required": [
+        "blocking_reason"
+      ]
+    },
+    "anyOf": [
+      {
+        "properties": {
+          "skill_matches": {
+            "contains": {
+              "properties": {
+                "role": {
+                  "const": "statement"
+                }
+              },
+              "required": [
+                "role"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "properties": {
+          "core_gaps": {
+            "minItems": 1
+          }
+        }
+      }
+    ]
+  },
+  "else": {
+    "required": [
+      "blocking_reason"
+    ],
+    "properties": {
+      "skill_matches": {
+        "maxItems": 0
+      },
+      "core_gaps": {
+        "maxItems": 0
+      },
+      "lookup_notes": {
+        "maxItems": 0
+      },
+      "tags": {
+        "maxItems": 0
+      }
+    }
+  },
+  "$defs": {
+    "nonblank": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "maxLength": 64
+    },
+    "skill_id": {
+      "type": "string",
+      "enum": [
+        "additive-number",
+        "affine-varieties",
+        "algebraic-k-theory",
+        "algorithm-analysis",
+        "algorithm-design",
+        "approximation-algorithms",
+        "approximation-theory",
+        "arithmetic-combinatorics",
+        "arithmetic-functions",
+        "astro-dynamics",
+        "asymptotic-inference",
+        "automata-languages",
+        "automorphic-langlands",
+        "banach-principles",
+        "bayes-conditioning",
+        "bayesian-inference",
+        "besov",
+        "bifurcations",
+        "bijections",
+        "bilinear-forms",
+        "bootstrap",
+        "box-packing",
+        "brownian-motion",
+        "cardinality",
+        "categories-functors",
+        "causal-identification",
+        "central-limit",
+        "chain-complexes",
+        "chaotic-dynamics",
+        "characteristics",
+        "choice-zorn",
+        "class-field-theory",
+        "classical-mechanics",
+        "cohomology-products",
+        "commutative-localization",
+        "compact-operators",
+        "complexity-reductions",
+        "computability",
+        "concentration-deviations",
+        "confidence-testing",
+        "conformal-maps",
+        "conic-programming",
+        "connectedness-compactness",
+        "continued-fractions",
+        "continuum-balance",
+        "contour-integrals",
+        "convex-analysis",
+        "convex-geometry",
+        "convex-volume",
+        "convolution",
+        "counting",
+        "covering-spaces",
+        "curvature",
+        "curvature-geometry",
+        "curves-riemann-roch",
+        "cz-method",
+        "de-rham",
+        "decoupling",
+        "derivative",
+        "derived-categories",
+        "derived-functors",
+        "determinants",
+        "difference-equations",
+        "differential-calculus",
+        "dimension-bounds",
+        "direct-method",
+        "directions",
+        "dirichlet-characters",
+        "discrete-geometry",
+        "distribution",
+        "divisors-line-bundles",
+        "duality",
+        "duality-functional",
+        "duality-kkt",
+        "einstein-equations",
+        "elasticity",
+        "electromagnetic-waves",
+        "elementary-diophantine",
+        "elliptic-curves",
+        "elliptic-index",
+        "elliptic-maximum",
+        "elliptic-regularity",
+        "endpoint",
+        "ergodic-theory",
+        "error-correcting-codes",
+        "etale-frobenius",
+        "euler-lagrange",
+        "exact-sequences",
+        "exact-topology",
+        "exponential-sums",
+        "extremal-combinatorics",
+        "factor-polynomials",
+        "feedback-stabilization",
+        "field-extensions",
+        "finite-element",
+        "finite-fields",
+        "finite-spectral",
+        "first-order-optimization",
+        "fluid-scaling",
+        "fol-semantics",
+        "formal-proofs",
+        "forms-stokes",
+        "frequency",
+        "fundamental-group",
+        "galois-cohomology",
+        "galois-theory",
+        "game-equilibria",
+        "gamma-convergence",
+        "generalized-regression",
+        "generating-functions",
+        "geometric-group",
+        "geophysical-flows",
+        "geophysical-inverse",
+        "graph-basics",
+        "graph-coloring",
+        "graph-matching",
+        "graph-shortest",
+        "group-actions",
+        "group-fourier",
+        "group-series",
+        "groups-quotients",
+        "haar",
+        "hausdorff",
+        "heights-descent",
+        "higher-homotopy",
+        "hilbert",
+        "hodge-theory",
+        "holomorphic",
+        "homotopy",
+        "hyperbolic-energy",
+        "ideals-units",
+        "inclusion-exclusion",
+        "incomplete-games",
+        "incompleteness",
+        "incompressible-fluid",
+        "induced-rep",
+        "induction",
+        "infinite-spectral",
+        "information-quantities",
+        "integer-congruences",
+        "integer-programming",
+        "integral-equations",
+        "integral-extensions",
+        "integration",
+        "intersection-theory",
+        "inverse-implicit",
+        "iterative-linear",
+        "ito-calculus",
+        "kakeya",
+        "kakeya-maximal",
+        "knots-surfaces",
+        "laplace-transform",
+        "law-large-numbers",
+        "lie-algebra",
+        "likelihood-estimation",
+        "linear-canonical",
+        "linear-control",
+        "linear-ode",
+        "linear-programming",
+        "linear-regression",
+        "linear-solvers",
+        "linear-systems",
+        "local-fields",
+        "lp",
+        "markov-chains",
+        "markov-decision",
+        "martingales",
+        "mass",
+        "math-finance",
+        "math-history",
+        "math-learning",
+        "matroids",
+        "maximal",
+        "measure",
+        "meromorphic-argument",
+        "metric",
+        "metric-completion",
+        "metric-embeddings",
+        "model-calibration",
+        "modular-forms",
+        "modules-over-rings",
+        "moduli-geometry",
+        "moments-transforms",
+        "monte-carlo",
+        "multilinear",
+        "multiplier",
+        "multivariable-integration",
+        "network-flow",
+        "newton-optimization",
+        "noetherian-dimension",
+        "nonassoc",
+        "nonlinear-fixed-point-pde",
+        "nonparametric",
+        "number-fields",
+        "numerical-eigen",
+        "numerical-errors",
+        "numerical-integration",
+        "numerical-roots",
+        "ode-numerics",
+        "ode-phase",
+        "ode-wellposed",
+        "operator",
+        "operator-algebras",
+        "optics-wave",
+        "optimal-control",
+        "orbital-motion",
+        "ordinals",
+        "oscillatory",
+        "parabolic-evolution",
+        "partitions-combinatorial",
+        "pde-models",
+        "pde-numerics",
+        "periodic-dynamics",
+        "phase-transitions",
+        "pid-modules",
+        "planar-minors",
+        "poincare-duality",
+        "poisson-renewal",
+        "population-models",
+        "poset-counting",
+        "posets-lattices",
+        "potential-theory",
+        "prime-distribution",
+        "probabilistic-method",
+        "probability-spaces",
+        "proof-strategies",
+        "propagation",
+        "quadratic-reciprocity",
+        "quantifiers",
+        "quantum-evolution",
+        "quantum-observables",
+        "quantum-perturbation",
+        "queueing-inventory",
+        "radon-nikodym",
+        "random-variables",
+        "randomized-algorithms",
+        "reaction-diffusion",
+        "real-limits",
+        "rectifiability",
+        "representation",
+        "representations",
+        "residues",
+        "restriction",
+        "riemannian-metric",
+        "rigid-body",
+        "rings-ideals",
+        "scheme-morphisms",
+        "schemes",
+        "semisimple-algebras",
+        "series",
+        "sets-functions",
+        "several-complex",
+        "sheaf-cohomology",
+        "sieve-methods",
+        "singular",
+        "singular-homology",
+        "smooth-manifolds",
+        "sobolev",
+        "sound-completeness",
+        "source-channel-coding",
+        "spacetime-geometry",
+        "special-functions",
+        "spectral-graph",
+        "spectral-sequences",
+        "statistical-ensembles",
+        "statistical-learning",
+        "stochastic-equations",
+        "stochastic-optimization",
+        "strichartz",
+        "summability",
+        "sylow",
+        "symplectic-hamiltonian",
+        "tensor-flat",
+        "tensors",
+        "thermodynamic-potentials",
+        "time-frequency",
+        "time-series",
+        "topological-constructions",
+        "transform",
+        "uniform-convergence",
+        "universal-algebra",
+        "universal-properties",
+        "variation-stieltjes",
+        "vector-bundles",
+        "vector-fields-flows",
+        "vector-linear",
+        "wavelet",
+        "weak-conservation",
+        "weak-topologies",
+        "weak-variational",
+        "weighted",
+        "zeta-dirichlet"
+      ]
+    },
+    "candidate_id": {
+      "type": "string",
+      "enum": [
+        "curve-families-rational-points",
+        "projective-geometry-sections",
+        "smooth-local-representations",
+        "l-packet-labeling",
+        "local-limit-theory"
+      ]
+    },
+    "skill_match": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "skill_id": {
+          "$ref": "#/$defs/skill_id"
+        },
+        "coverage": {
+          "type": "string",
+          "enum": [
+            "direct",
+            "partial"
+          ]
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "statement",
+            "support",
+            "extension"
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "missing_aspect": {
+          "$ref": "#/$defs/nonblank"
+        }
+      },
+      "required": [
+        "skill_id",
+        "coverage",
+        "role",
+        "reason"
+      ],
+      "if": {
+        "properties": {
+          "coverage": {
+            "const": "partial"
+          }
+        },
+        "required": [
+          "coverage"
+        ]
+      },
+      "then": {
+        "required": [
+          "missing_aspect"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "missing_aspect"
+          ]
+        }
+      }
+    },
+    "pending_gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "pending_candidate"
+        },
+        "candidate_id": {
+          "$ref": "#/$defs/candidate_id"
+        },
+        "why_missing": {
+          "$ref": "#/$defs/nonblank"
+        }
+      },
+      "required": [
+        "kind",
+        "candidate_id",
+        "why_missing"
+      ]
+    },
+    "proposed_gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "new_proposal"
+        },
+        "proposal": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/nonblank"
+            },
+            "mastery": {
+              "$ref": "#/$defs/nonblank"
+            },
+            "nearest_skill_ids": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/skill_id"
+              },
+              "minItems": 1,
+              "maxItems": 3,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "name",
+            "mastery",
+            "nearest_skill_ids"
+          ]
+        },
+        "why_missing": {
+          "$ref": "#/$defs/nonblank"
+        }
+      },
+      "required": [
+        "kind",
+        "proposal",
+        "why_missing"
+      ]
+    },
+    "lookup_note": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "needs_definition",
+            "case_detail"
+          ]
+        },
+        "name": {
+          "$ref": "#/$defs/nonblank"
+        },
+        "reason": {
+          "$ref": "#/$defs/nonblank"
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "reason"
+      ]
+    }
+  }
+}

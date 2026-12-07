@@ -1,0 +1,83 @@
+{
+  "baseline_version": "2026-12-07.1",
+  "catalogue_version": "0.3.0",
+  "review_status": "pending",
+  "candidates": [
+    {
+      "id": "curve-families-rational-points",
+      "name": "曲线族的泛纤维与函数域有理点",
+      "outcome": "能从曲线族 C→T 找到 T 的函数域和泛纤维，把截面与泛纤维的有理点对应起来，并辨认底域改变的位置。",
+      "why": "模问题、概形和曲线分别在现有清单中。把「曲线族 → 泛点 → 函数域有理点」完整走通还缺独立的掌握标准。",
+      "near": [
+        "moduli-geometry",
+        "schemes",
+        "curves-riemann-roch"
+      ],
+      "source": {
+        "url": "https://arxiv.org/abs/1001.5008",
+        "locator": "Hain，引言和 Theorem 1"
+      }
+    },
+    {
+      "id": "projective-geometry-sections",
+      "name": "射影嵌入、齐次超曲面与截面",
+      "outcome": "能用齐次方程描述射影超曲面，借射影嵌入和超平面形成截面，分别检查方程次数、交的维数和光滑性。",
+      "why": "仿射簇与概形光滑性都有节点。两个样例都需要连接射影空间、齐次方程和超平面截面。",
+      "near": [
+        "affine-varieties",
+        "scheme-morphisms",
+        "divisors-line-bundles"
+      ],
+      "source": {
+        "url": "https://arxiv.org/pdf/math/0204002#page=11",
+        "locator": "Poonen §3.5–§4"
+      }
+    },
+    {
+      "id": "smooth-local-representations",
+      "name": "p 进群的光滑可容许表示与 Whittaker 模型",
+      "outcome": "能解释局部域上的群表示何谓光滑和可容许，读出从幺幂子群角色定义 Whittaker 模型的方式。",
+      "why": "局部域已覆盖。抽象酉表示和有限群特征标各有用途，在这两道题里还要读 p 进群的表示类别与泛性条件。",
+      "near": [
+        "local-fields",
+        "representation",
+        "representations",
+        "automorphic-langlands"
+      ],
+      "source": {
+        "url": "https://arxiv.org/pdf/0805.2731#page=1",
+        "locator": "Gan–Takeda，引言与 Main Theorem"
+      }
+    },
+    {
+      "id": "l-packet-labeling",
+      "name": "L 包、参数中心化子分支群与包内标记",
+      "outcome": "能从局部对应取给定参数的原像，说明怎样构造参数中心化子的分支群，并区分包的基数公式与包内自然编号。",
+      "why": "现有 Langlands 核心点提供对应的整体框架。两条 Sp₄ 题分别考验「知道数量」与「构造标记」这两种读题能力。",
+      "near": [
+        "automorphic-langlands",
+        "duality",
+        "groups-quotients"
+      ],
+      "source": {
+        "url": "https://arxiv.org/abs/0805.2731",
+        "locator": "Gan–Takeda，Main Theorem 与包内参数化讨论"
+      }
+    },
+    {
+      "id": "local-limit-theory",
+      "name": "局部极限定理与局部尺度概率",
+      "outcome": "能区别尺度化分布的弱收敛与固定窗口、点概率或紧支撑测试函数的局部渐近，并解释局部归一化。",
+      "why": "中心极限定理能提供尺度和弱收敛的参照。样例的目标是局部质量的一阶渐近，需要独立掌握这一差别。",
+      "near": [
+        "central-limit",
+        "moments-transforms",
+        "markov-chains"
+      ],
+      "source": {
+        "url": "https://arxiv.org/abs/1205.3399",
+        "locator": "Varjú，Theorem 2"
+      }
+    }
+  ]
+}

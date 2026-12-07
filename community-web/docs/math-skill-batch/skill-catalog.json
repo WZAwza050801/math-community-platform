@@ -1,0 +1,1776 @@
+{
+  "version": "0.3.0",
+  "upstream": {
+    "baseline": "2026-12-07.1",
+    "core_version": "0.2.0",
+    "site_source_sha256": "c7bcb173fe77298d070c2a4e5e51ff114dde7f2eef81ba6cf2fa9e52c4e0052b",
+    "core_source_sha256": "fb0c4ca24b26f38c95e49adaee5df965d3ee4aecb32981c854d0c0cd0e5a30b2"
+  },
+  "domains": {
+    "logical": "基础、逻辑与数学活动",
+    "discrete": "离散数学与计算",
+    "algebra": "代数、表示与同调",
+    "arithmetic": "数论、算术几何与代数几何",
+    "core-analysis": "分析、测度及函数空间",
+    "harmonic": "调和分析",
+    "equations": "微分方程、动力系统与控制",
+    "geometry": "几何与拓扑",
+    "random": "概率与统计",
+    "optimization": "数值分析、优化与经济数学",
+    "applied": "数学物理与自然科学"
+  },
+  "skills": [
+    {
+      "id": "additive-number",
+      "name": "加性数论的频率方法",
+      "outcome": "能用指数和或生成关系写出表示次数，说明圆法中主弧与小弧的分工。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "affine-varieties",
+      "name": "仿射簇与零点定理",
+      "outcome": "能在多项式方程的零点集与根理想之间切换，并指出代数闭底域的作用。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "algebraic-k-theory",
+      "name": "投射模与代数 K 理论",
+      "outcome": "能用 Grothendieck 群登记投射模的稳定关系，读懂基本的 K₀ 构造。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "algorithm-analysis",
+      "name": "算法正确性与渐近复杂度",
+      "outcome": "能用不变量或递归证明正确性，并从规模参数写出时间界。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "algorithm-design",
+      "name": "分治、动态规划与贪心",
+      "outcome": "能写出子问题状态和转移，区分递归拆解与需要交换论证的贪心策略。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "approximation-algorithms",
+      "name": "近似算法与性能保证",
+      "outcome": "能写清近似比，并用松弛、舍入或构造分析解的质量。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "approximation-theory",
+      "name": "多项式逼近与误差",
+      "outcome": "能选用一致逼近、Chebyshev 展开或插值，并解释误差由何种光滑性控制。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "arithmetic-combinatorics",
+      "name": "加性组合中的和集与结构",
+      "outcome": "能用加倍常数或加性能量表述结构性问题，并读懂基本的结构—随机性量化。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "arithmetic-functions",
+      "name": "算术函数与 Möbius 反演",
+      "outcome": "能用乘法函数、Dirichlet 卷积和反演转化因子和式。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "astro-dynamics",
+      "name": "天体平衡与宇宙学尺度",
+      "outcome": "能区分引力束缚、物质支撑与宇宙膨胀模型中的主要尺度和假设。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "asymptotic-inference",
+      "name": "估计量的相合性与渐近正态",
+      "outcome": "能检查大样本误差分析需用的收敛条件，并以 Delta 方法变换极限。",
+      "domain_id": "random"
+    },
+    {
+      "id": "automata-languages",
+      "name": "自动机、文法与语言",
+      "outcome": "能在常见模型之间转换表示，并用语言性质区分其表达能力。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "automorphic-langlands",
+      "name": "自守表示与 Langlands 参数",
+      "outcome": "能区分局部表示、参数和整体自守对象，读懂对应所比较的基本不变量。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "banach-principles",
+      "name": "Banach 空间与有界性原理",
+      "outcome": "能检验完备性条件，并选用开映射、闭图或一致有界原理。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "bayes-conditioning",
+      "name": "条件概率、Bayes 公式与条件期望",
+      "outcome": "能从联合模型写出后验或条件期望，使用塔式法则传递信息。",
+      "domain_id": "random"
+    },
+    {
+      "id": "bayesian-inference",
+      "name": "先验、后验与预测",
+      "outcome": "能从先验与似然得到后验，说明后验预测与估计不确定性的关系。",
+      "domain_id": "random"
+    },
+    {
+      "id": "besov",
+      "name": "按频率刻画光滑性",
+      "outcome": "能读懂 Besov 范数中空间积分指数、尺度求和指数与光滑度分别控制什么。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "bifurcations",
+      "name": "分岔与局部正规形",
+      "outcome": "能从参数变化辨认鞍结或 Hopf 等典型分岔，说明准稳态何时失稳。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "bijections",
+      "name": "双射证明与双计数",
+      "outcome": "能找出两个对象族之间的双射，或从两种方式计算同一个集合。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "bilinear-forms",
+      "name": "双线性型、二次型与合同",
+      "outcome": "能用矩阵判定二次型正定性，区分相似变换和合同变换。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "bootstrap",
+      "name": "Bootstrap 与再抽样",
+      "outcome": "能按样本设计构造再抽样方案，并说明所估计的是哪一个统计量的采样分布。",
+      "domain_id": "random"
+    },
+    {
+      "id": "box-packing",
+      "name": "盒维数与填充维数",
+      "outcome": "能计算基础覆盖数，并区分盒维数与对可数覆盖优化后得到的填充维数。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "brownian-motion",
+      "name": "Brownian 运动与样本路径",
+      "outcome": "能从增量和连续性刻画 Brownian 运动，解释尺度、反射或击中时间。",
+      "domain_id": "random"
+    },
+    {
+      "id": "cardinality",
+      "name": "基数与可数性",
+      "outcome": "能用单射和双射比较集合大小，并实施对角线论证。",
+      "domain_id": "logical"
+    },
+    {
+      "id": "categories-functors",
+      "name": "范畴、函子与自然变换",
+      "outcome": "能把对象、态射和函子画成交换图，并检验一个变换的自然性。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "causal-identification",
+      "name": "因果图、混杂与识别",
+      "outcome": "能用干预或反事实说明目标量，检查从观测数据识别所需的假设。",
+      "domain_id": "random"
+    },
+    {
+      "id": "central-limit",
+      "name": "中心极限定理与正态近似",
+      "outcome": "能写出正确中心化和缩放，判断用正态近似需要检查的条件。",
+      "domain_id": "random"
+    },
+    {
+      "id": "chain-complexes",
+      "name": "链复形、同伦与同调",
+      "outcome": "能验证微分平方为零，计算小链复形的同调并辨认链同伦。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "chaotic-dynamics",
+      "name": "混沌、符号动力学与熵",
+      "outcome": "能通过迭代或符号编码描述复杂轨道，并辨认敏感性和熵的含义。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "characteristics",
+      "name": "一阶方程与特征线",
+      "outcome": "能沿特征曲线化简输运方程，判断交叉和间断何时出现。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "choice-zorn",
+      "name": "选择公理与 Zorn 引理",
+      "outcome": "能构造适合应用 Zorn 引理的偏序，验证链具有上界。",
+      "domain_id": "logical"
+    },
+    {
+      "id": "class-field-theory",
+      "name": "局部整体互反与类域论",
+      "outcome": "能识别 Abel 扩张中的互反映射对象，并区分局部域与 idele 层面的表述。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "classical-mechanics",
+      "name": "Lagrange 与 Hamilton 力学",
+      "outcome": "能从广义坐标和约束建立动力学模型，利用对称性或守恒量简化求解。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "cohomology-products",
+      "name": "上同调与杯积",
+      "outcome": "能比较链、上链与对偶关系，并用上同调乘积区别空间。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "commutative-localization",
+      "name": "交换环局部化与局部性质",
+      "outcome": "能在给定素理想附近局部化环或模，检验性质是否能局部判断。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "compact-operators",
+      "name": "紧算子与 Fredholm 方法",
+      "outcome": "能用秩截断或紧性判据判断紧算子，解释 Fredholm 替代的适用性。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "complexity-reductions",
+      "name": "归约与复杂度类",
+      "outcome": "能构造多项式时间归约，区分归约方向及 NP 完全性所需的两步。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "computability",
+      "name": "可计算性与不可判定性",
+      "outcome": "能用机器模型定义可判定性，并用一种不可判定问题归约到另一问题。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "concentration-deviations",
+      "name": "集中不等式与大偏差",
+      "outcome": "能给出矩方法或有界差的尾界，并解释指数率与普通极限的区别。",
+      "domain_id": "random"
+    },
+    {
+      "id": "confidence-testing",
+      "name": "置信区间与假设检验",
+      "outcome": "能计算简单区间和检验规则，分清覆盖率、第一类错误与统计功效。",
+      "domain_id": "random"
+    },
+    {
+      "id": "conformal-maps",
+      "name": "共形映射和正规族",
+      "outcome": "能构造常见共形变换，并说明正规族与 Riemann 映射定理的关系。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "conic-programming",
+      "name": "锥规划、二阶锥与半定规划",
+      "outcome": "能识别可用的锥约束，并把典型不等式转写成锥规划形式。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "connectedness-compactness",
+      "name": "拓扑连通性与紧性",
+      "outcome": "能区分连通和道路连通，判断紧性在映射、积和局部构造中的传递。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "continued-fractions",
+      "name": "连分数与有理逼近",
+      "outcome": "能计算收敛分数，并用分母与误差之间的关系解释逼近性质。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "continuum-balance",
+      "name": "连续介质的守恒与本构",
+      "outcome": "能把质量、动量或能量的积分平衡转为局部方程，指出本构闭合在哪里。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "contour-integrals",
+      "name": "复积分与 Cauchy 公式",
+      "outcome": "能选取合适围道并用 Cauchy 定理、积分公式或估计控制函数。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "convex-analysis",
+      "name": "凸集、凸函数与次梯度",
+      "outcome": "能检验凸性，并用支撑不等式或次梯度描述最优性。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "convex-geometry",
+      "name": "凸包、支撑函数与凸体对偶",
+      "outcome": "能从极点或半空间描述凸体，并用支撑函数计算方向上的宽度。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "convex-volume",
+      "name": "混合体积与 Brunn–Minkowski 不等式",
+      "outcome": "能用 Minkowski 和描述凸体运算，并解释体积幂次的凹性和典型等号。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "convolution",
+      "name": "卷积与近似恒等",
+      "outcome": "能计算基础卷积，判断核是否近似恒等，并用 Young 不等式控制范数。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "counting",
+      "name": "基本计数与鸽巢原理",
+      "outcome": "能用分情形、乘法和鸽巢原理证明基本的计数或存在性结论。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "covering-spaces",
+      "name": "覆叠空间与路径提升",
+      "outcome": "能识别覆叠及其变换群，用路径提升或对应定理描述分类。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "curvature",
+      "name": "曲率与曲面 Fourier 衰减",
+      "outcome": "能解释曲面的切法向与曲率，判断曲面测度的 Fourier 变换为何会随频率衰减。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "curvature-geometry",
+      "name": "曲率及比较几何",
+      "outcome": "能区分截面、Ricci 与标量曲率，解释典型曲率界约束的几何量。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "curves-riemann-roch",
+      "name": "代数曲线与 Riemann–Roch",
+      "outcome": "能在曲线上用除子次数和亏格估计截面空间，区分有理函数与正则截面。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "cz-method",
+      "name": "Calderón–Zygmund 分解",
+      "outcome": "能按阈值把函数拆成好坏两部分，并解释零平均怎样改善远场估计。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "de-rham",
+      "name": "de Rham 上同调",
+      "outcome": "能区分闭形式与恰当形式，用基本例子解释微分形式如何反映拓扑信息。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "decoupling",
+      "name": "波包分解与 ℓ² 解耦",
+      "outcome": "能辨认曲面的频帽、对应的空间波包，并读出解耦不等式中的平方和和尺度损失。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "derivative",
+      "name": "多元微分与局部线性化",
+      "outcome": "能对一个参数映射算 Jacobian，对相位求 Hessian，并解释各自的几何作用。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "derived-categories",
+      "name": "拟同构与导出范畴",
+      "outcome": "能辨认何时必须把拟同构变成同构，并解释导出函子的适用语境。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "derived-functors",
+      "name": "分解、导出函子与 Ext/Tor",
+      "outcome": "能用投射或内射分解计算基本的 Ext/Tor，解释正合性失效如何被记录。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "determinants",
+      "name": "行列式与外代数解释",
+      "outcome": "能计算行列式，并解释它为何衡量有向体积伸缩。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "difference-equations",
+      "name": "差分方程与离散迭代",
+      "outcome": "能从递推写出迭代映射，比较固定点、稳定性与连续系统离散化的效果。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "differential-calculus",
+      "name": "一元微分与 Taylor 估计",
+      "outcome": "能用均值定理、Taylor 展开及余项估计控制局部误差。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "dimension-bounds",
+      "name": "用测度估计维数",
+      "outcome": "能区分 Frostman 上界、Ahlfors 双边正则和能量有限各自能提供的维数信息。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "direct-method",
+      "name": "变分直接法与低半连续性",
+      "outcome": "能把极小化问题拆成有界性、紧性和下半连续性三个可核查步骤。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "directions",
+      "name": "空间方向与截线测量",
+      "outcome": "能用球面参数化方向，区分方向集的面积与直线上截集的长度。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "dirichlet-characters",
+      "name": "Dirichlet 特征标与算术级数",
+      "outcome": "能用特征标正交性提取指定剩余类，解释相应 L 函数在证明中的用途。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "discrete-geometry",
+      "name": "格点、多面体与离散几何",
+      "outcome": "能用格点、面结构或凸包约束一个离散构形的计数和容许性。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "distribution",
+      "name": "测试函数与缓增分布",
+      "outcome": "能用测试函数解释广义函数、弱导数与频域中的分布操作。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "divisors-line-bundles",
+      "name": "除子、线丛与 Picard 群",
+      "outcome": "能在曲线或正规簇的样例中转写除子、局部定义方程与线丛。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "duality",
+      "name": "特征标与 Pontryagin 对偶",
+      "outcome": "能算典型阿贝尔群的特征标，并解释对偶群与双重对偶的构造。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "duality-functional",
+      "name": "Hahn–Banach、对偶与凸分离",
+      "outcome": "能延拓连续线性泛函，判断分离超平面的使用条件。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "duality-kkt",
+      "name": "Lagrange 对偶、KKT 与敏感性",
+      "outcome": "能构造对偶问题，检查约束资格并解释乘子作为敏感性的条件。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "einstein-equations",
+      "name": "Einstein 方程与引力模型",
+      "outcome": "能解释曲率张量和应力能量张量所处的两侧，并读懂典型对称性约化。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "elasticity",
+      "name": "弹性体的应变、应力与能量",
+      "outcome": "能从位移构造应变，辨认本构关系、平衡条件和边界类型。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "electromagnetic-waves",
+      "name": "Maxwell 方程、电磁波与边界",
+      "outcome": "能从电荷电流或边界条件写 Maxwell 模型，识别相应传播和守恒量。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "elementary-diophantine",
+      "name": "丢番图方程的局部障碍",
+      "outcome": "能用同余、分解或无限递降排除一个局部或整数解的可能性。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "elliptic-curves",
+      "name": "椭圆曲线群律与约化",
+      "outcome": "能在 Weierstrass 模型上理解群律，区分好约化、坏约化以及底域的作用。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "elliptic-index",
+      "name": "椭圆算子与 Fredholm 指标",
+      "outcome": "能辨认主符号椭圆性，并用核与余核的维数解释指标为何对连续变形稳定。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "elliptic-maximum",
+      "name": "椭圆方程的最大值与比较",
+      "outcome": "能用边界极值或屏障判断唯一性与比较结论，注明符号条件。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "elliptic-regularity",
+      "name": "椭圆正则性与局部估计",
+      "outcome": "能区分整体和内部正则性，读懂源项、边界和系数如何影响估计。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "endpoint",
+      "name": "Hardy 与 BMO 端点空间",
+      "outcome": "能解释小指数 Hardy 空间与 BMO 为何出现在端点问题，辨认常见刻画。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "ergodic-theory",
+      "name": "保测动力系统与遍历平均",
+      "outcome": "能区分不变测度、遍历性和混合，解释时间平均何时代表空间平均。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "error-correcting-codes",
+      "name": "线性码、距离与纠错",
+      "outcome": "能从生成矩阵和校验矩阵识别码，利用最小距离判断纠错能力。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "etale-frobenius",
+      "name": "Étale 上同调与 Frobenius",
+      "outcome": "能辨认有限域上的 Frobenius 作用，解释点计数和上同调迹公式的联系。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "euler-lagrange",
+      "name": "第一变分与 Euler–Lagrange 方程",
+      "outcome": "能从给定泛函计算第一变分，写出内点方程和自然边界条件。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "exact-sequences",
+      "name": "正合列与基本图追踪",
+      "outcome": "能用核像检验正合，并沿交换图证明一个短正合列相关结论。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "exact-topology",
+      "name": "拓扑长正合列与 Mayer–Vietoris",
+      "outcome": "能用对偶空间、对空间或分块覆盖的长正合列计算几何不变量。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "exponential-sums",
+      "name": "指数和与数论消去",
+      "outcome": "能为均匀分布或算术计数构造指数和，并解释消去怎样给出误差界。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "extremal-combinatorics",
+      "name": "极值组合与 Ramsey 型结论",
+      "outcome": "能识别禁止结构和极值目标，以计数或构造给出可比的界。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "factor-polynomials",
+      "name": "整除、唯一分解与多项式",
+      "outcome": "能比较欧几里得整环、主理想整环和唯一分解整环，并用多项式判据判断不可约。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "feedback-stabilization",
+      "name": "反馈设计与闭环稳定",
+      "outcome": "能判断闭环极点或 Lyapunov 条件，解释反馈与状态估计的分工。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "field-extensions",
+      "name": "域扩张与代数元素",
+      "outcome": "能由最小多项式、生成元和塔式公式求扩张次数。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "finite-element",
+      "name": "有限元与 Galerkin 近似",
+      "outcome": "能由弱形式选取有限维试验空间，解释网格、插值与误差估计。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "finite-fields",
+      "name": "有限域及 Frobenius",
+      "outcome": "能构造有限域并用 Frobenius 说明子域、共轭和元素个数。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "finite-spectral",
+      "name": "有限维谱分解与 SVD",
+      "outcome": "能分辨正规矩阵谱分解与一般矩阵奇异值分解，并完成小例计算。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "first-order-optimization",
+      "name": "一阶、近端与加速方法",
+      "outcome": "能依据目标光滑性和约束选用梯度、投影或近端更新，并读懂收敛速率。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "fluid-scaling",
+      "name": "流体尺度分析与边界层",
+      "outcome": "能用无量纲数比较惯性与黏性，解释边界层尺度怎样产生。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "fol-semantics",
+      "name": "一阶语言、结构与满足",
+      "outcome": "能给公式指定变量赋值和解释，判断句子在一个结构中是否成立。",
+      "domain_id": "logical"
+    },
+    {
+      "id": "formal-proofs",
+      "name": "形式证明与类型化命题",
+      "outcome": "能把一个小命题写成形式陈述，读懂假设、目标与证明对象。",
+      "domain_id": "logical"
+    },
+    {
+      "id": "forms-stokes",
+      "name": "微分形式、外微分与 Stokes",
+      "outcome": "能计算拉回和外微分，用 Stokes 将区域积分换成边界积分。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "frequency",
+      "name": "二进频率分解与平方函数",
+      "outcome": "能画出频率分块，写出平方函数，并用它组织不同尺度上的估计。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "fundamental-group",
+      "name": "基本群与 van Kampen",
+      "outcome": "能从路径同伦定义基本群，并通过覆盖分解写出一个空间的基本群呈示。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "galois-cohomology",
+      "name": "Galois 作用与上同调",
+      "outcome": "能从 Galois 模写出低次上链，理解下降障碍或分类的信息。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "galois-theory",
+      "name": "Galois 对应与可解性",
+      "outcome": "能在中间域与子群之间转换条件，并判断典型多项式的对称性。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "game-equilibria",
+      "name": "零和博弈与 Nash 均衡",
+      "outcome": "能写策略和收益，计算小型均衡并区分极小极大与一般最佳反应。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "gamma-convergence",
+      "name": "Γ 收敛与变分极限",
+      "outcome": "能区分下界和恢复序列两个要求，并解释极小化解在极限中的传递。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "generalized-regression",
+      "name": "广义线性模型与分类",
+      "outcome": "能选择用于计数或分类的响应模型、连接函数和适当评估方式。",
+      "domain_id": "random"
+    },
+    {
+      "id": "generating-functions",
+      "name": "生成函数与计数递推",
+      "outcome": "能把递推或组合构造译成幂级数，再提取所需系数。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "geometric-group",
+      "name": "Cayley 图、字度量与粗几何",
+      "outcome": "能从生成集给出 Cayley 图和字度量，判断哪些大型性质经拟等距保留。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "geophysical-flows",
+      "name": "旋转流体与地球流体尺度",
+      "outcome": "能识别 Coriolis 项、分层和浮力，写出一个地球流体现象的主导平衡。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "geophysical-inverse",
+      "name": "地球物理波与反演",
+      "outcome": "能连接地下介质、传播信号和观测数据，指出反演的非唯一性及可辨识量。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "graph-basics",
+      "name": "图的连通、树与遍历",
+      "outcome": "能用路径、割点和生成树解释连通性，并读懂基本的图遍历。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "graph-coloring",
+      "name": "图着色与色数界",
+      "outcome": "能构造着色，并用团、度数或贪心次序估计色数。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "graph-matching",
+      "name": "匹配、覆盖与 Hall 条件",
+      "outcome": "能把约束排布译成二分图匹配，并用 Hall 条件判断指定一侧的顶点能否全部匹配。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "graph-shortest",
+      "name": "图的最短路算法",
+      "outcome": "能依据边权假设选择算法，并用松弛或路径不变量证明正确性。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "group-actions",
+      "name": "群作用、轨道与稳定子",
+      "outcome": "能从作用计算轨道和稳定子，并选用它们解释计数或分类。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "group-fourier",
+      "name": "抽象 Fourier 变换与反演",
+      "outcome": "能在局部紧阿贝尔群上写出 Fourier 变换，指出 Haar 归一化在反演中的作用。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "group-series",
+      "name": "群列与扩张",
+      "outcome": "能辨认正规列、可解性及扩张中的核和商，并举出半直积例子。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "groups-quotients",
+      "name": "群、子群与商群",
+      "outcome": "能用陪集和正规性构造商群，应用同构定理组织群同态。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "haar",
+      "name": "局部紧群与 Haar 积分",
+      "outcome": "能解释群平移不变测度及左、右 Haar 测度在群积分中的作用。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "hausdorff",
+      "name": "Hausdorff 测度与维数",
+      "outcome": "能用小尺度覆盖写出 Hausdorff 测度，并用临界指数解释集合的 Hausdorff 维数。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "heights-descent",
+      "name": "高度、Selmer 群与下降",
+      "outcome": "能说明高度或下降怎样约束有理点，并读懂局部可解条件进入上界的方式。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "higher-homotopy",
+      "name": "高阶同伦和纤维化长正合列",
+      "outcome": "能读懂高阶同伦群、纤维和底空间之间的长正合序列。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "hilbert",
+      "name": "内积、正交与投影",
+      "outcome": "能用内积检验正交，计算简单投影，并读懂正交展开的系数。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "hodge-theory",
+      "name": "Hodge 分解与调和形式",
+      "outcome": "能区分恰当和调和形式，解释紧性条件下拓扑类为什么可用调和代表。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "holomorphic",
+      "name": "复可微性、解析性与幂级数",
+      "outcome": "能用基本判据检验全纯性，在局部写出收敛展开。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "homotopy",
+      "name": "同伦、形变收缩与同伦等价",
+      "outcome": "能构造基本同伦或形变收缩，并区分同胚与同伦等价。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "hyperbolic-energy",
+      "name": "波方程、双曲能量与传播",
+      "outcome": "能构造基本能量，解释有限传播速度和边界通量。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "ideals-units",
+      "name": "类群、单位与数的几何",
+      "outcome": "能用理想类与单位说明唯一分解的障碍，并读懂 Minkowski 型有限性论证。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "inclusion-exclusion",
+      "name": "容斥与反演",
+      "outcome": "能按交集修正重复计数，并识别布尔格上的反演关系。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "incomplete-games",
+      "name": "不完全信息与机制设计",
+      "outcome": "能表达类型、信念和激励约束，并读懂拍卖或信号模型的均衡要求。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "incompleteness",
+      "name": "可表示性与不完备性",
+      "outcome": "能说明算术编码、自指和一致性在不完备性结论中的角色。",
+      "domain_id": "logical"
+    },
+    {
+      "id": "incompressible-fluid",
+      "name": "不可压流体与涡量",
+      "outcome": "能读懂 Euler 或 Navier–Stokes 中各项，区分压力约束、耗散和涡量演化。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "induced-rep",
+      "name": "诱导、限制与 Frobenius 互反",
+      "outcome": "能辨认表示在群与子群之间如何改变，并用互反律转化重数问题。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "induction",
+      "name": "归纳法与良基递归",
+      "outcome": "能确定归纳变量、边界与归纳假设，证明递归过程终止。",
+      "domain_id": "logical"
+    },
+    {
+      "id": "infinite-spectral",
+      "name": "有界算子谱与谱定理",
+      "outcome": "能区分特征值与谱，并利用自伴性解释谱分解和函数演算。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "information-quantities",
+      "name": "熵、相对熵与互信息",
+      "outcome": "能从离散分布计算三个量，并解释条件化与信息丢失的关系。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "integer-congruences",
+      "name": "整数同余与中国剩余定理",
+      "outcome": "能用欧几里得算法和同余方程求逆元，并重建多个模数下的解。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "integer-programming",
+      "name": "整数规划、松弛与分支定界",
+      "outcome": "能识别离散决策变量，利用线性松弛提供界并解释分支剪枝。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "integral-equations",
+      "name": "积分算子与积分方程",
+      "outcome": "能从核写出 Fredholm 或 Volterra 方程，并区分可解性与近似计算的问题。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "integral-extensions",
+      "name": "整依赖、正规化与层次",
+      "outcome": "能检验元素的整性，用整闭包及正规化表述代数对象的改良。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "integration",
+      "name": "Lebesgue 积分与换序",
+      "outcome": "能在可积性或控制条件满足时，说明如何交换积分、极限或积分次序。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "intersection-theory",
+      "name": "代数交叉与周环",
+      "outcome": "能计算简单射影例子的交重数，辨认何时需要按有理等价记录周。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "inverse-implicit",
+      "name": "逆函数与隐函数定理",
+      "outcome": "能检验线性化的可逆性，定位局部可解参数和解的依赖关系。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "iterative-linear",
+      "name": "Krylov 子空间与迭代求解",
+      "outcome": "能从残差解释典型迭代法的收敛，判断矩阵结构和预条件如何影响速度。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "ito-calculus",
+      "name": "随机积分与 Itô 公式",
+      "outcome": "能用二次变差计算基本随机微分，并指出与普通链式法则的区别。",
+      "domain_id": "random"
+    },
+    {
+      "id": "kakeya",
+      "name": "Kakeya 集与管束模型",
+      "outcome": "能写出每方向一条线段的条件，并解释如何离散化为细管、方向分离与覆盖重数。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "kakeya-maximal",
+      "name": "Kakeya 极大估计",
+      "outcome": "能从管上的平均写出 Kakeya 极大算子，辨别算子估计与集合维数问题怎样联系。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "knots-surfaces",
+      "name": "低维拓扑、曲面与纽结不变量",
+      "outcome": "能从基本图或分解写出曲面的不变量，区分纽结的图变换和拓扑不变量。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "laplace-transform",
+      "name": "Laplace 变换与响应",
+      "outcome": "能在适当条件下变换微分方程，读出初值、极点与反演中的作用。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "law-large-numbers",
+      "name": "大数定律与样本平均",
+      "outcome": "能检验典型大数定律所需条件，区分几乎必然和依概率收敛。",
+      "domain_id": "random"
+    },
+    {
+      "id": "lie-algebra",
+      "name": "Lie 代数与根空间",
+      "outcome": "能从括号和 Jacobi 恒等式检验 Lie 代数，并读懂简单例子的根空间分解。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "likelihood-estimation",
+      "name": "似然、充分性与点估计",
+      "outcome": "能写出样本似然并构造极大似然或矩估计，讨论可辨识性和充分性。",
+      "domain_id": "random"
+    },
+    {
+      "id": "linear-canonical",
+      "name": "特征结构与标准形",
+      "outcome": "能用特征值、广义特征空间及最小多项式解释对角化和 Jordan 形。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "linear-control",
+      "name": "线性系统的可控性与可观测性",
+      "outcome": "能针对给定状态空间模型，检验输入能否到达状态及输出能否辨识内部状态。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "linear-ode",
+      "name": "线性微分系统与基本解矩阵",
+      "outcome": "能用基本解矩阵处理常系数和受迫线性系统，区分齐次传播与变常数。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "linear-programming",
+      "name": "线性规划与证书",
+      "outcome": "能在标准形和几何图像间转换，构造原始或对偶证书判定最优。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "linear-regression",
+      "name": "线性回归与模型诊断",
+      "outcome": "能用设计矩阵写出回归模型，并检查残差、共线性和推断条件。",
+      "domain_id": "random"
+    },
+    {
+      "id": "linear-solvers",
+      "name": "直接解法与数值线性代数",
+      "outcome": "能为线性系统选消元或分解法，并说明主元与舍入误差的关系。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "linear-systems",
+      "name": "线性方程组与矩阵表示",
+      "outcome": "能用矩阵作换基、消元和秩判断，写出有解条件与解空间。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "local-fields",
+      "name": "赋值、完备化与局部域",
+      "outcome": "能构造 p 进完备化，区分一致化元、赋值环、剩余域以及分歧。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "lp",
+      "name": "Lᵖ 范数与 Hölder 估计",
+      "outcome": "能把积分界写成 Lᵖ 范数，用共轭指数控制函数乘积。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "markov-chains",
+      "name": "Markov 链、平稳性与可逆性",
+      "outcome": "能从转移矩阵分析可达性、递归性和平稳分布，检查细致平衡。",
+      "domain_id": "random"
+    },
+    {
+      "id": "markov-decision",
+      "name": "Markov 决策与动态规划",
+      "outcome": "能写 Bellman 方程，区别状态、策略、转移与长期或折扣报酬。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "martingales",
+      "name": "鞅、停时与收敛",
+      "outcome": "能识别滤过下的鞅，检验可选停止及收敛所需条件。",
+      "domain_id": "random"
+    },
+    {
+      "id": "mass",
+      "name": "测度支撑与球质量",
+      "outcome": "能识别测度的支撑，并用球半径的幂次解读局部质量分布。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "math-finance",
+      "name": "无套利、复制与风险中性定价",
+      "outcome": "能在简单离散模型中建立复制组合，并说明测度改变与定价条件。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "math-history",
+      "name": "数学史资料与证明语境",
+      "outcome": "能比较原始论证与现代重述，标出记号、假设和结论何处改变。",
+      "domain_id": "logical"
+    },
+    {
+      "id": "math-learning",
+      "name": "数学任务、理解与能力评估",
+      "outcome": "能用一道任务区分概念理解、计算熟练度和论证能力，并描述可观察证据。",
+      "domain_id": "logical"
+    },
+    {
+      "id": "matroids",
+      "name": "拟阵、独立性与贪心",
+      "outcome": "能检验独立集交换公理，判断一个带权贪心问题的拟阵结构。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "maximal",
+      "name": "极大函数与弱型控制",
+      "outcome": "能用水平集写出弱型界，并说明覆盖论证怎样控制极大函数。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "measure",
+      "name": "Borel 与 Lebesgue 测度",
+      "outcome": "能分辨指定集合的可测性与测度，并识别长度、面积和体积的适用空间。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "meromorphic-argument",
+      "name": "辐角原理与零点分布",
+      "outcome": "能用绕数、Rouché 定理和参数变化比较区域内的零极点数量。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "metric",
+      "name": "欧氏度量与紧集",
+      "outcome": "能用距离写出球与邻域，并判断常见欧氏集合是否紧。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "metric-completion",
+      "name": "度量完备化与 Lipschitz 映射",
+      "outcome": "能构造简单完备化，判断映射的 Lipschitz 性如何保留距离和收敛。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "metric-embeddings",
+      "name": "度量嵌入与失真",
+      "outcome": "能计算双 Lipschitz 失真，比较同一度量嵌入树、Euclidean 或 Hilbert 类的代价。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "model-calibration",
+      "name": "参数估计、敏感性与模型验证",
+      "outcome": "能从数据说明哪些参数可辨识，区分校准误差与独立数据上的验证。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "modular-forms",
+      "name": "模形式、q 展开与 Hecke 算子",
+      "outcome": "能检验变换律，识别 cusp 与 Hecke 特征，说明 q 展开记录的信息。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "modules-over-rings",
+      "name": "模、子模与生成元",
+      "outcome": "能从环作用建立模结构，用自由、投射与有限生成辨别其性质。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "moduli-geometry",
+      "name": "模问题、变形与叠",
+      "outcome": "能写出参数化对象的函子，说明自同构、切空间和障碍各代表什么。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "moments-transforms",
+      "name": "矩、特征函数与分布收敛",
+      "outcome": "能用矩或特征函数辨认分布，说明何时可由特征函数推出弱收敛。",
+      "domain_id": "random"
+    },
+    {
+      "id": "monte-carlo",
+      "name": "Monte Carlo 积分与方差缩减",
+      "outcome": "能从采样估计积分并计算不确定性，解释重要性采样等方法何时有效。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "multilinear",
+      "name": "横截性与多线性管束",
+      "outcome": "能识别横截管族，并用重数函数描述多线性估计的对象。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "multiplier",
+      "name": "Fourier 乘子与符号估计",
+      "outcome": "能由符号识别频域算子，运用典型条件判断其 Lᵖ 有界性。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "multivariable-integration",
+      "name": "多元换元与 Jacobian",
+      "outcome": "能判断可用的局部坐标变换，并把体积因子带入积分。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "network-flow",
+      "name": "网络流与割",
+      "outcome": "能写残量网络，验证可行流和一个割，并用两者证实最优。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "newton-optimization",
+      "name": "Newton、拟 Newton 与信赖域",
+      "outcome": "能比较三种更新依赖的曲率信息，并判断线搜索和信赖域何时稳定。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "noetherian-dimension",
+      "name": "Noether 条件、维数与正则性",
+      "outcome": "能从素理想链和局部环比较维数、正则性与有限生成条件。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "nonassoc",
+      "name": "非结合代数与恒等式",
+      "outcome": "能辨别结合、交错和 Jordan 型恒等式，各用例子识别运算结构。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "nonlinear-fixed-point-pde",
+      "name": "非线性 PDE 的不动点与延拓",
+      "outcome": "能选择适当范数建立迭代映射，区分局部存在和可延拓判据。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "nonparametric",
+      "name": "非参数估计与带宽",
+      "outcome": "能用核或邻域构造估计，解释带宽对偏差与方差的影响。",
+      "domain_id": "random"
+    },
+    {
+      "id": "number-fields",
+      "name": "数域整数环与理想分解",
+      "outcome": "能辨认整基、范数及判别式，并追踪素理想在扩张中的分裂、惰性或分歧。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "numerical-eigen",
+      "name": "数值特征值与奇异值算法",
+      "outcome": "能说明幂迭代、QR 类方法或低秩近似怎样利用谱结构和收敛判据。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "numerical-errors",
+      "name": "舍入、条件数与稳定性",
+      "outcome": "能分开输入扰动和算法误差，并用条件数与后向误差解释结果可信度。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "numerical-integration",
+      "name": "数值积分、误差估计与自适应",
+      "outcome": "能为给定被积函数选求积规则，并用误差估计决定加密的位置。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "numerical-roots",
+      "name": "非线性求根与误差控制",
+      "outcome": "能实现二分或 Newton 方法，判断收敛范围、停止条件和失败时的改选。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "ode-numerics",
+      "name": "时间步进与数值稳定区域",
+      "outcome": "能比较显式与隐式步进，解释阶数、稳定区和刚性对步长选择的限制。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "ode-phase",
+      "name": "相平面、平衡点与稳定性",
+      "outcome": "能画出二维系统的定性流图，并用线性化和 Lyapunov 函数检验稳定性。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "ode-wellposed",
+      "name": "常微分方程的存在、唯一与延拓",
+      "outcome": "能把初值问题译成积分方程，检验局部存在条件和可延拓条件。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "operator",
+      "name": "算子范数与插值",
+      "outcome": "能识别算子的输入输出空间，判断已知端点估计是否能插值到目标指数。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "operator-algebras",
+      "name": "算子代数与 C* 结构",
+      "outcome": "能从乘法、伴随和范数识别 C* 代数，读懂基本表示及正性。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "optics-wave",
+      "name": "波动光学、衍射和成像",
+      "outcome": "能用干涉、衍射或近似相位描述典型成像问题，并找出适用的尺度条件。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "optimal-control",
+      "name": "最优控制与 Pontryagin 原理",
+      "outcome": "能把目标和约束写成控制问题，并解释状态、伴随和控制间的必要条件。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "orbital-motion",
+      "name": "中心力、轨道与摄动",
+      "outcome": "能从有效位势识别轨道类型，并解释小扰动如何改变守恒模型。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "ordinals",
+      "name": "序数与超限归纳",
+      "outcome": "能比较序类型，指出后继步和极限步分别需要证明什么。",
+      "domain_id": "logical"
+    },
+    {
+      "id": "oscillatory",
+      "name": "振荡积分的衰减方法",
+      "outcome": "能辨认相位、振幅和临界点，判断何时用分部积分、van der Corput 或驻相法。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "parabolic-evolution",
+      "name": "热方程、热核与扩散",
+      "outcome": "能用热核或能量估计描述初值演化，解释平滑效应与最大值控制。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "partitions-combinatorial",
+      "name": "整数分拆与组合分解",
+      "outcome": "能用 Ferrers 图或生成函数比较几类分拆的计数。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "pde-models",
+      "name": "PDE 的类型、条件与定标",
+      "outcome": "能从主部辨认典型椭圆、抛物与双曲模型，指出初边值数据与尺度。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "pde-numerics",
+      "name": "偏微分方程的网格离散",
+      "outcome": "能从方程建立有限差分或有限体积离散，检查一致性、稳定性和守恒。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "periodic-dynamics",
+      "name": "周期轨道与 Poincaré 映射",
+      "outcome": "能用截面构造回归映射，解释固定点和周期轨道稳定性如何转换。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "phase-transitions",
+      "name": "相变、临界点与标度",
+      "outcome": "能用序参量、对称性和临界指数描述相变，识别有限尺度的限制。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "pid-modules",
+      "name": "PID 上模的结构",
+      "outcome": "能用不变因子或初等因子描述有限生成模，并联系有限阿贝尔群分类。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "planar-minors",
+      "name": "平面嵌入与图小关系",
+      "outcome": "能区分平面图、平面嵌入和图小操作，用典型障碍判断平面性。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "poincare-duality",
+      "name": "定向、基本类与 Poincaré 对偶",
+      "outcome": "能由定向识别基本类，并使用帽积理解流形的同调与上同调配对。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "poisson-renewal",
+      "name": "Poisson 过程与更新过程",
+      "outcome": "能比较独立增量和一般更新间隔，解释等待时间、计数及长期更新率。",
+      "domain_id": "random"
+    },
+    {
+      "id": "population-models",
+      "name": "种群模型与反馈稳定性",
+      "outcome": "能从出生、死亡或相互作用写出种群方程，判断平衡及参数改变。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "poset-counting",
+      "name": "偏序上的组合计数",
+      "outcome": "能用可比性、序理想或关联代数组织偏序上的枚举。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "posets-lattices",
+      "name": "偏序、格与布尔代数",
+      "outcome": "能从偏序确定上下确界，判断是否构成格及其分配性质。",
+      "domain_id": "logical"
+    },
+    {
+      "id": "potential-theory",
+      "name": "调和函数、Green 函数与位势",
+      "outcome": "能用调和平均性质与边界数据解释位势或 Green 表示。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "prime-distribution",
+      "name": "素数分布的计数方法",
+      "outcome": "能区分 π(x)、θ(x) 和 ψ(x) 所数对象，理解素数定理的主要渐近量级。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "probabilistic-method",
+      "name": "概率方法与随机构造",
+      "outcome": "能用期望、避坏事件或局部引理证明确定性对象的存在。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "probability-spaces",
+      "name": "概率空间、独立性与乘积模型",
+      "outcome": "能定义事件和概率，检验独立性，并构造支持相应实验的联合模型。",
+      "domain_id": "random"
+    },
+    {
+      "id": "proof-strategies",
+      "name": "直接证明、反证与反例",
+      "outcome": "能选取对应的证明策略，并指出反例否定了哪个假设或结论。",
+      "domain_id": "logical"
+    },
+    {
+      "id": "propagation",
+      "name": "线性色散传播与衰减",
+      "outcome": "能由自由方程的频率符号写出传播算子，说明衰减来自哪类振荡估计。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "quadratic-reciprocity",
+      "name": "二次剩余与互反律",
+      "outcome": "能用 Legendre 符号和互反律判断典型模素数二次同余有无解。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "quantifiers",
+      "name": "命题、谓词与量词",
+      "outcome": "能把自然语言写成带量词的命题，并正确否定嵌套量词。",
+      "domain_id": "logical"
+    },
+    {
+      "id": "quantum-evolution",
+      "name": "量子演化、能级与对称性",
+      "outcome": "能由 Hamilton 算子解释时间演化，利用边界或对称性讨论能级。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "quantum-observables",
+      "name": "量子态、观测量与测量",
+      "outcome": "能用状态、算子及谱写出测量概率，解释对易关系和不确定性的结构。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "quantum-perturbation",
+      "name": "量子微扰与散射",
+      "outcome": "能辨认无扰问题和微扰参数，说明散射或能级修正在计算中如何出现。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "queueing-inventory",
+      "name": "排队、服务与库存模型",
+      "outcome": "能定义到达、服务、容量或补货机制，并解释稳定条件与服务指标。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "radon-nikodym",
+      "name": "绝对连续与 Radon–Nikodym 导数",
+      "outcome": "能区分绝对连续、奇异与一般分解，并读懂密度作为测度导数。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "random-variables",
+      "name": "随机变量、分布与变量变换",
+      "outcome": "能在分布函数、密度和变换后的分布之间转换，辨认连续与离散成分。",
+      "domain_id": "random"
+    },
+    {
+      "id": "randomized-algorithms",
+      "name": "随机算法与误差放大",
+      "outcome": "能区分运行时间随机性与输出错误，计算独立重复的误差界。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "reaction-diffusion",
+      "name": "反应扩散与图案形成",
+      "outcome": "能分辨局部反应和空间扩散，说明均匀稳态何时因空间扰动而失稳。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "real-limits",
+      "name": "实数完备性与极限",
+      "outcome": "能用上确界、Cauchy 性质或子列判据解释实数极限存在。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "rectifiability",
+      "name": "可求长性、面积公式与几何测度",
+      "outcome": "能辨认可求长集，解释 Lipschitz 图、近似切平面和面积公式的关系。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "representation",
+      "name": "酉表示",
+      "outcome": "能把群作用表成酉算子，并说明它保持哪些 Hilbert 空间结构。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "representations",
+      "name": "有限群表示与特征标",
+      "outcome": "能分解一个小群的表示，利用字符正交性判断重数。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "residues",
+      "name": "奇点、留数与围道求积",
+      "outcome": "能辨认孤立奇点并计算留数，用留数定理求给定积分或求和。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "restriction",
+      "name": "Fourier 限制与延拓",
+      "outcome": "能写出限制和延拓的关系，指出限制估计所用的曲面测度、指数和曲率假设。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "riemannian-metric",
+      "name": "Riemann 度量、联络与测地线",
+      "outcome": "能由度量建立兼容联络，读懂测地线方程和长度极值的联系。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "rigid-body",
+      "name": "刚体、惯量与旋转动力学",
+      "outcome": "能在合适坐标中用惯量张量和角动量说明刚体转动。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "rings-ideals",
+      "name": "环、理想与商环",
+      "outcome": "能从同态核识别理想，构造商环，区分素理想与极大理想。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "scheme-morphisms",
+      "name": "概形态射的几何性质",
+      "outcome": "能用样例区别光滑、étale、固有和平坦，并判断它们在基变换下的行为。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "schemes",
+      "name": "概形与结构层",
+      "outcome": "能从环谱和局部化描述仿射概形，在图册上粘合并读懂基本态射。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "semisimple-algebras",
+      "name": "半单代数与简单模",
+      "outcome": "能从简单模与直和分解说明半单性的含义，并读懂矩阵块结构。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "series",
+      "name": "Fourier 级数与求和",
+      "outcome": "能计算典型周期函数的系数，区分部分和与平均和的收敛问题。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "sets-functions",
+      "name": "集合、映射与等价关系",
+      "outcome": "能用像、原像与商集改写陈述，并验证映射在等价类上良定义。",
+      "domain_id": "logical"
+    },
+    {
+      "id": "several-complex",
+      "name": "多复变量的解析性",
+      "outcome": "能辨认多变量全纯条件、奇点延拓和一元情形之间的差异。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "sheaf-cohomology",
+      "name": "层、Čech 方法与上同调",
+      "outcome": "能在简单覆盖上写限制与粘合，并计算或解释基本的上同调障碍。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "sieve-methods",
+      "name": "筛法与筛余估计",
+      "outcome": "能列出筛选对象、局部密度和余项，区分筛上界与真正的渐近公式。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "singular",
+      "name": "奇异积分与相消",
+      "outcome": "能用 Hilbert 变换说明主值、核相消与最大截断各自解决的问题。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "singular-homology",
+      "name": "奇异、单纯和胞腔同调",
+      "outcome": "能为简单空间选用合适的链模型，从边界矩阵计算同调。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "smooth-manifolds",
+      "name": "光滑流形、切映射与浸入",
+      "outcome": "能用坐标图和过渡函数描述流形，并通过微分检验浸入、浸没与嵌入。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "sobolev",
+      "name": "Sobolev 空间与弱导数",
+      "outcome": "能检验简单函数的弱导数与尺度光滑性，联系导数和频域权重的表述。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "sound-completeness",
+      "name": "可靠性、完备性与紧致性",
+      "outcome": "能区分语义蕴涵与形式可证，并用紧致性从有限可满足得到模型。",
+      "domain_id": "logical"
+    },
+    {
+      "id": "source-channel-coding",
+      "name": "信源编码与信道容量",
+      "outcome": "能区分压缩率和传输率，写出各自编码定理的资源与错误条件。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "spacetime-geometry",
+      "name": "时空度量、因果与测地线",
+      "outcome": "能用 Lorentz 度量区分因果类型，解释自由粒子轨道的几何。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "special-functions",
+      "name": "特殊函数、渐近与正交关系",
+      "outcome": "能从定义方程或积分表示识别 Gamma、Bessel 等模型，选取合适渐近。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "spectral-graph",
+      "name": "图谱与扩张性",
+      "outcome": "能从邻接矩阵或 Laplacian 读出连通性，解释谱隙对扩张的控制。",
+      "domain_id": "discrete"
+    },
+    {
+      "id": "spectral-sequences",
+      "name": "过滤复形与谱序列",
+      "outcome": "能从页和微分读到稳定页，指出收敛与扩张问题的不同。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "statistical-ensembles",
+      "name": "统计系综、配分函数与涨落",
+      "outcome": "能由配分函数推出典型期望和响应量，区分几类系综的约束。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "statistical-learning",
+      "name": "泛化、交叉验证与正则化",
+      "outcome": "能区分训练、验证与测试误差，识别复杂度和样本外表现之间的权衡。",
+      "domain_id": "random"
+    },
+    {
+      "id": "stochastic-equations",
+      "name": "随机微分方程与生成元",
+      "outcome": "能从漂移和扩散写出生成元，说明和 Fokker–Planck 方程的联系。",
+      "domain_id": "random"
+    },
+    {
+      "id": "stochastic-optimization",
+      "name": "随机梯度与随机规划",
+      "outcome": "能区分用样本估计目标梯度和在决策中显式表示随机情景。",
+      "domain_id": "optimization"
+    },
+    {
+      "id": "strichartz",
+      "name": "色散方程的时空估计",
+      "outcome": "能区分时间与空间指数，并能读懂齐次和非齐次 Strichartz 估计的输入输出。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "summability",
+      "name": "级数收敛与可和性",
+      "outcome": "能区分通常收敛、条件收敛与常见求和方法，说明何时可交换级数。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "sylow",
+      "name": "Sylow 理论与有限群结构",
+      "outcome": "能利用 Sylow 子群的个数同余和整除条件约束有限群结构。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "symplectic-hamiltonian",
+      "name": "辛形式、Hamilton 流与矩映射",
+      "outcome": "能从辛形式写出 Hamilton 向量场，理解对称性怎样产生矩映射。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "tensor-flat",
+      "name": "张量积、平坦性与基变换",
+      "outcome": "能判断标准模例子的平坦性，理解张量后正合或分歧发生在何处。",
+      "domain_id": "arithmetic"
+    },
+    {
+      "id": "tensors",
+      "name": "张量积、外幂与对称幂",
+      "outcome": "能用泛性质判定多线性映射如何线性化，并解释反对称与对称构造的区别。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "thermodynamic-potentials",
+      "name": "热力学状态与势",
+      "outcome": "能写出能量、熵和自由能关系，判断不同约束下应极值化哪个势。",
+      "domain_id": "applied"
+    },
+    {
+      "id": "time-frequency",
+      "name": "时频局部化",
+      "outcome": "能用时频瓦片说明空间、频率的尺度约束，并读懂这类分解如何组织级数收敛问题。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "time-series",
+      "name": "时间序列与状态空间",
+      "outcome": "能从自相关、平稳性和转移模型区分动态结构，描述滤波和预测的分工。",
+      "domain_id": "random"
+    },
+    {
+      "id": "topological-constructions",
+      "name": "拓扑、积与商拓扑",
+      "outcome": "能从基或子基生成拓扑，并依据泛性质判断积空间、商空间的连续性。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "transform",
+      "name": "Fourier 变换、反演与 Plancherel",
+      "outcome": "能在空间侧与频率侧来回转换，并区分 L¹ 定义、反演条件和 L² 等距性。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "uniform-convergence",
+      "name": "点态、等度与一致收敛",
+      "outcome": "能验证函数列的收敛方式，并判断何时可以传递连续性或积分。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "universal-algebra",
+      "name": "运算签名、恒等式与同余",
+      "outcome": "能为代数结构写出运算和恒等式，并判断同余如何定义商结构。",
+      "domain_id": "logical"
+    },
+    {
+      "id": "universal-properties",
+      "name": "泛性质、极限与伴随",
+      "outcome": "能用唯一分解描述典型泛构造，通过自然双射辨认伴随。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "variation-stieltjes",
+      "name": "有界变差与 Stieltjes 型积分",
+      "outcome": "能检验函数变差，解释通过单调函数或分布函数引入的测度。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "vector-bundles",
+      "name": "向量丛、示性类与拓扑 K 理论",
+      "outcome": "能用过渡函数辨认非平凡向量丛，理解示性类或稳定等价检测的信息。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "vector-fields-flows",
+      "name": "向量场、流与 Lie 括号",
+      "outcome": "能将常微分方程写成流形上的流，并说明 Lie 括号记录的非交换性。",
+      "domain_id": "geometry"
+    },
+    {
+      "id": "vector-linear",
+      "name": "向量空间、基与线性映射",
+      "outcome": "能从生成与独立性选基，并用核、像和维数描述线性映射。",
+      "domain_id": "algebra"
+    },
+    {
+      "id": "wavelet",
+      "name": "小波与多分辨率展开",
+      "outcome": "能用平移和缩放构造小波系，说明不同尺度的系数怎样记录函数特征。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "weak-conservation",
+      "name": "守恒律、激波与熵条件",
+      "outcome": "能从守恒形式写出弱解，检验跃迁条件并解释为何需选取熵解。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "weak-topologies",
+      "name": "弱收敛、弱星与紧性",
+      "outcome": "能区分范数收敛、弱收敛和弱星收敛，辨认何时可取收敛子列。",
+      "domain_id": "core-analysis"
+    },
+    {
+      "id": "weak-variational",
+      "name": "弱解、测试函数与变分法",
+      "outcome": "能把强方程写成积分恒等式，识别边界条件以及弱解所在的函数空间。",
+      "domain_id": "equations"
+    },
+    {
+      "id": "weighted",
+      "name": "加权范数估计",
+      "outcome": "能检验基本权函数的 Aₚ 条件，并解释加权算子界里权类和常数的作用。",
+      "domain_id": "harmonic"
+    },
+    {
+      "id": "zeta-dirichlet",
+      "name": "Dirichlet 级数、Euler 乘积与 L 函数",
+      "outcome": "能在适当收敛区域交换求和与乘积，解释系数、素数和 L 函数的关系。",
+      "domain_id": "arithmetic"
+    }
+  ]
+}
