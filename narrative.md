@@ -1,4 +1,4 @@
-# 数学研究平台的项目方向
+﻿# 数学研究平台的项目方向
 
 > 2026 年 11 月 24 日整理。基于本地代码、数据副本和 9–10 月的项目记录。复工路线是建议，规模数字采用注明日期的历史口径。
 
@@ -38,6 +38,17 @@
 - **可复用的研究结果。** 引用影响力本地结果文件有 27,689 对，27,687 对自动定档，2 对进入这一轮的人工队列。外部手稿对照终版标出 33 对可能等价，已列出需要核查的反转与解决声称。两项产物都能帮人找证据或查错。[步骤日志 S025–S026](open_problem_db/STEP_LOG.md) · [人工查验队列](open_problem_db/MANUAL_REVIEW_QUEUE.md)
 - **第一版导出试样。** 本地有 20 张卡，带改写陈述、书目信息、数学分类、原文链接及论文时点状态。导出由问题卡编号驱动，完整问题档案还要接上统一编号、多篇证据与状态史。公开代码仓与可引用的数据发布是不同里程碑。[导出试样说明](open_problem_db/public_export/README.md) · [代码仓交接](open_problem_db/HANDOVER_2026-09-30.md)
 
+**B/C 级源持续扩充（2026-12-06 第三次更新）。** 在 A 级源录入完成后，继续从 46 个 B 级 + 17 个 C 级专题来源补充数据。DB 问题数从 47,202 增至 ****75,114****（52 源，三轮合计 +27,912）。
+
+本轮新增：Quantavane 391K 问题基准的 57 张家族级卡片（combinatorial optimization 55 子领域）、46 个 B 级源+17 个 C 级源全量索引卡入库（58 张 ext-idx-b/c-*）、C 级首批 26 张问题级卡片（Virtual Knot Theory 13 问 + Commutative Algebra 13 问，基于 PDF 元数据）。
+
+已完成入库存量：ICM Conjectures（2,898）、TCS500（500）、QIQCOP Zoo（240）、SPA 源（AI Science Tracker 23,703 等 5 源 23,848 题）、GitHub 结构化源（TCS500/Theorem Atlas/Cairn Commons/Coragora/openproblem.space 共 4,585 题）、Cat1 PDF 源（Billiards 24/Rational Points 12/COLT 5/MIPLIB 240）等。zbMATH OAI-PMH（523 万）与 OpenAlex（~300 万）保留为 enrichment/查新工具。工作目录 lts-integration-20261203/rich-lib/，进度与原始缓存见 _level_gaps.csv 与 aw3/。
+
+
+**B 级源最终批（2026-12-06）。** 全部 46 个 B 级源处理完成：28 个已入库（含本批 OEIS 1,358 序列猜想卡片 + 9 张剩余源索引卡），12 个为 enrichment 工具/死链/被覆盖，6 个 JS SPA 已缓存 HTML 并生成索引卡。OEIS Conjectures 全量 A-number（1,358 个）已入库。
+
+C 级源起步：9 个高可操作源已全部入库（C01 Smale 18题/C06 FrontierMath 2/C08 Virtual Knot 13/C10 Quantum Info 5/C11 Physics 6/C12 Commutative Algebra 13/C13 AIM Catalog 1,067/C14 ArXivOpenProblems 2/C15 10m-u 5,035），合计 +6,161 张卡片。ArXivOpenProblems 153K 保留为 enrichment 工具。5 个中可操作源（Tao 综述/Kirby/NotSolved/Tianyuan/Awesome AI-Math）和 3 个低可操作源待后续评估。
+
 **最先核验的地方是状态。** 当时的重算脚本遇到解决事件就标 `solved`，其余默认标 `open`。因此，库里的 `open` 表示规则下尚无解决事件。复工样本应让读者区分「论文当时写的是开放问题」「当前状态已核验」和「当前状态待核验」，并能看出结论针对完整问题还是特例。[状态重算脚本](open_problem_db/pilot/recompute_current_status_2026-09-30.py) · [公开导出规则](open_problem_db/public_export/v1_public_view.sql)
 
 ## 复工只设一个里程碑
@@ -53,3 +64,7 @@
 3 条过关后，再用同样的方式做 10 条导师评审样本。遇到错误，优先修会在其他档案里重现的归并、证据或状态问题。扩采、新一轮模型试解、评分、抽卡和社区开发的排期，按这次验收发现的需要再定。导师原先同意的数据集先行路线，以许可核对和可引用样本为发布前置。[导师批复](open_problem_db/MENTOR_DECISION_BRIEF_2026-09-29.md)
 
 下次打开这个目录，先看审过的问题档案有没有增加、研究者能不能沿它查到证据。这个进度直接对应项目想解决的问题。
+
+**C07/C09/C05 收尾（2026-12-06）。** Kirby 低维拓扑 8 章索引卡、Tao 调和分析 16 章猜想卡片、Awesome AI-Solved Math 11 条 AI 证明条目入库。DB 最终状态：****82,686 题 / 76 源 / 0 空标签****（+35,484 vs 起始 47,202）。Tao/OEIS 命名已归一化。
+
+**TCS500/Coragora 去重（2026-12-06）。** TCS500 旧批次 329 条重复标题与新版 1039 合并删重（保留 1,210 条且不损失信息），Coragora 旧批次 37 条完全被 GitHub 端 552 条覆盖。去重后：82,320 题 / 73 源。跨源 URL 重复均为索引卡→原址引用，15 组跨源标题（如 Twin Prime Conjecture）为同一问题多数据库收录，属于预期行为。

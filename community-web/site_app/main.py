@@ -1,4 +1,4 @@
-"""主站入口：健康检查、公开 JSON 和阅读页。"""
+﻿"""主站入口：健康检查、公开 JSON 和阅读页。"""
 
 from __future__ import annotations
 
@@ -461,6 +461,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/help", response_class=HTMLResponse)
     def page_help(request: Request):
         return _page(request, "help.html", {})
+    @app.get("/mathlib-graph", response_class=HTMLResponse)
+    def page_mathlib_graph(request: Request):
+        return _page(request, "mathlib_graph.html", {})
 
     @app.get("/news", response_class=HTMLResponse)
     def page_news(request: Request, period: str = "all", cursor: str | None = None,

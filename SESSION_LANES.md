@@ -9,6 +9,7 @@
 
 | 车道 | 归属 session | 工作目录（写权限范围） | 内容 | 状态 |
 |---|---|---|---|---|
+| GitHub 同步-20261208 | Codex（2026-12-08） | _scratch/github-sync-20261208/ 独立工作树，分支 codex/github-sync-20261208 | 对齐 math-community-platform 的 origin/main 与本地已提交历史。 | 本地整合。原工作区与研究数据保留原状。 |
 | 八万题技能标注交接-20261207 | Codex（2026-12-07） | 新增 `community-web/docs/math-skill-batch/`，登记本行与进度回执。既有题库、技能树与逐题匹配数据只读。 | 按已确认的 20 道样例固化 292 点词表、5 个待审候选、模型提示、JSON 契约、样例和全量统计交接。 | 本地交接完成。20 道真实题号、档案题面摘要与代表卡对账，20 道输出通过 Schema 与输入对账，13 项负例被拒绝。未调用模型、未跑全库、未写题库。 |
 | 20题核心技能重匹配-20261207 | Codex（2026-12-07） | 新增 `math-skill-tree-pilot/skeleton/{sample20-matches.json,sample20.template.html,sample20.html,build_sample20.py}`，仅在 `page.template.html`、`index.html` 增入口，另登记本行与进度回执。292 核心点、旧试标和数据库均只读。 | 对既有 20 道样例做冻结版匹配，单列题目细标签和待核对缺口，突出算术几何与朗兰兹。 | 本地审阅版完成。对账 20 道题面与代表卡，引用 43 个唯一技能。7 题指向 5 个核心候选，另记 5 项查阅释义待补。单文件双视口、分组筛选与回链通过；未跑全库。 |
 | 全站核心技能清单-20261207 | Codex（2026-12-07） | `math-skill-tree-pilot/skeleton/{site-skills.json,build.py,page.template.html,index.html}`、本行及进度总表回执。现有 40 技能、题卡、匹配、标签和数据库只读。 | 按教材和百科编制全站核心点，跨方向去重，输出可搜索的单文件 HTML。 | 本地草案完成。11 个方向、292 个唯一技能、70 条复用链接；原 40 点保留细化路径。双视口离线验收通过，重复与超过 500 点的输入被拒绝。现有两题细标签保留，未跑全库。 |
@@ -623,7 +624,7 @@
 | GLM TEAM / TEAM2 key | L3 本班用量小（300 对复测 glm 判官约 0.1M token）；五刊抽取走千帆不撞 | 团队席位 9/29 已重置 |
 | SiliconFlow key | 空闲 | L1 embedding 已收停；L3 本班未用 |
 | 火山引擎豆包（ark key） | **L3 仲裁小试在用（约 105 对，按量极小额）**；服务器连不上 ark 端点只能本机跑 | 影响力仲裁第三引擎 |
-| node01 | L3 用：DB 写入（已收口）+ l1_dsv4 抽取车道（48 篇五刊批） | 其余车道仍关 |
+| node01 | 空闲（2026-12-05 释放：LTS 集成车道完成 external-C 321 张（含 Small Ramsey v2 修正）、TheoremDB open-fc 坏链修复、external-D 4,114 张（theoremdb 3,461 / deepmind 530 / erdos 123）、external-E 补录 UnsolvedMath 15 张、external-F GEWU 全量刷新（+1,188 新增 & 504 富化，gewu 合计 1,692 全量）、external-G LTS 按口径全量导入（新增 5,209 + 富化 2,285，lefttosolve 合计 7,585），并回填 7,438 张外部题卡标题；DB problems 41,571 / external_card_meta 27,390 / crossref 58，quick_check ok） | 供后续车道使用；本车道已释放 |
 | 本地 bge-m3 模型（2.27GB） | L2 下载于 `external_ingest/staging/bge-m3/` | 共享只读，勿删 |
 | L9 社区首版 | 未占用 GLM / 豆包 / node01 / 生产库 | 只用本机 SQLite 与合成夹具。不并入 `math-open-problem-db` |
 | 社区本地演示 `127.0.0.1:8000` | L108 用户预览：uvicorn PID 7316 | 2026-11-27 启动，独立临时 SQLite 与合成数据，仅本机访问；供网站及微信开发工具预览，停止前请核对进程。 |
@@ -1108,3 +1109,11 @@
 - 2026-12-08（自足性审计）：全库仅 **1,097/12,785（8.6%）** 通过自足性；已建闸门 + 首轮重写 42 条；此前 99.92% 只测格式。
 
 - 2026-12-08（42 条自审）：25/42 用“源文未说明动机”过关，契约需改；每节 120 字符阈值中位数 113，属机械阈值，建议取消。
+
+- 2026-12-07 | L188 (本轮Q3) | P0-P2数据库规范化清理 | P0: 21,843行类别规范化、review_state回填。P1: TCS500/OEIS/openai/Cairn/etc全量lean_statement_text回填，100%覆盖率(70,575/70,606)。P2: 1,443条含Lean代码卡片→reviewed。70,606卡/90源/9,043 xref。证据 lts-integration-20261203/p0_normalize.py, p1_*.py, final_cleanup.py, final_fix.py, rich-lib/README.md。
+
+- 2026-12-07 | L188 (Q4) | MSC 2020 树形分类系统 | card_msc 多标签表建表；68,628/70,606 卡 (97.2%) 已归类到 63 个 MSC L1 领域；158,708 标签（平均 2.31 标签/卡）；Cross-discipline 23,713 卡按文本关键词展开到各领域；external_card_meta 新增 msc_code 列。证据: lts-integration-20261203/assign_msc.py, build_msc_tree.py, parse_msc.py, map_cats_to_msc.py, msc_tree.json, category_msc_map.json, README.md MSC 段。
+
+- 2026-12-07 | L188 (Q4续) | Erdos 问题正文补充 | openproblem.space 批量抓取 1,220/1,221 个 Erdos JSON；从 subject_code 精确分配 MSC L1；卡片全文从空标题升级为完整问题陈述。证据: lts-integration-20261203/enrich_erdos.py, erdos_bulk.jsonl, fetch_erdos.py。
+
+- 2026-12-07 | L188 (Q4) | MSC 三级融合分类完成 | 关键词库2,272词(394高区分度,63/63全域)+261中文映射；α/β/γ融合策略；65,770非10m-u卡标记,121,768标签,抽样76%准确率(排空文本后85%)。修改: build_keyword_lib.py, fusion_final.py, zh_msc_map.json, keyword_lib.json; 审计: MSC_AUDIT_REPORT.md, audit_sample.jsonl。
