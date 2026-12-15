@@ -29,6 +29,7 @@ def test_plain_reply_uses_shared_editor_without_quote(client):
     _login(client)
     discussion = client.get('/discussions/102')
     assert 'href="/discussions/102/reply"' in discussion.text
+    assert '<div class="thread" role="region" aria-label="讨论楼层">' in discussion.text
     page = client.get('/discussions/102/reply')
     assert page.status_code == 200
     assert 'name="excerpt"' not in page.text
@@ -40,7 +41,8 @@ def test_plain_reply_uses_shared_editor_without_quote(client):
     visual = re.search(r'<div\b[^>]*data-editor-visual\b[^>]*>', page.text).group()
     assert 'role="textbox"' in visual and 'aria-multiline="true"' in visual
     assert 'contenteditable="false"' in visual and 'hidden' in visual and 'name=' not in visual
-    assert '可视编辑仅支持纯文本' in page.text and '复杂正文整篇保护' in page.text
+    assert '有限可视编辑支持标题和单层文字格式中的单个文字片段' in page.text
+    assert '公式源码、换行和复杂结构只读' in page.text
     assert page.text.index('/static/editor-source-model.js') < page.text.index('/static/editor-visual.js') < page.text.index('/static/editor-math.js')
     assert 'data-editor-surface="source"' in page.text and 'data-editor-surface="visual"' in page.text
     csrf = re.search(r'name="writeCsrf" value="([^"]+)"', page.text).group(1)
@@ -107,6 +109,25 @@ def test_quoted_reply_shows_origin_and_returns_to_new_floor(client):
     assert '引用后新增的楼层' in client.get(location).text
     replay = client.post('/discussions/102/reply', data=data, follow_redirects=False)
     assert replay.headers['location'] == location
+
+
+def test_quoted_reply_report_uses_session_csrf_and_returns_receipt(client):
+    _login(client)
+    page = client.get('/discussions/102/reply?postNumber=3')
+    write_csrf = re.search(r'name="writeCsrf" value="([^"]+)"', page.text).group(1)
+    report_csrf = re.search(r'name="reportCsrf" value="([^"]+)"', page.text).group(1)
+    assert report_csrf == write_csrf
+    response = client.post('/discussions/102/report', data={
+        'reportCsrf': report_csrf,
+        'intentId': 'quote-report-l184',
+        'postNumber': '3',
+        'ruleCode': 'spam',
+        'note': '引用回复页举报链路回归测试',
+    }, follow_redirects=False)
+    assert response.status_code == 303
+    assert re.fullmatch(r'/account/reports/rep-[a-f0-9]+', response.headers['location'])
+    receipt = client.get(response.headers['location'])
+    assert receipt.status_code == 200 and '举报已受理' in receipt.text
 
 
 def test_quoted_pending_reply_returns_to_private_submissions(client):
