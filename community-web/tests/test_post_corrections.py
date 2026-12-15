@@ -1,11 +1,17 @@
-import sqlite3
 import re
+import shutil
+import sqlite3
+import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from site_app.main import create_app
+
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture
@@ -92,6 +98,51 @@ def test_premoderated_correction_is_private_until_review(client):
     assert client.post(route, headers=staff, json=review).json() == response.json()
 
 
+def test_website_correction_uses_shared_editor_without_attachment_controls(client):
+    login(client, 'lin.an@campus.example')
+    page = client.get('/discussions/102/posts/3/correct')
+    assert page.status_code == 200 and page.headers['cache-control'] == 'private, no-store'
+    assert 'class="hx-shell correction-page"' in page.text
+    assert '/static/redesign.css?v=correction-r1' in page.text
+    assert '/static/editor-workspace.css' in page.text
+    assert '/static/vendor/katex/katex.min.css' in page.text
+    assert 'data-editor-math' in page.text and 'data-editor-workspace' in page.text
+    assert 'data-editor-source' in page.text and 'data-content-preview' in page.text
+    assert 'id="editor-rendered-preview"' in page.text
+    assert 'data-correction-draft' in page.text
+    assert '/static/correction-draft.js?v=correction-r8' in page.text
+    receipt = re.search(r'<div\b[^>]*data-correction-receipt\b[^>]*>', page.text).group()
+    assert 'role="status"' in receipt and 'aria-live="polite"' in receipt
+    assert len(re.findall(r'<textarea\b[^>]*name="sourceMarkdown"', page.text)) == 1
+    source = re.search(r'<textarea\b[^>]*name="sourceMarkdown"[^>]*>', page.text).group()
+    reason = re.search(r'<textarea\b[^>]*name="reason"[^>]*>', page.text).group()
+    assert re.search(r'\brequired\b', source) and 'maxlength="50000"' in source
+    assert re.search(r'\brequired\b', reason) and 'maxlength="500"' in reason
+    visual = re.search(r'<div\b[^>]*data-editor-visual\b[^>]*>', page.text).group()
+    assert 'role="textbox"' in visual and 'aria-multiline="true"' in visual
+    assert 'contenteditable="false"' in visual and 'hidden' in visual and 'name=' not in visual
+    for name in ('writeCsrf', 'expectedVersion', 'intentId'):
+        assert re.search(fr'<input\b[^>]*name="{name}"[^>]*value="[^"]+"', page.text)
+    assert 'href="/discussions/102?postNumber=3#post-3"' in page.text
+    assert 'data-image-upload' not in page.text
+    assert 'name="attachmentId"' not in page.text
+    assert 'file-upload.js' not in page.text
+
+
+def test_correction_draft_node_harness_passes():
+    if shutil.which('node') is None:
+        pytest.skip('node 不在 PATH 中')
+    result = subprocess.run(
+        ['node', '--test', str(ROOT / 'tests' / 'test_correction_draft.cjs')],
+        capture_output=True,
+        text=True,
+        encoding='utf-8',
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert '# fail 0' in result.stdout
+
+
 def test_website_correction_prevents_session_switch_and_preserves_draft(client):
     login(client, 'lin.an@campus.example')
     assert '/discussions/102/posts/3/correct' in client.get('/discussions/102').text
@@ -106,6 +157,15 @@ def test_website_correction_prevents_session_switch_and_preserves_draft(client):
     rejected = client.post('/discussions/102/posts/3/correct', data=data)
     assert rejected.status_code == 403 and '保留的更正 &lt;正文&gt;' in rejected.text
     assert '合成理由' in rejected.text and rejected.headers['cache-control'] == 'private, no-store'
+    assert 'class="hx-shell correction-error-page"' in rejected.text
+    assert 'role="alert"' in rejected.text
+    assert len(re.findall(r'<textarea\b[^>]*readonly', rejected.text)) == 2
+    assert 'method="post"' not in rejected.text
+    assert 'name="writeCsrf"' not in rejected.text
+    assert 'name="expectedVersion"' not in rejected.text
+    assert 'name="intentId"' not in rejected.text
+    assert 'data-editor-workspace' not in rejected.text
+    assert '请复制以下内容' in rejected.text
     login(client, 'lin.an@campus.example')
     new_csrf = re.search(r'name="writeCsrf" value="([^"]+)"', client.get('/discussions/102/posts/3/correct').text).group(1)
     result = client.post('/discussions/102/posts/3/correct', data={**data, 'writeCsrf': new_csrf}, follow_redirects=False)

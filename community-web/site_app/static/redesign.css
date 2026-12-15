@@ -1,11 +1,14 @@
-/* Discussion and reply reading surfaces migrated from the Mathesis layout study. */
+/* Discussion, reply, and correction surfaces migrated from the Mathesis layout study. */
 body.discussion-page,
-body.reply-page {
+body.reply-page,
+body.correction-page,
+body.correction-error-page {
   background: #f2f1ed;
 }
 
 .discussion-shell,
-.reply-shell {
+.reply-shell,
+.correction-shell {
   --rd-page: #f2f1ed;
   --rd-surface: #ffffff;
   --rd-ink: #111420;
@@ -32,34 +35,40 @@ body.reply-page {
 }
 
 .discussion-shell a,
-.reply-shell a {
+.reply-shell a,
+.correction-shell a {
   color: var(--rd-accent-strong);
   text-underline-offset: .18em;
 }
 
 .discussion-shell a:hover,
-.reply-shell a:hover {
+.reply-shell a:hover,
+.correction-shell a:hover {
   color: var(--rd-ink);
 }
 
 .discussion-shell :focus-visible,
-.reply-shell :focus-visible {
+.reply-shell :focus-visible,
+.correction-shell :focus-visible {
   outline: 2px solid var(--rd-accent-strong);
   outline-offset: 2px;
 }
 
 .discussion-shell :is(button, input, select, textarea),
-.reply-shell :is(button, input, select, textarea) {
+.reply-shell :is(button, input, select, textarea),
+.correction-shell :is(button, input, select, textarea) {
   font: inherit;
 }
 
 .discussion-shell :is(button, select, input, textarea),
-.reply-shell :is(button, select, input, textarea) {
+.reply-shell :is(button, select, input, textarea),
+.correction-shell :is(button, select, input, textarea) {
   border-radius: var(--rd-radius-control);
 }
 
 .discussion-shell button,
-.reply-shell button {
+.reply-shell button,
+.correction-shell button {
   min-height: 2.25rem;
   border: 1px solid var(--rd-line-strong);
   border-radius: var(--rd-radius-control);
@@ -71,26 +80,30 @@ body.reply-page {
 }
 
 .discussion-shell button:hover,
-.reply-shell button:hover {
+.reply-shell button:hover,
+.correction-shell button:hover {
   border-color: var(--rd-muted);
   background: var(--rd-fill);
   color: var(--rd-ink);
 }
 
 .discussion-shell button:active,
-.reply-shell button:active {
+.reply-shell button:active,
+.correction-shell button:active {
   transform: translateY(1px);
 }
 
 .discussion-shell :is(input, select, textarea),
-.reply-shell :is(input, select, textarea) {
+.reply-shell :is(input, select, textarea),
+.correction-shell :is(input, select, textarea) {
   border: 1px solid var(--rd-line-strong);
   background: var(--rd-surface);
   color: var(--rd-ink);
 }
 
 .discussion-shell .meta,
-.reply-shell .meta {
+.reply-shell .meta,
+.correction-shell .meta {
   color: var(--rd-muted);
 }
 
@@ -943,6 +956,336 @@ html[data-density="spacious"] .discussion-page .floor-body {
 @media (prefers-reduced-motion: reduce) {
   .discussion-shell *,
   .reply-shell * {
+    scroll-behavior: auto;
+  }
+}
+
+/* Author correction and safe failure copy surfaces. */
+.correction-shell {
+  width: min(100%, 80rem);
+  max-width: 80rem;
+  padding: 1.25rem 1rem 3rem;
+}
+
+.correction-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .5rem;
+  margin: 0 0 .75rem;
+  color: var(--rd-muted);
+  font-size: .8125rem;
+}
+
+.correction-crumb a {
+  color: inherit;
+}
+
+.correction-head,
+.correction-error-head,
+.correction-preserved {
+  border-radius: var(--rd-radius-box);
+  background: var(--rd-surface);
+}
+
+.correction-head,
+.correction-error-head {
+  padding: 1.5rem 1.75rem;
+}
+
+.correction-kicker {
+  margin: 0 0 .4rem;
+  color: var(--rd-muted);
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.correction-head h1,
+.correction-error-head h1 {
+  max-width: 28ch;
+  margin: 0;
+  color: var(--rd-ink);
+  font-family: Georgia, "Times New Roman", "Songti SC", serif;
+  font-size: clamp(1.85rem, 3vw, 2.45rem);
+  line-height: 1.15;
+}
+
+.correction-intro,
+.correction-error-intro {
+  max-width: 68ch;
+  margin: .75rem 0 0;
+  color: var(--rd-muted);
+}
+
+.correction-page .editor-form {
+  margin-top: .75rem;
+  border: 0;
+  border-radius: var(--rd-radius-box);
+  background: var(--rd-surface);
+  padding: 1.5rem 1.75rem;
+}
+
+.correction-page .editor-form > label:not([hidden]),
+.correction-page .editor-workspace [data-editor-source] > label:not([hidden]),
+.correction-reason label,
+.correction-preserved label {
+  color: var(--rd-ink-soft);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.correction-page .editor-form textarea,
+.correction-preserved textarea {
+  padding: .75rem;
+}
+
+.correction-page .editor-math,
+.correction-page .math-keyboard-panel,
+.correction-page .editor-workspace [data-editor-visual],
+.correction-page .content-preview-output {
+  border-color: var(--rd-line-strong);
+  border-radius: var(--rd-radius-control);
+}
+
+.correction-page .editor-math,
+.correction-draft,
+.correction-reason {
+  background: var(--rd-fill);
+}
+
+.correction-page .editor-workspace {
+  padding-top: .25rem;
+}
+
+.correction-page .editor-workspace [data-editor-visual],
+.correction-page .editor-workspace textarea,
+.correction-page .content-preview-output,
+.correction-reason textarea {
+  background: var(--rd-surface);
+  color: var(--rd-ink);
+}
+
+.correction-reason,
+.correction-draft {
+  border: 1px solid var(--rd-line);
+  border-radius: var(--rd-radius-control);
+  padding: 1rem;
+}
+
+.correction-reason h2,
+.correction-draft h2,
+.correction-preserved h2 {
+  margin: 0;
+  color: var(--rd-ink);
+  font-family: Georgia, "Times New Roman", "Songti SC", serif;
+  font-size: 1.05rem;
+}
+
+.correction-reason label {
+  display: grid;
+  gap: .35rem;
+  margin-top: .75rem;
+}
+
+.correction-reason textarea {
+  min-height: 7rem;
+  resize: vertical;
+  line-height: 1.65;
+}
+
+.correction-reason .meta,
+.correction-draft > .meta,
+.correction-preserved-head .meta {
+  margin: .5rem 0 0;
+}
+
+.correction-draft-actions,
+.correction-receipt {
+  margin-top: .75rem;
+  border-top: 1px solid var(--rd-line);
+  padding-top: .75rem;
+}
+
+.correction-draft-actions p,
+.correction-receipt p {
+  margin: 0 0 .5rem;
+}
+
+.correction-draft-actions button + button {
+  margin-left: .35rem;
+}
+
+.correction-page .editor-form .editor-submit {
+  border-top-color: var(--rd-line);
+}
+
+.correction-page .editor-submit button {
+  border-color: var(--rd-accent-strong);
+  background: var(--rd-accent-strong);
+  color: var(--rd-on-accent);
+  font-weight: 600;
+}
+
+.correction-page .editor-submit button:hover {
+  background: var(--rd-ink);
+  color: var(--rd-surface);
+}
+
+.correction-error-shell {
+  width: min(100%, 64rem);
+  max-width: 64rem;
+}
+
+.correction-error-message {
+  max-width: 68ch;
+  margin: 1rem 0 0;
+  border-left: 3px solid var(--rd-danger);
+  background: color-mix(in srgb, var(--rd-danger) 8%, transparent);
+  color: var(--rd-danger);
+  padding: .75rem 1rem;
+}
+
+.correction-preserved {
+  display: grid;
+  gap: 1rem;
+  margin-top: .75rem;
+  padding: 1.5rem 1.75rem;
+}
+
+.correction-preserved label {
+  display: grid;
+  gap: .35rem;
+}
+
+.correction-preserved textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  background: var(--rd-fill);
+  color: var(--rd-ink);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: .875rem;
+  line-height: 1.65;
+}
+
+.correction-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  margin-top: .75rem;
+  border-radius: var(--rd-radius-box);
+  background: var(--rd-surface);
+  padding: 1rem 1.25rem;
+}
+
+html[data-color-scheme="dark"] body.correction-page,
+html[data-color-scheme="dark"] body.correction-error-page {
+  background: #0c0e13;
+}
+
+html[data-color-scheme="dark"] .correction-shell {
+  --rd-page: #0c0e13;
+  --rd-surface: #171a22;
+  --rd-ink: #edeff5;
+  --rd-ink-soft: #c3c8d4;
+  --rd-muted: #a3a9b8;
+  --rd-muted-soft: #8d94a6;
+  --rd-line: rgba(237, 239, 245, .11);
+  --rd-line-strong: rgba(237, 239, 245, .24);
+  --rd-fill: #1f232c;
+  --rd-accent: #7fb0ee;
+  --rd-accent-strong: #9bc2f1;
+  --rd-on-accent: #171a22;
+  --rd-danger: #f0a27c;
+  --panel: var(--rd-surface);
+  --ink: var(--rd-ink);
+  --muted: var(--rd-muted);
+  --line: var(--rd-line);
+  --cyan: var(--rd-accent);
+  --cyan-deep: var(--rd-accent-strong);
+  --cyan-soft: var(--rd-fill);
+}
+
+html[data-color-scheme="dark"] .correction-shell :is(button, input, select, textarea),
+html[data-color-scheme="dark"] .correction-page form.stack :is(input, textarea, select) {
+  border-color: var(--rd-line-strong);
+  background: var(--rd-surface);
+  color: var(--rd-ink);
+}
+
+html[data-color-scheme="dark"] .correction-page form.stack .editor-submit button {
+  border-color: var(--rd-accent-strong);
+  background: var(--rd-accent-strong);
+  color: var(--rd-on-accent);
+}
+
+html[data-color-scheme="dark"] .correction-page form.stack .editor-submit button:hover {
+  background: var(--rd-ink);
+  color: var(--rd-surface);
+}
+
+html[data-color-scheme="dark"] :is(.correction-page, .correction-error-page) :is(.correction-head, .correction-error-head, .editor-form, .correction-preserved, .correction-error-actions) {
+  background: var(--rd-surface);
+}
+
+html[data-color-scheme="dark"] .correction-page :is(.editor-math, .correction-reason, .correction-draft),
+html[data-color-scheme="dark"] .correction-preserved textarea {
+  background: var(--rd-fill);
+}
+
+html[data-density="compact"] .correction-page .editor-form {
+  padding-top: 1rem;
+  padding-bottom: 1rem;
+}
+
+html[data-density="spacious"] .correction-page .editor-form {
+  padding-top: 2rem;
+  padding-bottom: 2rem;
+}
+
+@media (max-width: 37.5rem) {
+  .correction-shell {
+    padding: .9rem 1rem 2rem;
+  }
+
+  .correction-head,
+  .correction-error-head,
+  .correction-preserved,
+  .correction-page .editor-form {
+    padding: 1rem;
+  }
+
+  .correction-head h1,
+  .correction-error-head h1 {
+    font-size: 1.65rem;
+  }
+
+  .correction-page .editor-submit button,
+  .correction-draft-actions button {
+    width: 100%;
+  }
+
+  .correction-draft-actions button + button {
+    margin-top: .5rem;
+    margin-left: 0;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .correction-shell {
+    --rd-line: currentColor;
+    --rd-line-strong: currentColor;
+  }
+
+  .correction-shell :focus-visible {
+    outline-color: currentColor;
+    outline-width: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .correction-shell * {
     scroll-behavior: auto;
   }
 }
