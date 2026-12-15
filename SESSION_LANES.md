@@ -9,6 +9,7 @@
 
 | 车道 | 归属 session | 工作目录（写权限范围） | 内容 | 状态 |
 |---|---|---|---|---|
+| 讨论详情与回复前端对接-20261215 | Codex（2026-12-15） | `_scratch/mathesis-discussion-redesign-20261215/` 独立工作树；仅本行、`community-web/site_app/templates/{base,discussion,reply}.html`、新增 `community-web/site_app/static/redesign.css`、必要的独立交互脚本、专项测试及进度总表回执。现有后端接口、数据契约、真实数据库、主工作区及其他车道只读。 | 将 `D:\前端项目复刻` 的讨论详情与回复链路视觉改良迁入当前 Jinja 产品模板；保留现有编辑器、表单字段、权限、数学渲染与无 JavaScript 降级；完成 1440／390、深浅色及键盘验收。 | 已完成并推送：实现提交 `bb16a78`，整合 PR #1（`codex/github-sync-20261208` → `main`）与 stacked 前端 PR #2（本分支 → 整合分支）均开放且 CLEAN。专项 503 passed／8 skipped，唯一失败为基线图片缓存头；全量 1811 passed／10 skipped／3 个基线失败，3 项均在干净整合分支复现。1440／390、深浅色、键盘与无 JS 表单链路通过；无后端接口、真实数据库或部署变更。 |
 | GitHub 同步-20261208 | Codex（2026-12-08） | _scratch/github-sync-20261208/ 独立工作树，分支 codex/github-sync-20261208 | 对齐 math-community-platform 的 origin/main 与本地已提交历史。 | 本地整合。原工作区与研究数据保留原状。 |
 | 八万题技能标注交接-20261207 | Codex（2026-12-07） | 新增 `community-web/docs/math-skill-batch/`，登记本行与进度回执。既有题库、技能树与逐题匹配数据只读。 | 按已确认的 20 道样例固化 292 点词表、5 个待审候选、模型提示、JSON 契约、样例和全量统计交接。 | 本地交接完成。20 道真实题号、档案题面摘要与代表卡对账，20 道输出通过 Schema 与输入对账，13 项负例被拒绝。未调用模型、未跑全库、未写题库。 |
 | 20题核心技能重匹配-20261207 | Codex（2026-12-07） | 新增 `math-skill-tree-pilot/skeleton/{sample20-matches.json,sample20.template.html,sample20.html,build_sample20.py}`，仅在 `page.template.html`、`index.html` 增入口，另登记本行与进度回执。292 核心点、旧试标和数据库均只读。 | 对既有 20 道样例做冻结版匹配，单列题目细标签和待核对缺口，突出算术几何与朗兰兹。 | 本地审阅版完成。对账 20 道题面与代表卡，引用 43 个唯一技能。7 题指向 5 个核心候选，另记 5 项查阅释义待补。单文件双视口、分组筛选与回链通过；未跑全库。 |
