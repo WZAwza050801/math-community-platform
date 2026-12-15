@@ -26,8 +26,9 @@
   <link rel="stylesheet" href="/static/appearance.css?v=l184-bv">
   <link rel="stylesheet" href="/static/appearance-prefs.css?v=l189-w814">
   <link rel="stylesheet" href="/static/offline-indicator.css?v=l189-w809">
+  <link rel="stylesheet" href="/static/redesign.css?v=discussion-r4">
 </head>
-<body class="hx-shell">
+<body class="hx-shell {% block body_class %}{% endblock %}">
   <a class="skip" href="#content">跳到内容</a>
   {% set current_path = request.url.path if request is defined else '' %}
   {% macro section_links() %}
