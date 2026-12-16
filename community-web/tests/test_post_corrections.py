@@ -103,7 +103,7 @@ def test_website_correction_uses_shared_editor_without_attachment_controls(clien
     page = client.get('/discussions/102/posts/3/correct')
     assert page.status_code == 200 and page.headers['cache-control'] == 'private, no-store'
     assert 'class="hx-shell correction-page"' in page.text
-    assert '/static/redesign.css?v=correction-r1' in page.text
+    assert '/static/redesign.css?v=profile-r1' in page.text
     assert '/static/editor-workspace.css' in page.text
     assert '/static/vendor/katex/katex.min.css' in page.text
     assert 'data-editor-math' in page.text and 'data-editor-workspace' in page.text
