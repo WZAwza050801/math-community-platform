@@ -1,17 +1,62 @@
 {% extends "base.html" %}
 {% block title %}更正楼层 · 数学社区{% endblock %}
+{% block body_class %}correction-page{% endblock %}
+{% block head %}{% include "math_assets.html" %}<link rel="stylesheet" href="/static/editor-workspace.css?v=l184-hx-leaves-controller1">{% endblock %}
 {% block body %}
-<article class="reading">
-  <h1>更正第 {{ draft.postNumber }} 楼</h1>
-  <p>请说明更正理由。需要审核的更正通过后才会替换原文；引用和问题档案可能需要重新核对。</p>
-  <form class="stack" method="post" action="/discussions/{{ draft.topicId }}/posts/{{ draft.postNumber }}/correct">
+<article class="reading editor-page correction-shell">
+  <nav class="crumb correction-crumb" aria-label="面包屑">
+    <a href="/discussions/{{ draft.topicId }}?postNumber={{ draft.postNumber }}#post-{{ draft.postNumber }}">返回原楼</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">更正第 {{ draft.postNumber }} 楼</span>
+  </nav>
+  <header class="correction-head">
+    <p class="correction-kicker">讨论 {{ draft.topicId }} · 第 {{ draft.postNumber }} 楼</p>
+    <h1>更正第 {{ draft.postNumber }} 楼</h1>
+    <p class="correction-intro">修改正文并说明原因。需要审核的更正通过后才会替换原文；引用和问题档案可能需要重新核对。</p>
+  </header>
+  <form class="stack editor-form correction-editor" method="post" action="/discussions/{{ draft.topicId }}/posts/{{ draft.postNumber }}/correct" data-correction-draft data-draft-owner="{{ viewer.handle if viewer else '' }}" data-draft-topic="{{ draft.topicId }}" data-draft-post="{{ draft.postNumber }}">
     <input type="hidden" name="writeCsrf" value="{{ draft.writeCsrf }}">
     <input type="hidden" name="expectedVersion" value="{{ draft.expectedVersion }}">
     <input type="hidden" name="intentId" value="{{ draft.intentId }}">
-    <label>更正正文 <textarea name="sourceMarkdown" required maxlength="50000">{{ draft.sourceMarkdown }}</textarea></label>
-    <label>更正理由 <textarea name="reason" required maxlength="500"></textarea></label>
-    <button type="submit">提交更正</button>
+    {% include "editor_math.html" %}
+    <div class="editor-workspace" data-editor-workspace>
+      <section data-editor-source>
+        <label>更正正文源码
+          <textarea name="sourceMarkdown" rows="12" aria-describedby="correction-source-help" required maxlength="50000">{{ draft.sourceMarkdown }}</textarea>
+        </label>
+        <div data-editor-visual role="textbox" aria-label="更正正文有限可视编辑（标题和单层文字格式）" aria-multiline="true" aria-describedby="correction-source-help" contenteditable="false" tabindex="0" hidden></div>
+        <p class="meta" data-editor-visual-status role="status">有限可视编辑支持标题和单层文字格式中的单个文字片段；公式源码、换行和复杂结构只读。跨片段或结构修改请使用源码编辑。切换不改正文。</p>
+      </section>
+      {% set editorToggle = true %}{% include "content_preview.html" %}
+    </div>
+    <p class="meta" id="correction-source-help">选中文字后可设置格式；公式和用户提及会插入光标处。桌面并排实时预览，窄屏使用“整篇预览”切换。正文以源码保存。</p>
+    {% include "mention_candidates.html" %}
+    {% include "formula_live.html" %}
+    <section class="correction-reason" aria-labelledby="correction-reason-title">
+      <h2 id="correction-reason-title">说明更正原因</h2>
+      <label>更正理由
+        <textarea name="reason" rows="5" aria-describedby="correction-reason-help" required maxlength="500"></textarea>
+      </label>
+      <p class="meta" id="correction-reason-help">请指出改动了什么以及为什么需要改动，最多 500 字。审核人员会据此核对。</p>
+    </section>
+    <section class="correction-draft" data-correction-draft-panel aria-labelledby="correction-draft-title">
+      <h2 id="correction-draft-title">本机草稿</h2>
+      <p class="meta" data-correction-draft-status role="status">启用 JavaScript 后，正文和理由会保存在当前浏览器；关闭时请在提交前自行复制。</p>
+      <div class="correction-draft-actions" data-correction-draft-actions hidden>
+        <p data-correction-draft-summary></p>
+        <button type="button" data-correction-draft-restore>恢复本机草稿</button>
+        <button type="button" data-correction-draft-discard>删除此份草稿</button>
+      </div>
+      <div class="correction-receipt" data-correction-receipt role="status" aria-live="polite" hidden>
+        <p data-correction-receipt-message></p>
+        <a href="/account/corrections">查看我的更正</a>
+      </div>
+    </section>
+    <div class="editor-submit correction-submit">
+      <p class="meta">提交前请核对当前账号与原楼版本。提交后可在“我的更正”查看审核或发布状态。</p>
+      <button type="submit">提交更正</button>
+    </div>
   </form>
-  <p><a href="/discussions/{{ draft.topicId }}?postNumber={{ draft.postNumber }}#post-{{ draft.postNumber }}">返回原楼</a></p>
+  <script src="/static/correction-draft.js?v=correction-r8"></script>
 </article>
 {% endblock %}
