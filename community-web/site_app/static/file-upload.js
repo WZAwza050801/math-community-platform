@@ -8,6 +8,7 @@
     const list = box.querySelector('[data-file-list]');
     const status = box.querySelector('[data-file-status]');
     const textarea = form.querySelector('textarea[name="sourceMarkdown"]');
+    const editingInput = window.EditorVisual?.get(form)?.inputElement || textarea;
     const pending = [];
     let files = [];
     let invalidFiles = false;
@@ -219,24 +220,24 @@
       addFiles(input.files);
       input.value = '';
     });
-    textarea.addEventListener('paste', event => {
+    editingInput.addEventListener('paste', event => {
       const selected = event.clipboardData && event.clipboardData.files;
       if (!selected || !selected.length) return;
       addFiles(selected);
       if (!event.clipboardData.getData('text/plain')) event.preventDefault();
-    });
-    textarea.addEventListener('dragover', event => {
+    }, true);
+    editingInput.addEventListener('dragover', event => {
       if (event.dataTransfer && Array.from(event.dataTransfer.types).includes('Files')) {
         event.preventDefault();
         event.dataTransfer.dropEffect = 'copy';
       }
-    });
-    textarea.addEventListener('drop', event => {
+    }, true);
+    editingInput.addEventListener('drop', event => {
       const selected = event.dataTransfer && event.dataTransfer.files;
       if (!selected || !selected.length) return;
       event.preventDefault();
       addFiles(selected);
-    });
+    }, true);
     form.addEventListener('submit', event => {
       if (pending.length || invalidFiles) {
         event.preventDefault();

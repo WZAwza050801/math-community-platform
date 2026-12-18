@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}题卡纠错队列 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}{% endblock %}
+{% block body %}
+{% set private_label = '题卡纠错队列' %}{% set private_reopen = '/staff/problem-corrections' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}" data-private-session-check="/api/v1/trial-staff-access?role={{ access_role }}">
+  <h1>题卡纠错队列</h1>
+  <ul>{% for item in items %}<li>{% if details %}<a href="/staff/problem-corrections/{{ item.id }}">{{ item.id }}</a>{% else %}{{ item.id }}{% endif %} · {{ item.uid }} · {{ labels[item.state] }}</li>
+  {% else %}<li>暂无待办。</li>{% endfor %}</ul>
+  {% if previous_offset is not none %}<a href="?offset={{ previous_offset }}">上一页</a>{% endif %}
+  {% if next_offset is not none %}<a href="?offset={{ next_offset }}">下一页</a>{% endif %}
+</article>
+{% endblock %}

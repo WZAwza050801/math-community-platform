@@ -102,7 +102,16 @@ def _discussion_needs_guard(item, user):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings: Settings = app.state.settings
+    from site_app.trial_editions import initialize as initialize_trial_editions, installed as trial_editions_installed
+    selection = getattr(app.state, 'trial_release_selection', None)
+    if settings.db_path.is_file() and not selection:
+        with closing(connect(settings.db_path)) as conn:
+            if trial_editions_installed(conn):
+                raise RuntimeError('A versioned trial index requires trial release mode')
     init_db(settings.db_path)
+    if selection:
+        with closing(connect(settings.db_path)) as conn, conn:
+            initialize_trial_editions(conn, app.state.campus_trial_uids, selection, os.environ['PROBLEM_EDITORIAL_DB'])
     if settings.demo_fixtures:
         with connect(settings.db_path) as conn:
             seed_demo(conn)
@@ -132,7 +141,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if research_guard_enabled(request) and (path == '/internal' or path.startswith('/internal/')):
             try:
                 with _conn(request) as conn:
-                    allowed = may_read_candidates(conn, request)
+                    from site_app.research_access_l184 import may_review_candidates
+                    is_trial_discussion = (getattr(app.state, 'campus_trial_members', False)
+                                           and request.method == 'GET'
+                                           and path.startswith('/internal/problems/') and path.endswith('/discuss')
+                                           and path.count('/') == 4)
+                    allowed = (may_read_candidates(conn, request) if is_trial_discussion
+                               else may_review_candidates(conn, request))
             except (OSError, sqlite3.Error):
                 return HTMLResponse('服务暂不可用。', status_code=503, headers={'Cache-Control': 'no-store'})
             if not allowed:
@@ -150,6 +165,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 response.headers['Cache-Control'] = 'no-cache' if _offline_cacheable_path(path) else 'no-store'
         return response
 
+    @app.get('/api/v1/campus-trial-access')
+    def campus_trial_access(request: Request):
+        headers = {'Cache-Control': 'private, no-store'}
+        if not research_guard_enabled(request) or not getattr(app.state, 'campus_trial_members', False):
+            return Response(status_code=404, headers=headers)
+        try:
+            with _conn(request) as conn:
+                allowed = may_read_candidates(conn, request)
+        except (OSError, sqlite3.Error):
+            return Response(status_code=503, headers=headers)
+        return Response(status_code=204 if allowed else 404, headers=headers)
+
     @app.get('/api/v1/research-page-access')
     def research_page_access(request: Request, kind: str = '', uid: str = ''):
         """Narrow recheck for already-rendered experimental internal pages."""
@@ -159,7 +186,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return Response(status_code=404, headers=headers)
         try:
             with _conn(request) as conn:
-                if not may_read_candidates(conn, request):
+                from site_app.research_access_l184 import may_review_candidates
+                if not may_review_candidates(conn, request):
                     return Response(status_code=404, headers=headers)
                 if kind in {'cards', 'card'}:
                     found = conn.execute('SELECT 1 FROM research_cards WHERE id=?', (uid,)).fetchone() if uid else conn.execute(
@@ -706,15 +734,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                                         'bookmarkReturnTo': request.url.path + ('?' + request.url.query if request.url.query else ''),
                                                         'topicPoll': topic_poll, 'topicPollOwner': poll_owner,
                                                         'topicTags': topic_tags_view, 'openingAnonymous': opening_anonymous})
-        # W8-09：匿名公开讨论允许离线缓存；带登录身份时页面含个人状态，必须 private, no-store。
-        response.headers["Cache-Control"] = ("private, no-store" if user is not None
-                                             or request.cookies.get('session') or request.headers.get('authorization')
-                                             else "no-cache")
+        # 附件可被单独撤下，离线页不能保留旧名称和入口。
+        if user is not None or request.cookies.get('session') or request.headers.get('authorization'):
+            response.headers["Cache-Control"] = "private, no-store"
+        elif any(post.get("attachments") for post in item["posts"]):
+            response.headers["Cache-Control"] = "no-store"
+        else:
+            response.headers["Cache-Control"] = "no-cache"
         return response
 
     @app.get("/problems", response_class=HTMLResponse)
-    def page_problems(request: Request):
+    def page_problems(request: Request, q: str = '', paper: str = '', direction: str = '',
+                      year_from: str = '', year_to: str = '', offset: int = 0,
+                      field: str = '', subfield: str = ''):
         with _conn(request) as conn:
+            if getattr(request.app.state, 'trial_full_catalog', False):
+                if not may_read_candidates(conn, request):
+                    raise ApiError(404, 'not_found', '问题档案暂不可访问。')
+                from site_app.trial_catalog import search as search_catalog
+                catalog = search_catalog(conn, q=q, paper=paper, direction=direction,
+                                         year_from=year_from, year_to=year_to, offset=offset,
+                                         field=field, subfield=subfield)
+                return _page(request, 'problems.html', {'catalog': catalog})
             listing = problem_list(conn, _origin(request), cursor=None, limit=20,
                                    include_research=may_read_candidates(conn, request))
         return _page(request, "problems.html", {"listing": listing})
@@ -803,6 +844,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_followers(app)
     from site_app.taxonomy import install_taxonomy
     install_taxonomy(app)
+    from site_app.contact import install as install_contact
+    install_contact(app)
     return app
 
 

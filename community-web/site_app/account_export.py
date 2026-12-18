@@ -146,6 +146,8 @@ def build_export(conn, user, research_review_path: Path | None = None) -> dict:
                             "WHERE m.sender_id=? ORDER BY m.id"),
         'direct_message_reports': ("SELECT id,conversation_id,message_id,rule_code,note,state,created_at "
                                    "FROM dm_reports WHERE reporter_id=? ORDER BY created_at,id"),
+        'contact_cases': ("SELECT id,category,body,state,reply,created_at,replied_at FROM contact_cases "
+                          "WHERE user_id=? ORDER BY created_at,id"),
         'messages_receive_policy': "SELECT receive_policy,updated_at FROM dm_preferences WHERE user_id=?",
         'notifications': ("SELECT n.id,n.body,n.topic_id,n.post_number,n.read_at,n.created_at,n.kind "
                           "FROM notifications n WHERE n.user_id=? AND " + VISIBLE_NOTIFICATION_SQL +
@@ -172,6 +174,12 @@ def build_export(conn, user, research_review_path: Path | None = None) -> dict:
         params = (actor, LEGACY_QUOTE_BODY) if name == 'notifications' else (actor,)
         rows = conn.execute(query, params)
         add_rows(name, checked_news_drafts(rows) if name == 'original_news_drafts' else rows)
+
+    from site_app.trial_editions import installed as trial_editions_installed
+    if trial_editions_installed(conn):
+        add_rows('problem_corrections', conn.execute('''SELECT id,uid,seen_version,published_version,
+            location,body,source,state,reply,created_at FROM trial_corrections
+            WHERE user_id=? AND state<>'withdrawn' ORDER BY created_at,id''', (actor,)))
 
     avatar = conn.execute('SELECT content,version FROM user_avatars WHERE user_id=?', (actor,)).fetchone()
     result['avatar'] = None

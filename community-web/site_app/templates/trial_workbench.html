@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}站务工作台 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}{% endblock %}
+{% block body %}
+{% set private_label = '站务工作台' %}{% set private_reopen = '/staff/workbench' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}" data-private-session-check="/api/v1/trial-staff-access?role=staff">
+  <h1>站务工作台</h1>
+  <ul>{% for label, href, count in items %}<li><a href="{{ href }}">{{ label }}</a> · {{ count }} 项待处理</li>{% endfor %}</ul>
+</article>
+{% endblock %}

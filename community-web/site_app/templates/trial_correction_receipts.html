@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}我的题卡纠错 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}{% endblock %}
+{% block body %}
+{% set private_label = '我的题卡纠错' %}{% set private_reopen = '/account/problem-corrections' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <h1>我的题卡纠错</h1>
+  {% if item is defined %}
+  <p><a href="/account/problem-corrections">返回列表</a> · {{ item.id }}</p>
+  <p>题目 {{ item.uid }} · 提交时第 {{ item.seen_version }} 版 · <strong>{{ labels[item.state] }}</strong></p>
+  <h2>提交内容</h2>
+  <p>{{ item.location }}</p><p style="white-space: pre-wrap">{{ item.body }}</p>
+  {% if item.source %}<p>来源线索：{{ item.source }}</p>{% endif %}
+  {% if item.reply %}<h2>处理结果</h2><p style="white-space: pre-wrap">{{ item.reply }}</p>{% endif %}
+  {% if item.published_version %}<p>第 {{ item.published_version }} 版已更正。{% if edition %}
+    <a href="/problems/{{ item.uid | urlencode }}">{{ '查看更正版' if edition.version == item.published_version else '查看当前第 ' ~ edition.version ~ ' 版' }}</a>
+  {% endif %}</p>{% endif %}
+  {% else %}
+  <p><a href="/account/contact">我的反馈</a></p>
+  <ul>{% for row in items %}<li><a href="/account/problem-corrections/{{ row.id }}">{{ row.uid }} · {{ row.id }}</a> · {{ labels[row.state] }}</li>
+  {% else %}<li>还没有提交题卡纠错。</li>{% endfor %}</ul>
+  {% endif %}
+</article>
+{% endblock %}

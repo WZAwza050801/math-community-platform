@@ -3,6 +3,7 @@
 {% from "research_contribution_kind.html" import research_kind %}
 {% block title %}{{ item.name }} · 数学社区{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/topic-highlight.css?v=l189-w813"><link rel="stylesheet" href="/static/taxonomy-tags.css?v=l189-w812">{% endblock %}
+{% block body_class %}read-page read-community{% endblock %}
 {% block body %}
 {% set kind = kind | default('all') %}
 {% set hasCursor = hasCursor | default(false) %}
@@ -12,7 +13,7 @@
 {% set communityHref = refreshHref | default('/communities/' ~ item.slug) %}
 <div class="wrap reading">
   <p class="crumb"><a href="/communities">专题</a> / {{ item.name }}</p>
-  <div class="thread-head">
+  <div class="thread-head read-head">
     <h1>{{ item.name }}</h1>
     <p>{{ item.description }}</p>
     <p class="meta">公开主题 {{ item.topicCount }}{% if contributionFilter and item.topicsState == 'ok' and item.matchedTopicCount is defined and item.matchedTopicCount is not none %} · 当前条件命中 {{ item.matchedTopicCount }}{% endif %}</p>
@@ -23,7 +24,6 @@
       <button type="submit">{{ '取消关注专题' if followState.following else '关注专题' }}</button>
     </form>{% else %}<p><a href="/login?next=/communities/{{ item.slug }}">登录后关注专题</a></p>{% endif %}
     {% endif %}
-    <p><a href="/communities/{{ item.slug }}/compose">在这个专题发表主题</a></p>
     <p class="mode">
       <a href="{% if contributionFilter %}{{ newestHref }}{% else %}/communities/{{ item.slug }}?sort=new{% if kind != 'all' %}&amp;kind={{ kind | urlencode }}{% endif %}{% endif %}" {% if sort == "new" %}aria-current="page"{% endif %}>最新</a>
       <a href="{% if contributionFilter %}{{ activityHref }}{% else %}/communities/{{ item.slug }}?sort=activity{% if kind != 'all' %}&amp;kind={{ kind | urlencode }}{% endif %}{% endif %}" {% if sort == "activity" %}aria-current="page"{% endif %}>最近活动</a>
@@ -47,6 +47,8 @@
     </form>
     {% if contributionFilter %}<p class="meta">研究贡献分类由作者自选，不表示数学审核；与主题类型同时筛选。</p>{% endif %}
   </div>
+  <div class="read-columns">
+  <div class="read-content">
   {% if item.topicsState == 'expired' %}
   <p class="state error">列表已更新，请<a href="{{ refreshHref }}">刷新列表</a>。</p>
   {% elif item.topicsState != "ok" %}
@@ -73,5 +75,12 @@
   </div>
   {% endif %}
   {% if nextHref %}<p><a href="{{ nextHref }}" data-community-next data-list-more>下一页</a> <span role="status" aria-live="polite" data-list-status></span></p><script defer src="/static/list-more.js?v=l184-bd"></script>{% elif item['items'] or (item.pinned and not hasCursor) %}<p class="meta">没有更多了。</p>{% endif %}
+  </div>
+  <aside class="read-aside">
+    <h2>在这里讨论</h2>
+    <p>列出已知条件和尝试过的方法，方便读者核对。</p>
+    <a href="/communities/{{ item.slug }}/compose">在这个专题发表主题</a>
+  </aside>
+  </div>
 </div>
 {% endblock %}

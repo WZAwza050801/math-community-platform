@@ -31,7 +31,10 @@ def main(base, db_path):
             page.get_by_role('link', name='子问题', exact=True).click()
             title = f'分页入口合成子问题 {width}'
             page.locator('[name=title]').fill(title)
-            page.locator('[name=sourceMarkdown]').fill('这是用于演示审核与关联的合成正文。')
+            body = '这是用于演示审核与关联的合成正文。'
+            page.get_by_role('textbox', name='正文源码').click()
+            page.keyboard.insert_text(body)
+            assert page.locator('[name=sourceMarkdown]').input_value() == body
             details = page.locator('form[data-editor-draft]').evaluate("f => ({valid:f.checkValidity(), invalid:[...f.elements].filter(e=>!e.checkValidity()).map(e=>({name:e.name,message:e.validationMessage,value:e.value}))})")
             assert details['valid'], details
             submit = page.get_by_role('button', name='提交主题')

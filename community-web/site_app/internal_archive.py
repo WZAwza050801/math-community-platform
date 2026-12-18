@@ -6,6 +6,7 @@ import json
 import secrets
 import sqlite3
 import hashlib
+from dataclasses import replace
 from contextlib import closing
 from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
@@ -30,6 +31,23 @@ elif access_mode == 'campus':
         raise RuntimeError('Campus research access requires staging, an HTTPS origin and a strong session secret')
 else:
     raise RuntimeError('Unknown research access mode')
+trial_manifest = os.environ.get('PROBLEM_TRIAL_MANIFEST')
+release_selection = os.environ.get('PROBLEM_TRIAL_RELEASE_SELECTION')
+full_catalog = os.environ.get('PROBLEM_TRIAL_FULL_CATALOG') == '1'
+if full_catalog and not release_selection:
+    raise RuntimeError('The member catalog requires explicit trial release editions')
+if release_selection and not trial_manifest:
+    raise RuntimeError('Trial releases require an isolated candidate manifest')
+if trial_manifest:
+    if (access_mode != 'campus' or os.environ.get('PROBLEM_RESEARCH_ROLE_GUARD', '1') != '1'
+            or not os.environ.get('PROBLEM_EDITORIAL_DB') or not os.environ.get('PROBLEM_BODY_AUDIT_DB')
+            or any(os.environ.get(name) for name in ('PROBLEM_METADATA_DB', 'PROBLEM_REVIEW_DB',
+                  'PROBLEM_VARIANT_AUDIT_DB', 'PROBLEM_CARD_AUDIT_DB', 'PROBLEM_NUMERIC_AUDIT_DB', 'PROBLEM_TITLE_AUDIT_DB'))):
+        raise RuntimeError('Campus trial requires isolated candidate stores and enabled role guard')
+    from site_app.campus_trial_access import validate
+    trial_uids = validate(settings.db_path, os.environ['PROBLEM_EDITORIAL_DB'], os.environ['PROBLEM_BODY_AUDIT_DB'],
+                          trial_manifest, full_catalog=full_catalog)
+    settings = replace(settings, allow_any_email=True)
 with closing(sqlite3.connect(settings.db_path.resolve(strict=True).as_uri() + '?mode=ro', uri=True)) as check:
     if not check.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='research_meta'").fetchone():
         raise RuntimeError('Not an internal research index')
@@ -37,6 +55,16 @@ with closing(sqlite3.connect(settings.db_path.resolve(strict=True).as_uri() + '?
 app = create_app(settings)
 app.state.internal_archive = True
 app.state.research_access_mode = access_mode
+app.state.campus_trial_members = bool(trial_manifest)
+app.state.campus_trial_uids = trial_uids if trial_manifest else frozenset()
+app.state.trial_release_selection = release_selection
+app.state.trial_full_catalog = full_catalog
+if release_selection:
+    from site_app.trial_corrections import install as install_trial_corrections
+    install_trial_corrections(app)
+if inventory_path := os.environ.get('PROBLEM_INVENTORY_DB'):
+    from site_app.research_inventory import install as install_inventory
+    install_inventory(app, inventory_path)
 
 
 def read_db() -> sqlite3.Connection:
@@ -226,6 +254,10 @@ def discuss_problem(request: Request, uid: str):
     from site_app.research_bootstrap_l188 import COMMUNITY_ID, COMMUNITY_SLUG
     from site_app.writes import _html, _new_intent, _optional_user, _public_community
     with _conn(request) as db:
+        if release_selection:
+            from site_app.trial_editions import current
+            if current(db, uid) is None:
+                raise HTTPException(404, '问题不存在。')
         if not db.execute('SELECT 1 FROM problems p JOIN research_meta m ON m.uid=p.problem_uid WHERE p.problem_uid=?', (uid,)).fetchone():
             raise HTTPException(404, '问题不存在。')
         if not db.execute('SELECT 1 FROM communities WHERE id=? AND slug=? AND visibility=\'public\'', (COMMUNITY_ID, COMMUNITY_SLUG)).fetchone():
@@ -423,9 +455,11 @@ async def protect_research_index(request: Request, call_next):
             return PlainTextResponse('HTTPS required.', status_code=403, headers={'Cache-Control': 'no-store'})
         path, method = request.url.path, request.method
         public = ((method in {'GET', 'HEAD'} and (path.startswith('/static/') or path == '/health/live'))
-                  or (method in {'GET', 'POST'} and path in {'/login', '/register', '/verify'})
+                  or (method in {'GET', 'POST'} and path in {'/login', '/register', '/verify', '/contact'})
+                  or (method in {'GET', 'HEAD'} and path == '/contact/thanks')
                   or (method == 'POST' and path in {'/api/v1/auth/login', '/api/v1/auth/register',
-                                                     '/api/v1/auth/verify', '/api/v1/auth/resend-verification'}))
+                                                     '/api/v1/auth/verify', '/api/v1/auth/resend-verification',
+                                                     '/api/v1/auth/request-password-reset', '/api/v1/auth/reset-password'}))
         if not public:
             from site_app.writes import _optional_user
             try:
@@ -439,8 +473,8 @@ async def protect_research_index(request: Request, call_next):
                                         headers={'Cache-Control': 'no-store'})
                 return RedirectResponse('/login?' + urlencode({'next': request.url.path}), status_code=303,
                                         headers={'Cache-Control': 'no-store'})
-            if not user['email_verified'] or not user['campus_eligible'] or user['closed']:
-                return PlainTextResponse('仅已验证的校内试用账号可以访问。', status_code=403,
+            if not user['email_verified'] or (not settings.allow_any_email and not user['campus_eligible']) or user['closed']:
+                return PlainTextResponse('请使用已验证的试用账号访问。' if settings.allow_any_email else '仅已验证的校内试用账号可以访问。', status_code=403,
                                          headers={'Cache-Control': 'no-store'})
     response = await call_next(request)
     response.headers['Cache-Control'] = 'private, no-store'

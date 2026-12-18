@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}用户反馈 · 站务 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}<script>document.documentElement.classList.add('contact-staff-checking');</script><style>html.contact-staff-checking [data-contact-staff-private] { visibility: hidden; }</style><script defer src="/static/contact-staff.js"></script>{% endblock %}
+{% block body %}
+{% set private_label = '用户反馈' %}{% set private_reopen = '/staff/contact' %}
+{% include "_private_session_status.html" %}
+<p class="wrap" data-contact-staff-status role="status">正在核对站务权限…</p>
+<article class="wrap reading" data-contact-staff-private data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <h1>用户反馈</h1><p><a href="/staff/moderation">举报与申诉</a> · <a href="/staff/message-reports">私信举报</a></p>
+  {% for item in items %}<section class="panel">
+    <h2>{{ categories.get(item.category, '其他') }} · {{ item.id }}</h2><p>{{ item.created_at }} · {% if item.user_id %}站内用户{% elif item.email %}访客邮箱：{{ item.email }}{% else %}访客未留邮箱{% endif %}</p>
+    <p style="white-space: pre-wrap">{{ item.body }}</p>
+    {% if item.category == 'content' and request.app.state.trial_release_selection | default(false) %}
+    <p><a href="/staff/contact/{{ item.id }}/trial-transfer">转给题卡审校</a></p>
+    {% endif %}
+    {% if item.state == 'open' and (item.user_id or item.email) %}
+    <form class="stack" method="post" action="/staff/contact/{{ item.id }}/reply"><input type="hidden" name="csrf" value="{{ csrf }}"><label>回复 <textarea name="reply" maxlength="4000" required></textarea></label><button type="submit">{{ '发送站内回复' if item.user_id else '发送邮件回复' }}</button></form>
+    {% elif item.state == 'delivery_unknown' or item.state == 'sending' %}<p>邮件投递状态不确定，请核实后处理；系统不会自动重发。</p><p style="white-space: pre-wrap">{{ item.reply }}</p>
+    {% elif item.state == 'mail_submitted' %}<p>邮件已交给发送服务，实际收取情况需另行确认：</p><p style="white-space: pre-wrap">{{ item.reply }}</p>
+    {% elif item.state == 'replied' %}<p>已回复：</p><p style="white-space: pre-wrap">{{ item.reply }}</p>
+    {% elif item.state == 'closed' %}<p>已处理；访客未留联系方式。</p>
+    {% else %}<p>访客未留邮箱，无法回复。</p><form method="post" action="/staff/contact/{{ item.id }}/close"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">标记为已处理</button></form>{% endif %}
+  </section>{% else %}<p>暂无反馈。</p>{% endfor %}
+</article>
+{% endblock %}

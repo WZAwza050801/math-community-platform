@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}题库数据盘点 · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/research-inventory.css">{% endblock %}
+{% macro number(value) %}{% if value is none %}无法统计{% else %}{{ "{:,}".format(value) }}{% endif %}{% endmacro %}
+{% block body %}
+<div class="inventory-page">
+  <nav aria-label="当前位置"><a href="/problems">问题档案</a> / 数据盘点</nav>
+  <h1>题库数据盘点</h1>
+  {% if not report %}
+  <p role="status">盘点报告暂不可用。请由维护者核对报表快照。</p>
+  {% else %}
+  <p class="inventory-muted">报表版本 <code>{{ report.revision[:12] }}</code> · 发布时间 {{ report.published_at }}</p>
+  <section aria-labelledby="inventory-snapshot">
+    <h2 id="inventory-snapshot">数据快照</h2>
+    <dl class="inventory-snapshots">
+      {% set labels = {'source': '研究源库', 'archive': 'L188 档案', 'trial': '网页内测', 'editorial': '阅读稿', 'reviews': '审校记录'} %}
+      {% for key, label in labels.items() %}
+      <div><dt>{{ label }}</dt><dd>{% if key in report.snapshots %}{{ report.snapshots[key].label }} · <code>{{ report.snapshots[key].sha256[:10] }}</code>{% else %}未提供{% endif %}</dd></div>
+      {% endfor %}
+    </dl>
+    <div class="inventory-cards">
+      {% for key in ('source_cards', 'source_canonical', 'archive_problems', 'trial_problems') %}
+      {% set metric = report.metrics[key] %}
+      <div><span>{{ metric.title }}</span><strong>{{ number(metric.count) }}</strong></div>
+      {% endfor %}
+    </div>
+  </section>
+  <section aria-labelledby="inventory-counts">
+    <h2 id="inventory-counts">完整统计</h2>
+    {% if report.previous %}
+    <p class="inventory-muted">上一版 <code>{{ report.previous.revision[:12] }}</code> · {{ report.previous.published_at }}。差值按同名统计项比较。</p>
+    {% endif %}
+    <div class="inventory-table" role="region" aria-label="计数与上一版对比" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">统计项</th><th scope="col">本版</th>{% if report.previous %}<th scope="col">上一版</th><th scope="col">差值</th>{% endif %}<th scope="col">分母和口径</th></tr></thead>
+        <tbody>{% for key, metric in report.metrics.items() %}
+          {% set previous = report.previous.metrics.get(key) if report.previous else none %}
+          <tr><th scope="row">{{ metric.title }}</th><td>{{ number(metric.count) }}</td>
+            {% if report.previous %}
+            <td>{{ number(previous.count if previous else none) }}</td>
+            <td>{% if report.previous.format == report.format and previous and previous.count is not none and metric.count is not none and previous.basis == metric.basis %}{{ "%+d"|format(metric.count - previous.count) }}{% else %}—{% endif %}</td>
+            {% endif %}
+            <td>{{ metric.basis }}{% if metric.denominator is not none %} · {{ number(metric.denominator) }} 条{% endif %}</td>
+          </tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+    <div class="inventory-distributions">
+      {% for label, distribution in report.distributions.items() %}
+      <details><summary>{{ label }}</summary>
+        {% if distribution is none %}<p>无法统计</p>
+        {% elif not distribution %}<p>没有记录</p>
+        {% else %}<dl>{% for name, count in distribution.items() %}<div><dt>{{ name }}</dt><dd>{{ number(count) }}</dd></div>{% endfor %}</dl>{% endif %}
+      </details>
+      {% endfor %}
+    </div>
+  </section>
+  <section aria-labelledby="inventory-sources">
+    <div class="inventory-section-heading"><h2 id="inventory-sources">来源清单</h2><a href="{{ route }}/export?table=sources">下载 CSV</a></div>
+    <div class="inventory-table" role="region" aria-label="来源清单" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">来源</th><th scope="col">归组依据</th><th scope="col">题卡</th><th scope="col">已归并</th><th scope="col">缺主 MSC</th><th scope="col">通用标签</th><th scope="col">许可</th></tr></thead>
+        <tbody>{% for item in sources %}
+          <tr><th scope="row">{{ item.name }}</th><td>{{ item.basis }}</td><td>{{ number(item.records) }}</td>
+            <td>{{ number(item.linked) }}</td><td>{{ number(item.missing_msc) }}</td><td>{{ number(item.generic_label) }}</td><td>{{ item.license or '未记录' }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+    <details class="inventory-source-breakdown">
+      <summary>各来源的记录类型与导入批次</summary>
+      {% if report.batches is none %}<p>该快照的导入批次无法统计。</p>{% endif %}
+      <div class="inventory-table" role="region" aria-label="来源及批次类型分布" tabindex="0">
+        <table><thead><tr><th scope="col">来源</th><th scope="col">批次</th><th scope="col">导入日期</th>
+          {% for label in report.kinds.values() %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for item in report.source_types + (report.batches or []) %}
+            <tr><th scope="row">{{ item.name }}</th><td>{{ item.batch|default('来源汇总') }}</td>
+              <td>{{ item.date|default(none) or '—' }}</td>
+              {% for kind in report.kinds %}<td>{{ number(item.counts.get(kind, 0)) }}</td>{% endfor %}</tr>
+          {% endfor %}</tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+  <section id="findings" aria-labelledby="inventory-queue">
+    <div class="inventory-section-heading"><h2 id="inventory-queue">待整理记录</h2><a href="{{ links.export }}">下载筛选结果 CSV</a></div>
+    <form class="inventory-filters" action="{{ route }}#findings" method="get">
+      <div><label for="inventory-source">来源</label><select id="inventory-source" name="source"><option value="">全部</option>{% for item in sources %}
+        <option value="{{ item.source }}"{% if filters.source == item.source %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></div>
+      <label>MSC 或前缀<input name="domain" value="{{ filters.domain }}" maxlength="5" placeholder="例如 42 或 42B"></label>
+      <div><label for="inventory-kind">记录类型</label><select id="inventory-kind" name="kind"><option value="">全部</option>{% for value, label in report.kinds.items() %}
+        <option value="{{ value }}"{% if filters.kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div><label for="inventory-issue">检查项</label><select id="inventory-issue" name="issue"><option value="">全部</option>{% for value, label in report.issues.items() %}
+        <option value="{{ value }}"{% if filters.issue == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <button type="submit">应用筛选</button>
+    </form>
+    <p class="inventory-muted">共 {{ number(total) }} 条待整理记录。同一对象可以有多项检查结果。</p>
+    {% if findings %}
+    <div class="inventory-table" role="region" aria-label="逐条检查结果" tabindex="0">
+      <table><thead><tr><th scope="col">记录编号</th><th scope="col">记录层</th><th scope="col">来源编号</th><th scope="col">MSC</th><th scope="col">检查项及依据</th></tr></thead>
+      <tbody>{% for item in findings %}<tr><th scope="row">{{ item.object_id }}</th><td>{{ item.object }}</td>
+        <td>{{ item.source or '—' }}</td><td>{{ item.domain or '—' }}</td><td>{{ item.detail }}</td></tr>{% endfor %}</tbody></table>
+    </div>
+    {% endif %}
+    <nav class="inventory-pagination" aria-label="检查结果分页">
+      {% if links.previous %}<a href="{{ links.previous }}#findings">上一页</a>{% endif %}
+      {% if links.next %}<a href="{{ links.next }}#findings">下一页</a>{% endif %}
+    </nav>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -28,7 +28,8 @@
     try {
       let target;
       if (location.pathname.startsWith('/problems/')) {
-        const uid = decodeURIComponent(location.pathname.slice('/problems/'.length));
+        const problem = location.pathname.slice('/problems/'.length);
+        const uid = decodeURIComponent(status.dataset.trialMember === '1' ? problem.replace(/\/correction$/, '') : problem);
         if (!uid || uid.includes('/')) throw new Error('invalid problem');
         target = '/api/v1/problems/' + encodeURIComponent(uid);
       } else if (location.pathname !== '/problems' && location.pathname !== '/search') {
@@ -39,9 +40,10 @@
         else if (path.startsWith('/internal/editorial/')) { kind = 'editorial'; uid = decodeURIComponent(path.slice('/internal/editorial/'.length)); }
         else if (path === '/internal/cards') kind = 'cards';
         else if (path.startsWith('/internal/cards/')) { kind = 'card'; uid = decodeURIComponent(path.slice('/internal/cards/'.length)); }
-        else throw new Error('invalid page');
-        target = '/api/v1/research-page-access?' + new URLSearchParams({kind, uid});
+        else if (status.dataset.trialMember !== '1') throw new Error('invalid page');
+        if (kind) target = '/api/v1/research-page-access?' + new URLSearchParams({kind, uid});
       }
+      if (!target && status.dataset.trialMember === '1') target = '/api/v1/campus-trial-access';
       if (target) {
         const response = await fetch(target, {
           credentials: 'same-origin', cache: 'no-store', redirect: 'error'
@@ -53,9 +55,10 @@
       const session = await fetch('/api/v1/me', {credentials: 'same-origin', cache: 'no-store', redirect: 'error'});
       if (!session.ok) throw new Error('unavailable');
       const viewer = await session.json();
+      const schoolRequired = status.dataset.trialMember !== '1' || status.dataset.trialAnyEmail !== '1';
       if (!status.dataset.researchOwner || viewer.forumUserId !== status.dataset.researchOwner ||
-          viewer.emailVerified !== true || viewer.campusEligible !== true ||
-          !Array.isArray(viewer.roles) || !viewer.roles.includes('archive_editor')) throw new Error('unavailable');
+          viewer.emailVerified !== true || (schoolRequired && viewer.campusEligible !== true) ||
+          !Array.isArray(viewer.roles) || (status.dataset.trialMember !== '1' && !viewer.roles.includes('archive_editor'))) throw new Error('unavailable');
       if (current !== generation || document.hidden) return;
       status.hidden = true;
       root.classList.remove('research-rechecking');

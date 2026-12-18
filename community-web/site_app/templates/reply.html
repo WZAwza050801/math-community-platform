@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if postNumber %}引用回复{% else %}回复讨论{% endif %} · 数学社区{% endblock %}
 {% block body_class %}reply-page{% endblock %}
-{% block head %}{% include "math_assets.html" %}<link rel="stylesheet" href="/static/editor-workspace.css?v=l184-hx-leaves-controller1">{% endblock %}
+{% block head %}{% include "math_assets.html" %}<link rel="stylesheet" href="/static/editor-workspace.css?v=w808-codemirror1">{% endblock %}
 {% block body %}
 <article class="reading editor-page reply-shell">
   <nav class="crumb reply-crumb" aria-label="面包屑">
@@ -34,7 +34,9 @@
     {% include "editor_math.html" %}
     <div class="editor-workspace" data-editor-workspace>
       <section data-editor-source>
-        <label>回复源码 <textarea name="sourceMarkdown" rows="12" aria-describedby="editor-source-help" required>{{ body | default('') }}</textarea></label>
+        <label><span id="editor-source-label">回复源码</span> <textarea name="sourceMarkdown" rows="12" aria-describedby="editor-source-help" required>
+{{ body | default('') }}</textarea></label>
+        <div data-editor-codemirror hidden></div>
         <div data-editor-visual role="textbox" aria-label="正文有限可视编辑（标题和单层文字格式）" aria-multiline="true" aria-describedby="editor-source-help" contenteditable="false" tabindex="0" hidden></div>
         <p class="meta" data-editor-visual-status role="status">有限可视编辑支持标题和单层文字格式中的单个文字片段；公式源码、换行和复杂结构只读。跨片段或结构修改请使用源码编辑。切换不改正文。</p>
       </section>

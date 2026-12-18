@@ -43,7 +43,12 @@ def test_plain_reply_uses_shared_editor_without_quote(client):
     assert 'contenteditable="false"' in visual and 'hidden' in visual and 'name=' not in visual
     assert '有限可视编辑支持标题和单层文字格式中的单个文字片段' in page.text
     assert '公式源码、换行和复杂结构只读' in page.text
-    assert page.text.index('/static/editor-source-model.js') < page.text.index('/static/editor-visual.js') < page.text.index('/static/editor-math.js')
+    assert 'data-editor-codemirror hidden' in page.text
+    scripts = ['/static/vendor/codemirror/codemirror.js', '/static/editor-codemirror.js',
+               '/static/editor-source-model.js', '/static/editor-visual.js', '/static/editor-math.js']
+    positions = [page.text.index(script) for script in scripts]
+    assert positions == sorted(positions)
+    assert client.get(scripts[0]).status_code == 200
     assert 'data-editor-surface="source"' in page.text and 'data-editor-surface="visual"' in page.text
     csrf = re.search(r'name="writeCsrf" value="([^"]+)"', page.text).group(1)
     source = '普通回复与公式 \\(x+1\\)\n\n# 标题\n\n$y^2$ 与 `代码 $z$`\n\n[u]保留源文[/u]'
@@ -65,10 +70,10 @@ def test_plain_reply_uses_shared_editor_without_quote(client):
 def test_plain_reply_failed_submit_keeps_body_without_adding_quote(client):
     _login(client)
     response = client.post('/discussions/102/reply', data={
-        'sourceMarkdown': '需要保留的中文草稿', 'intentId': 'plain-error-l178', 'writeCsrf': 'invalid'
+        'sourceMarkdown': '\n需要保留的中文草稿', 'intentId': 'plain-error-l178', 'writeCsrf': 'invalid'
     })
     assert response.status_code == 403
-    assert '需要保留的中文草稿' in response.text
+    assert re.search(r'<textarea\b[^>]*name="sourceMarkdown"[^>]*>\n\n需要保留的中文草稿</textarea>', response.text)
     assert 'name="excerpt"' not in response.text
     assert 'data-editor-workspace' in response.text
     assert 'data-preview-toggle' in response.text

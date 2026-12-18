@@ -3060,8 +3060,10 @@ def _create_topic(conn, user, payload: dict, *, allow_problem_refs: bool = True)
         raise ApiError(422, 'invalid_field', '研究贡献类型无效。', {'researchContributionKind': '请选择有效的研究贡献类型。'})
     problem_uid = payload.get("problemUid")
     if problem_uid:
+        from site_app.trial_editions import current, installed
+
         found = conn.execute("SELECT 1 FROM problems WHERE problem_uid = ?", (problem_uid,)).fetchone()
-        if found is None:
+        if found is None or (installed(conn) and current(conn, problem_uid) is None):
             raise ApiError(422, "invalid_field", "没有这个公开问题。", {"problemUid": "问题编号不存在。"})
     from site_app.anonymity import parse_flag
     anonymous = parse_flag(payload)
@@ -4887,6 +4889,12 @@ def _close_account(conn, payload: dict, actor) -> dict:
     conn.execute('DELETE FROM dm_messages WHERE sender_id = ?', (actor_id,))
     conn.execute("UPDATE dm_participants SET state = 'hidden', last_read_message_id = 0 WHERE user_id = ?", (actor_id,))
     conn.execute('DELETE FROM dm_preferences WHERE user_id = ?', (actor_id,))
+    conn.execute('DELETE FROM contact_cases WHERE user_id = ?', (actor_id,))
+    from site_app.trial_editions import installed as trial_editions_installed
+    if trial_editions_installed(conn):
+        conn.execute('DELETE FROM trial_correction_intents WHERE actor=?', (actor_id,))
+        conn.execute("""UPDATE trial_corrections SET user_id=NULL,location='',body='',source='',reply='',
+            contact_id=NULL,state='withdrawn',revision=revision+1 WHERE user_id=?""", (actor_id,))
     conn.execute("UPDATE users SET closed=1,bio='',research_areas='[]',roles='[]', "
                  "campus_badge_visible=0,campus_eligible=0,email_verified=0 WHERE forum_user_id=?", (actor_id,))
     if existing:
@@ -5323,6 +5331,7 @@ def _html(request: Request, name: str, context: dict, status: int = 200):
     context.setdefault("supportEmail", SUPPORT_EMAIL)
     context.setdefault("closureEffect", CLOSURE_EFFECT)
     context.setdefault("campusTrial", request.app.state.settings.env == "staging")
+    context.setdefault("allowAnyEmail", request.app.state.settings.allow_any_email)
     context.setdefault("demoFixtures", request.app.state.settings.demo_fixtures)
     if name == "login.html":
         context.setdefault("recoveryAvailable", _recovery_available(request.app.state.settings))

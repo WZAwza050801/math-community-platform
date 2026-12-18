@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}最新讨论 · 数学社区{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/discussion-list.css?v=l184-card">{% endblock %}
+{% block body_class %}read-page read-discussions{% endblock %}
 {% block body %}
 {% set view = view | default('list') %}
 {% set media = media | default(false) %}
@@ -14,11 +15,17 @@
 {% set cardHref = cardHref | default('/discussions?view=card') %}
 <div class="wrap reading">
   <p class="crumb"><a href="/">首页</a> / 最新讨论</p>
-  <h1>讨论</h1>
-  <p class="mode">
+  <header class="read-head">
+    <h1>讨论</h1>
+    <p class="read-intro">浏览各专题的公开讨论，按发表时间或最近活动排序。</p>
+  </header>
+  <div class="read-columns">
+  <div class="read-content">
+  <div class="discussion-controls">
+  <nav class="mode" aria-label="讨论排序">
     <a href="{{ newestHref }}" {% if sort == "new" %}aria-current="page"{% endif %}>最新</a>
     <a href="{{ activityHref }}" {% if sort == "activity" %}aria-current="page"{% endif %}>最近活动</a>
-  </p>
+  </nav>
   <form method="get" action="/discussions">
     <input type="hidden" name="sort" value="{{ sort }}">
     <input type="hidden" name="view" value="{{ view }}">
@@ -31,10 +38,11 @@
     <label><input type="checkbox" name="media" value="1" {% if media %}checked{% endif %}>只看图片</label>
     <button type="submit">筛选</button>
   </form>
-  <p class="mode" aria-label="列表视图">
+  <nav class="mode" aria-label="列表视图">
     <a href="{{ listHref }}" {% if view == 'list' %}aria-current="page"{% endif %}>经典</a>
     <a href="{{ cardHref }}" {% if view == 'card' %}aria-current="page"{% endif %}>卡片</a>
-  </p>
+  </nav>
+  </div>
   {% if listing.topicsState == "expired" %}
   <p class="state error">列表已更新，请<a href="{{ refreshHref }}">刷新列表</a>。</p>
   {% elif listing.topicsState != "ok" %}
@@ -57,5 +65,12 @@
   </div>
   {% endif %}
   {% if nextHref %}<p><a href="{{ nextHref }}" data-discussions-next data-list-more>下一页</a> <span role="status" aria-live="polite" data-list-status></span></p><script defer src="/static/list-more.js?v=l184-bd"></script>{% elif listing['items'] %}<p class="meta">没有更多了。</p>{% endif %}
+  </div>
+  <aside class="read-aside">
+    <h2>参与讨论</h2>
+    <p>先选专题，再发表问题或证明尝试。引用已有讨论时，可以直接定位到楼层。</p>
+    <a href="/communities">选择专题</a>
+  </aside>
+  </div>
 </div>
 {% endblock %}

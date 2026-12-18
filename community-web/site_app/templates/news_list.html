@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% block title %}数学新闻 · 数学社区{% endblock %}
+{% block body_class %}read-page read-news-list{% endblock %}
 {% block body %}
 <article class="wrap reading news-archive">
   {% set kind = kind | default('all') %}
   <p class="crumb"><a href="/">首页</a></p>
-  <h1>数学新闻</h1>
+  <header class="read-head">
+    <h1>数学新闻</h1>
   <div class="news-filter-panel">
     <div class="news-time-controls">
       <nav class="mode" aria-label="按日期筛选新闻">
@@ -32,6 +34,9 @@
     <p class="meta">按本站发布时间筛选，采用北京时间。</p>
     {% endif %}
   </div>
+  </header>
+  <div class="read-columns">
+  <div class="read-content">
   <div class="news-results">
     {% for item in listing["items"] %}
     {% if item.archiveDate and (loop.first or item.archiveDate != loop.previtem.archiveDate) %}
@@ -49,6 +54,13 @@
     <p class="state empty">这段时间暂无公开新闻。 <a href="/news">查看全部</a></p>
     {% endfor %}
     {% if next_url %}<p class="news-next"><a href="{{ next_url }}">下一页</a></p>{% endif %}
+  </div>
+  </div>
+  <aside class="read-aside">
+    <h2>新闻归档</h2>
+    <p>点击日期查看当天的条目。进入新闻详情，可以查阅原始来源和相关讨论。</p>
+    <a href="/news">全部新闻</a>
+  </aside>
   </div>
 </article>
 {% endblock %}

@@ -1,9 +1,15 @@
 {% extends "base.html" %}
 {% block title %}{{ item.title }} · 数学社区{% endblock %}
+{% block body_class %}read-page read-source{% endblock %}
 {% block body %}
-<article class="reading">
-  <h1>{{ item.title }}</h1>
+<article class="wrap reading">
+  <p class="crumb"><a href="/">首页</a> / <a href="/problems">问题档案</a> / 来源</p>
+  <header class="read-head">
+    <h1>{{ item.title }}</h1>
   <p>{{ item.locator }}</p>
+  </header>
+  <div class="read-columns">
+  <div class="read-content">
   <p>{{ item.note }}</p>
   {% if item.href %}
   <p>来源地址：{{ item.href }}</p>
@@ -11,6 +17,7 @@
   <p><a href="{{ item.safeHref }}" rel="noopener noreferrer">打开来源地址</a></p>
   {% endif %}
   {% endif %}
+  <h2>关联记录</h2>
   {% if problem %}
   <p><a href="/problems/{{ problem.problemUid }}{% if originFloor %}?topicId={{ originFloor.topicId }}&amp;postNumber={{ originFloor.postNumber }}{% endif %}">{{ '返回问题' if returnToProblem else '查看关联问题' }} {{ problem.problemUid }}</a></p>
   {% if item.problemUid and item.problemUid != problem.problemUid %}
@@ -26,5 +33,11 @@
   <p><a href="/discussions/{{ link.topicId }}?postNumber={{ link.postNumber }}#post-{{ link.postNumber }}">查看相关讨论第 {{ link.postNumber }} 楼</a></p>
   {% endfor %}
   {% endif %}
+  </div>
+  <aside class="read-aside">
+    <h2>关于来源</h2>
+    <p>核对论文版本和具体位置，留意引用的结论适用于原问题还是某个特例。</p>
+  </aside>
+  </div>
 </article>
 {% endblock %}

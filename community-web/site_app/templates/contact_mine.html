@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}我的反馈 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}{% endblock %}
+{% block body %}
+{% set private_label = '我的反馈' %}{% set private_reopen = '/account/contact' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <h1>我的反馈</h1><p><a href="/contact">提交新反馈</a></p>
+  {% if request.app.state.trial_release_selection | default(false) %}<p><a href="/account/problem-corrections">我的题卡纠错</a></p>{% endif %}
+  <ul>{% for item in items %}<li><a href="/account/contact/{{ item.id }}">{{ categories.get(item.category, '其他') }}：{{ item.body[:80] }}</a> · {{ '已回复' if item.state == 'replied' else '处理中' }}</li>{% else %}<li>还没有反馈。</li>{% endfor %}</ul>
+</article>
+{% endblock %}

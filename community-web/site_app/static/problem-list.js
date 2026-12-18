@@ -1,4 +1,17 @@
 (() => {
+  const field = document.getElementById('catalog-field');
+  const subfield = document.getElementById('catalog-subfield');
+  if (field && subfield) {
+    field.addEventListener('change', () => {
+      subfield.value = '';
+      subfield.disabled = !field.value;
+      for (const option of subfield.querySelectorAll('option[data-field]')) {
+        option.hidden = option.dataset.field !== field.value;
+        option.disabled = option.hidden;
+      }
+    });
+  }
+
   const pager = document.querySelector('[data-problem-pagination]');
   const list = document.querySelector('[data-problem-list]');
   if (!pager || !list) return;
@@ -35,6 +48,7 @@
         state.className = 'problem-list-status';
         state.textContent = item.overallStatusLabel;
         content.append(id, link);
+        if (item.trialEdition) content.append(item.trialEdition.review === 'reviewed' ? ' · 人工已审' : ' · 待核对');
         li.append(content, state);
         list.append(li);
         if (window.renderArchiveProblemMath) window.renderArchiveProblemMath(link);

@@ -1,10 +1,12 @@
-﻿{% set guarded_research_page = request is defined and request.method == 'GET' and request.app.state.internal_archive | default(false) and request.app.state.research_access_mode | default('') == 'campus' and request.app.state.research_role_guard | default(false) and ((item is defined and item.problemUid is defined and request.url.path.startswith('/problems/')) or request.url.path == '/internal/problem-index' or request.url.path == '/internal/editorial' or request.url.path.startswith('/internal/editorial/') or request.url.path == '/internal/cards' or request.url.path.startswith('/internal/cards/') or (request.url.path in ['/problems', '/search'] and viewer and 'archive_editor' in viewer.roles)) %}
+{% set trial_member_page = request is defined and request.app.state.campus_trial_members | default(false) and viewer and (not request.url.path.startswith('/internal/') or (request.url.path.startswith('/internal/problems/') and request.url.path.endswith('/discuss'))) %}
+{% set guarded_research_page = request is defined and request.method == 'GET' and request.app.state.internal_archive | default(false) and request.app.state.research_access_mode | default('') == 'campus' and request.app.state.research_role_guard | default(false) and (trial_member_page or (item is defined and item.problemUid is defined and request.url.path.startswith('/problems/')) or request.url.path == '/internal/problem-index' or request.url.path == '/internal/editorial' or request.url.path.startswith('/internal/editorial/') or request.url.path == '/internal/cards' or request.url.path.startswith('/internal/cards/') or (request.url.path in ['/problems', '/search'] and viewer and 'archive_editor' in viewer.roles)) %}
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}数学社区{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/app-icon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#145e5a">
   <script src="/static/appearance.js"></script>
@@ -17,7 +19,7 @@
   <style>html.research-rechecking #content, html.research-rechecking .finder, html.research-rechecking .account { visibility: hidden; }</style>
   {% endif %}
   {% if request is defined and request.app.state.internal_archive | default(false) and request.app.state.research_access_mode | default('') == 'campus' and request.app.state.research_role_guard | default(false) %}
-  <script defer src="/static/research-page-guard-l184.js?v=8"></script>
+  <script defer src="/static/research-page-guard-l184.js?v=11"></script>
   {% endif %}
   <script defer src="/static/editor-media.js?v=l189-w807"></script>
   <script defer src="/static/site-navigation.js?v=l184-notifications"></script>
@@ -26,7 +28,7 @@
   <link rel="stylesheet" href="/static/appearance.css?v=l184-bv">
   <link rel="stylesheet" href="/static/appearance-prefs.css?v=l189-w814">
   <link rel="stylesheet" href="/static/offline-indicator.css?v=l189-w809">
-  <link rel="stylesheet" href="/static/redesign.css?v=profile-r1">
+  <link rel="stylesheet" href="/static/redesign.css?v=read-r1">
 </head>
 <body class="hx-shell {% block body_class %}{% endblock %}">
   <a class="skip" href="#content">跳到内容</a>
@@ -67,6 +69,10 @@
       <a href="/account/messages" data-dm-badge data-viewer-handle="{{ viewer.handle }}">私信{% if viewer.unreadMessages %}（{{ viewer.unreadMessages }}）{% endif %}</a>
       {% if "news_editor" in viewer.roles %}<a href="/staff/news">新闻编辑</a>{% endif %}
       {% if "staff" in viewer.roles %}<a href="/staff/topics">审核</a>{% endif %}
+      {% if request is defined and request.app.state.trial_release_selection | default(false) %}
+      {% if "staff" in viewer.roles %}<a href="/staff/workbench">站务工作台</a>{% endif %}
+      {% if "archive_editor" in viewer.roles or "archive_publisher" in viewer.roles %}<a href="/staff/problem-corrections">题卡纠错队列</a>{% endif %}
+      {% endif %}
       {% if viewer.moderationUI | default(false) %}<a href="/staff/moderation">举报与申诉</a>{% endif %}
       {% else %}
       <a href="/login">登录</a>
@@ -74,11 +80,15 @@
       {% endif %}
     </p>
   </header>
+  {% if request is defined and request.app.state.campus_trial_members | default(false) %}
+  <aside class="wrap" aria-label="内测提示"><p><strong>内部测试版</strong> · 功能和内容仍在完善，遇到问题可以<a href="/contact">联系站务</a>。</p></aside>
+  {% endif %}
   {% if guarded_research_page %}
-  <p id="research-recheck-status" data-research-owner="{{ viewer.forumUserId if viewer else '' }}" role="status" aria-live="polite">正在核对访问权限…</p>
+  <p id="research-recheck-status" data-research-owner="{{ viewer.forumUserId if viewer else '' }}" data-trial-member="{{ '1' if trial_member_page else '0' }}" data-trial-any-email="{{ '1' if trial_member_page and request.app.state.settings.allow_any_email else '0' }}" role="status" aria-live="polite">正在核对访问权限…</p>
   {% endif %}
   <main id="content" tabindex="-1">
     {% block body %}{% endblock %}
   </main>
+  <footer class="wrap"><p><a href="/contact">联系我们</a></p></footer>
 </body>
 </html>

@@ -6,6 +6,7 @@
 {% block body %}
 <article class="reading">
   <h1>主题审核</h1>
+  <p><a href="/staff/contact">处理用户反馈</a></p>
   <p><a href="/staff/notices">管理全站公告</a></p>
   {% if withdrawnTopics %}<section><h2>已撤下主题</h2><ul>
     {% for topic in withdrawnTopics %}<li><a href="/staff/discussions/{{ topic.id }}">{{ topic.title }}</a></li>{% endfor %}

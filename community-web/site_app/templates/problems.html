@@ -1,20 +1,98 @@
 {% extends "base.html" %}
-{% block title %}{{ '内部研究索引' if request.app.state.internal_archive | default(false) else '开放问题' }} · 数学社区{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/vendor/katex/katex.min.css"><link rel="stylesheet" href="/static/problem-page.css"><script defer src="/static/vendor/katex/katex.min.js"></script><script defer src="/static/problem-math.js?v=ff654ec8127f"></script><script defer src="/static/problem-list.js"></script>{% endblock %}
+{% block title %}{{ '问题档案' if catalog is defined else ('内部研究索引' if request.app.state.internal_archive | default(false) else '开放问题') }} · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/vendor/katex/katex.min.css"><link rel="stylesheet" href="/static/problem-page.css?v=research-fields"><script defer src="/static/vendor/katex/katex.min.js"></script><script defer src="/static/problem-math.js?v=ff654ec8127f"></script><script defer src="/static/problem-list.js?v=research-fields"></script>{% endblock %}
+{% block body_class %}read-page read-problems{% endblock %}
 {% block body %}
 {% set internal = request.app.state.internal_archive | default(false) %}
+{% set can_view_inventory = request.app.state.inventory_enabled | default(false) and viewer and ('staff' in viewer.roles or 'archive_editor' in viewer.roles) %}
 <div class="problem-page problem-list-page">
+  {% if catalog is defined %}
+  <p class="problem-breadcrumb"><a href="/">首页</a><span aria-hidden="true"> / </span>问题档案</p>
+  <header class="problem-header">
+    <h1>问题档案</h1>
+    <p class="problem-list-intro">内测试读。标记「待核对」的题目欢迎提交纠错。{% if can_view_inventory %} <a href="/staff/data-inventory">题库盘点</a>{% endif %}</p>
+  </header>
+  <div class="problem-list-shell">
+    <form action="/problems" method="get" class="problem-catalog-filters">
+      <p><label for="catalog-q">关键词</label> <input id="catalog-q" name="q" value="{{ catalog.filters.q }}" maxlength="160"></p>
+      <p>
+        <label for="catalog-field">研究方向</label>
+        <select id="catalog-field" name="field">
+          <option value="">不限</option>
+          {% for field_id, field_config in catalog.fields.items() %}
+          <option value="{{ field_id }}"{% if catalog.filters.field == field_id %} selected{% endif %}>{{ field_config.label }}</option>
+          {% endfor %}
+        </select>
+      </p>
+      <p>
+        <label for="catalog-subfield">子方向</label>
+        <select id="catalog-subfield" name="subfield"{% if not catalog.filters.field %} disabled{% endif %}>
+          <option value="">全部子方向</option>
+          {% for field_id, field_config in catalog.fields.items() %}
+          {% for subfield_id, subfield_config in field_config.subfields.items() %}
+          <option value="{{ subfield_id }}" data-field="{{ field_id }}"{% if catalog.filters.subfield == subfield_id %} selected{% endif %}{% if catalog.filters.field and field_id != catalog.filters.field %} hidden disabled{% endif %}>{{ subfield_config[0] }}</option>
+          {% endfor %}
+          {% endfor %}
+        </select>
+      </p>
+      <p><label for="catalog-paper">论文标题、arXiv 或 DOI</label> <input id="catalog-paper" name="paper" value="{{ catalog.filters.paper }}" maxlength="160"></p>
+      <p><label for="catalog-direction">方向名称或 MSC</label> <input id="catalog-direction" name="direction" value="{{ catalog.filters.direction }}" maxlength="160"></p>
+      <div class="problem-catalog-years">
+        <p><label for="catalog-year-from">发表年份从</label>
+          <input id="catalog-year-from" name="year_from" type="number" min="1000" max="9999" value="{{ catalog.filters.year_from if catalog.filters.year_from is not none else '' }}"></p>
+        <p><label for="catalog-year-to">到</label>
+          <input id="catalog-year-to" name="year_to" type="number" min="1000" max="9999" value="{{ catalog.filters.year_to if catalog.filters.year_to is not none else '' }}"></p>
+      </div>
+      <p class="problem-catalog-actions"><button type="submit">搜索问题</button> <a href="/problems">清除筛选</a></p>
+    </form>
+    <div class="problem-list-heading"><h2>找到 {{ catalog.total }} 道题</h2></div>
+    <ul class="problem-list">
+      {% for item in catalog["items"] %}
+      <li><div>
+        <span class="problem-list-id">{{ item.problemUid }}</span>
+        <a href="/problems/{{ item.problemUid | urlencode }}" data-problem-math>{{ item.title }}</a>
+        {% if item.paper_title or item.arxiv %}<div class="problem-muted">{{ item.paper_title or item.arxiv }}{% if item.year %} · {{ item.year }}{% endif %}</div>{% endif %}
+        {% if item.field_matches %}<div class="problem-muted">方向匹配：{% for match in item.field_matches %}MSC {{ match.code }}{% if match.label %} · {{ match.label }}{% endif %}{% if not loop.last %}；{% endif %}{% endfor %}</div>{% endif %}
+        {% for topic in item.topics %}
+        <div class="problem-muted" data-catalog-topic>
+          主题依据：{{ topic.label }} · {{ topic.assignment.evidence }}
+          <a href="https://arxiv.org/abs/{{ topic.assignment.arxiv | urlencode }}">出处</a>
+        </div>
+        <div class="problem-muted" data-catalog-tags>标签：{{ topic.assignment.tags | join('、') }}</div>
+        {% endfor %}
+        {% if item.topics and item.original_msc %}<div class="problem-muted" data-catalog-msc>原 MSC：{{ item.original_msc | join('、') }}</div>{% endif %}
+      </div><span class="problem-list-status">{{ '人工已审' if item.review == 'reviewed' else '待核对' }}</span></li>
+      {% else %}
+      <li class="problem-muted">这一页没有符合条件的题目。</li>
+      {% endfor %}
+    </ul>
+    {% if catalog.previous or catalog.next %}
+    <nav class="problem-list-more" aria-label="搜索结果分页">
+      {% if catalog.previous %}<a href="{{ catalog.previous }}">上一页</a>{% endif %}
+      {% if catalog.next %}<a href="{{ catalog.next }}">下一页</a>{% endif %}
+    </nav>
+    {% endif %}
+  </div>
+  {% else %}
   <p class="problem-breadcrumb"><a href="/">首页</a><span aria-hidden="true"> / </span>{{ '内部研究索引' if internal else '开放问题' }}</p>
-  <header class="problem-header"><div class="problem-eyebrow"><span class="problem-eyebrow-mark"></span> {{ 'RESEARCH INDEX' if internal else 'OPEN PROBLEMS' }} <span class="problem-eyebrow-slash">/</span> 问题档案</div><h1>{{ ('研究索引（学院内测）' if request.app.state.research_access_mode == 'campus' else '研究索引（仅本机）') if internal else '开放问题' }}</h1><p class="problem-list-intro">{% if internal %}包含已解决、非命题和待核对记录；原库索引状态不代表独立核验。<br><a href="/internal/problem-index">按研究方向和状态查找</a> · <a href="/internal/cards">浏览全部题卡及未归并题卡</a>{% if request.app.state.lookup_editorial is defined %} · <a href="/internal/editorial">正文整理队列</a>{% endif %}{% else %}浏览问题陈述，查阅来源与核验记录。{% endif %}</p></header>
+  {% if can_view_inventory %}<p class="problem-list-intro"><a href="/staff/data-inventory">题库盘点</a></p>{% endif %}
+  <header class="problem-header"><div class="problem-eyebrow"><span class="problem-eyebrow-mark"></span> {{ 'RESEARCH INDEX' if internal else 'OPEN PROBLEMS' }} <span class="problem-eyebrow-slash">/</span> 问题档案</div><h1>{{ ('研究索引（学院内测）' if request.app.state.research_access_mode == 'campus' else '研究索引（仅本机）') if internal else '开放问题' }}</h1><p class="problem-list-intro">{% if internal %}包含已解决、非命题和待核对记录；原库索引状态不代表独立核验。{% if not (request.app.state.campus_trial_members | default(false)) or (viewer and 'archive_editor' in viewer.roles) %}<br><a href="/internal/problem-index">按研究方向和状态查找</a> · <a href="/internal/cards">浏览全部题卡及未归并题卡</a>{% if request.app.state.lookup_editorial is defined %} · <a href="/internal/editorial">正文整理队列</a>{% endif %}{% endif %}{% else %}浏览问题陈述，查阅来源与核验记录。{% endif %}</p></header>
+  <div class="read-columns">
   <div class="problem-list-shell"><div class="problem-list-heading"><div><span class="problem-list-kicker">PROBLEM INDEX</span><h2>{{ '规范记录' if internal else '问题列表' }}</h2></div><span>{{ '内部待核对' if internal else '公开档案' }}</span></div>
   <ul class="problem-list" data-problem-list>
     {% for item in listing["items"] %}
-    <li><div><span class="problem-list-id">{{ item.problemUid }}</span><a href="/problems/{{ item.problemUid }}" data-problem-math>{{ item.title }}</a></div><span class="problem-list-status">{{ item.overallStatusLabel }}</span></li>
+    <li><div><span class="problem-list-id">{{ item.problemUid }}</span><a href="/problems/{{ item.problemUid }}" data-problem-math>{{ item.title }}</a>{% if item.trialEdition is defined %} · {{ '人工已审' if item.trialEdition.review == 'reviewed' else '待核对' }}{% endif %}</div><span class="problem-list-status">{{ item.overallStatusLabel }}</span></li>
     {% else %}
     <li class="problem-muted">没有公开问题。</li>
     {% endfor %}
   </ul>
   {% if listing.nextCursor %}<div class="problem-list-more" data-problem-pagination data-next-cursor="{{ listing.nextCursor }}"><button type="button">加载更多问题</button><span role="status" aria-live="polite"></span></div>{% endif %}
   </div>
+  <aside class="read-aside">
+    <h2>核对问题</h2>
+    <p>打开问题编号，查看陈述、假设、原始来源和时间线。引用时请附上编号与来源版本。</p>
+  </aside>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

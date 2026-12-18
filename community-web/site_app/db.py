@@ -515,6 +515,7 @@ def init_db(path: Path) -> None:
     from site_app.followers import FOLLOWERS_SCHEMA
     from site_app.social_schema import SOCIAL_SCHEMA
     from site_app.taxonomy import TAXONOMY_SCHEMA
+    from site_app.contact import CONTACT_SCHEMA
 
     with connect(path) as conn:
         conn.executescript(SCHEMA)
@@ -522,6 +523,7 @@ def init_db(path: Path) -> None:
         conn.executescript(SOCIAL_SCHEMA)
         conn.executescript(FOLLOWERS_SCHEMA)
         conn.executescript(TAXONOMY_SCHEMA)
+        conn.executescript(CONTACT_SCHEMA)
         _upgrade_attachment_tables(conn)
         if not conn.in_transaction:
             conn.execute('BEGIN IMMEDIATE')
@@ -1106,10 +1108,18 @@ def reindex_topic(conn: sqlite3.Connection, topic_id: int) -> None:
 
 
 def reindex(conn: sqlite3.Connection) -> None:
+    from site_app.trial_editions import current, installed, reindex_edition
+
+    trial = installed(conn)
     conn.execute("DELETE FROM search_doc")
     conn.execute("DELETE FROM search_fts")
     docs: list[tuple] = []
     for row in conn.execute("SELECT problem_uid, title, statement, assumptions FROM problems"):
+        if trial:
+            edition = current(conn, row['problem_uid'])
+            if edition:
+                reindex_edition(conn, row['problem_uid'], edition['title'], edition['markdown'], update_fts=False)
+            continue
         alias_rows = conn.execute(
             "SELECT alias FROM problem_aliases WHERE problem_uid = ?",
             (row["problem_uid"],),
@@ -1144,6 +1154,8 @@ def reindex(conn: sqlite3.Connection) -> None:
         ).fetchone()
         body = visible_post_source(conn, opening["source_markdown"], False, row['id'], 1) if opening else ""
         docs.append(("discussion", str(row["id"]), row["title"], body, row["published_at"] or ""))
+    if trial:
+        conn.execute('INSERT INTO search_fts(doc_key,title,body) SELECT doc_key,normalized_title,body FROM search_doc')
     for kind, entity_id, title, body, published in docs:
         key = f"{kind}:{entity_id}"
         conn.execute(

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}联系我们 · 数学社区{% endblock %}
+{% block body %}
+<article class="wrap reading">
+  <h1>联系我们</h1>
+  <p>注册、登录或使用中遇到问题，可以在这里告诉站务。请不要填写密码或验证码。</p>
+  {% if contactMember %}<p>站务回复后，你可以在个人中心的「我的反馈」查看。</p>{% else %}<p>留下联系邮箱，站务可以通过邮件回复；不填写邮箱时无法收到回复。</p>{% endif %}
+  <form class="stack" method="post" action="/contact">
+    <input type="hidden" name="contactCsrf" value="{{ contactCsrf }}">
+    <label>反馈类型 <select name="category" required>{% for key, label in categories.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+    <label>问题或建议 <textarea name="body" maxlength="4000" required></textarea></label>
+    {% if not contactMember %}<label>联系邮箱（选填） <input name="email" type="email" maxlength="254" autocomplete="email"></label>{% endif %}
+    <button type="submit">提交反馈</button>
+  </form>
+</article>
+{% endblock %}

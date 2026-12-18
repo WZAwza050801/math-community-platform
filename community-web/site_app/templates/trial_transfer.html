@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}转交题卡审校 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}{% endblock %}
+{% block body %}
+{% set private_label = '转交题卡审校' %}{% set private_reopen = '/staff/contact' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}" data-private-session-check="/api/v1/trial-staff-access?role=staff">
+  <h1>转交题卡审校</h1>
+  <p><a href="/staff/contact">返回用户反馈</a> · 原反馈 {{ contact_id }}</p>
+  {% if item %}
+    <p>{{ item.id }} · {{ item.uid }} · {{ labels[item.state] }}</p>
+    <p><a href="/staff/problem-corrections">查看题卡纠错队列</a></p>
+  {% else %}
+  <form class="stack" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="intent" value="{{ intent }}">
+    <label>题卡版本 <select name="target" required><option value="">请选择</option>
+      {% for row in choices %}<option value="{{ row.uid }}:{{ row.version }}">{{ row.uid }} · {{ row.title }} · 第 {{ row.version }} 版</option>{% endfor %}
+    </select></label>
+    <label>出错位置 <input name="location" required maxlength="250"></label>
+    <label>审校所需说明 <textarea name="body" required maxlength="4000"></textarea></label>
+    <label>来源线索（选填） <input name="source" maxlength="1000"></label>
+    <button>转交审校</button>
+  </form>
+  {% endif %}
+</article>
+{% endblock %}

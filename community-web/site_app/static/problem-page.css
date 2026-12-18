@@ -73,6 +73,13 @@ form.stack.research-filters { grid-template-columns: 2fr 1fr 1fr auto; align-ite
 .problem-list-shell { background: #fff; border: 1px solid #e5eaf0; border-radius: 8px; }
 .problem-list-heading { display: flex; justify-content: space-between; align-items: end; padding: 1.6rem 1.9rem 1.2rem; }
 .problem-list-heading h2 { margin-top: .25rem; }.problem-list-heading > span { color: #a0acb8; font-size: .76rem; }
+.problem-catalog-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; padding: 1.5rem 1.9rem; border-bottom: 1px solid #edf0f3; color: #34485f; font-size: .88rem; }
+.problem-catalog-filters p { margin: 0; min-width: 0; }
+.problem-catalog-filters label { display: block; margin-bottom: .35rem; }
+.problem-catalog-filters input, .problem-catalog-filters select { box-sizing: border-box; width: 100%; min-height: 2.5rem; padding: .35rem .55rem; border: 1px solid #cfdae6; border-radius: 5px; background: #fff; font: inherit; color: inherit; }
+.problem-catalog-filters select:disabled { background: #f8fafc; }
+.problem-catalog-years { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.problem-catalog-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: .75rem; }
 .problem-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid #edf0f3; }
 .problem-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 1px solid #edf0f3; padding: 1.15rem 1.9rem; }
 .problem-list li:last-child { border-bottom: 0; }.problem-list li:hover { background: #f8fafc; }
@@ -105,4 +112,7 @@ form.stack.research-filters { grid-template-columns: 2fr 1fr 1fr auto; align-ite
   .problem-structured .problem-section-heading h2 { font-size: 1.12rem; }
   .problem-prose { font-size: .96rem; line-height: 1.5; }.problem-list li { align-items: flex-start; padding: 1.1rem 1.2rem; }
   .problem-list-heading { padding: 1.3rem 1.2rem 1rem; }.problem-list-status { text-align: right; }
+  .problem-catalog-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 1.2rem; }
+  .problem-catalog-filters > :first-child { grid-column: 1 / -1; }
 }
+@media (max-width: 450px) { .problem-catalog-filters { grid-template-columns: minmax(0, 1fr); gap: .75rem; } }

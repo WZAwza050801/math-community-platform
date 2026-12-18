@@ -139,10 +139,13 @@ def news_list(conn: sqlite3.Connection, origin: str, *, cursor: str | None, limi
 
 
 def news_detail(conn: sqlite3.Connection, origin: str, slug: str, *, include_research: bool = True) -> dict:
+    from site_app.trial_editions import current, installed
+
     row = conn.execute("SELECT * FROM news WHERE slug = ?", (slug,)).fetchone()
     if row is None or row["state"] != "published" or not row["source_name"] or not news_source_href(row["source_url"]):
         raise ApiError(404, "not_found", "这篇内容已经撤下或不存在。")
     item = _news_item(row, origin)
+    trial = include_research and installed(conn)
     item.update(
         {
             "body": row["body"],
@@ -156,7 +159,8 @@ def news_detail(conn: sqlite3.Connection, origin: str, slug: str, *, include_res
                 else None
             ),
             "problemUids": ([uid for uid in json.loads(row["problem_uids"])
-                             if conn.execute("SELECT 1 FROM problems WHERE problem_uid = ?", (uid,)).fetchone()]
+                             if (current(conn, uid) if trial else conn.execute(
+                                 "SELECT 1 FROM problems WHERE problem_uid = ?", (uid,)).fetchone())]
                             if include_research else []),
             "discussion": None,
         }
@@ -385,8 +389,20 @@ def problem_list(conn: sqlite3.Connection, origin: str, *, cursor: str | None, l
     keys = [f"problem:{row['problem_uid']}" for row in rows]
     chosen, next_cursor = _page(conn, "problems" if include_research else "problems:public", keys, cursor, limit)
     by_id = {row["problem_uid"]: row for row in rows}
-    items = [_problem_summary(conn, by_id[key.split(":", 1)[1]], origin) for key in chosen
-             if key.split(":", 1)[1] in by_id]
+    from site_app.trial_editions import current, installed
+    versioned = installed(conn)
+    items = []
+    for key in chosen:
+        uid = key.split(":", 1)[1]
+        if uid not in by_id:
+            continue
+        edition = current(conn, uid) if versioned else None
+        if versioned and edition is None:
+            continue
+        item = _problem_summary(conn, by_id[uid], origin)
+        if edition:
+            item.update(title=edition['title'], trialEdition={'version': edition['version'], 'review': edition['review']})
+        items.append(item)
     return {"items": items, "nextCursor": next_cursor}
 
 
@@ -400,6 +416,10 @@ def problem_detail(conn: sqlite3.Connection, origin: str, uid: str, *, include_r
     canonical = alias["problem_uid"] if alias else uid
     row = conn.execute("SELECT * FROM problems WHERE problem_uid = ?", (canonical,)).fetchone()
     if row is None:
+        raise ApiError(404, "not_found", "没有这个公开问题。")
+    from site_app.trial_editions import current, installed
+    edition = current(conn, canonical)
+    if edition is None and installed(conn):
         raise ApiError(404, "not_found", "没有这个公开问题。")
     aliases = [
         item["alias"]
@@ -465,8 +485,9 @@ def problem_detail(conn: sqlite3.Connection, origin: str, uid: str, *, include_r
     return {
         "problemUid": canonical,
         "aliasUsed": uid if uid != canonical else None,
-        "title": row["title"],
-        "statement": row["statement"],
+        "title": edition['title'] if edition else row["title"],
+        "statement": edition['markdown'] if edition else row["statement"],
+        **({'trialEdition': {'version': edition['version'], 'review': edition['review']}} if edition else {}),
         "assumptions": row["assumptions"],
         "overallStatus": status,
         "overallStatusLabel": OVERALL_LABELS[status],
@@ -487,6 +508,9 @@ def source_detail(conn: sqlite3.Connection, source_id: str, *, include_research:
         raise ApiError(404, "not_found", "没有这个公开来源。")
     row = conn.execute("SELECT * FROM sources WHERE id = ?", (source_id,)).fetchone()
     if row is None:
+        raise ApiError(404, "not_found", "没有这个公开来源。")
+    from site_app.trial_editions import current, installed
+    if installed(conn) and current(conn, row['problem_uid']) is None:
         raise ApiError(404, "not_found", "没有这个公开来源。")
     return {
         "id": row["id"],
@@ -778,12 +802,18 @@ def _search_rank(conn: sqlite3.Connection, row: sqlite3.Row, normalized: str) ->
 
 def _search_hit(conn: sqlite3.Connection, origin: str, row: sqlite3.Row) -> dict | None:
     if row["kind"] == "problem":
-        problem = problem_detail(conn, origin, row["entity_id"])
+        try:
+            problem = problem_detail(conn, origin, row["entity_id"])
+        except ApiError as exc:
+            if exc.status == 404:
+                return None
+            raise
         return {
             "kind": "problem",
             "id": problem["problemUid"],
             "title": problem["title"],
             "snippet": problem["statement"][:80],
+            **({'trialEdition': problem['trialEdition']} if 'trialEdition' in problem else {}),
             "publicUrl": problem["publicUrl"],
         }
     if row["kind"] == "news":
@@ -1026,6 +1056,9 @@ def _topic_summary(row: sqlite3.Row, origin: str, rank: int | None = None) -> di
 
 
 def _topic_problems(conn: sqlite3.Connection, topic_id: int) -> list[str]:
+    from site_app.trial_editions import current, installed
+
+    trial = installed(conn)
     return [
         row["problem_uid"]
         for row in conn.execute(
@@ -1036,6 +1069,7 @@ def _topic_problems(conn: sqlite3.Connection, topic_id: int) -> list[str]:
             "AND post.post_number=tp.post_number AND post.state='published')) ORDER BY tp.problem_uid",
             (topic_id,),
         )
+        if not trial or current(conn, row["problem_uid"]) is not None
     ]
 
 
