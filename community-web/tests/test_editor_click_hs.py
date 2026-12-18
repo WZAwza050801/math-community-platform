@@ -10,7 +10,7 @@ import os
 import re
 import hashlib
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from urllib.parse import urlsplit
@@ -159,7 +159,8 @@ def open_page(browser, synthetic_server, width, kind="reply", seeded=True, layou
     page = context.new_page()
     if seeded:
         fixed_time = datetime(2026, 12, 1, 12, tzinfo=timezone.utc)
-        page.clock.install(time=fixed_time)
+        # Let the clock advance between install and pause without overshooting the target.
+        page.clock.install(time=fixed_time - timedelta(minutes=1))
         page.clock.pause_at(fixed_time)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
