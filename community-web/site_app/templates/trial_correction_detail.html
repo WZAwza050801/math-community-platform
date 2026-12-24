@@ -24,7 +24,12 @@
   {% if sources %}<h2>题目来源</h2><ul>{% for source in sources %}<li>{{ source.title }} · {{ source.locator }} · {{ source.href }}</li>{% endfor %}</ul>{% endif %}
   {% if review and original %}<details><summary>查看提交时的版本</summary><h2>{{ original.title }}</h2><pre>{{ original.markdown }}</pre></details>{% endif %}
   <details><summary>查看当前版本</summary><h2>{{ edition.title }}</h2><pre>{{ edition.markdown }}</pre></details>
-  {% if proposal %}<h2>修订稿 · 第 {{ proposal.version }} 版</h2><p>{{ proposal.title }}</p><pre>{{ proposal.markdown }}</pre>{% endif %}
+  {% if proposal %}
+  <h2>修订差异</h2>
+  <p>从当前第 {{ edition.version }} 版到修订第 {{ proposal.version }} 版；仅显示标题与 Markdown 的逐行文字差异。</p>
+  <pre>{{ proposal_diff }}</pre>
+  <h2>修订稿 · 第 {{ proposal.version }} 版</h2><p>{{ proposal.title }}</p><pre>{{ proposal.markdown }}</pre>
+  {% endif %}
   {% if review and item.state in ('received', 'reviewing', 'awaiting_release') %}
   {% if item.state == 'received' %}
   <form class="stack" method="post">{{ hidden('take') }}<label>接手说明 <textarea name="reason" required maxlength="4000"></textarea></label><button>接手审校</button></form>

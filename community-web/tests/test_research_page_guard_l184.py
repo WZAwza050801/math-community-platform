@@ -11,6 +11,7 @@ def test_guard_is_scoped_to_authorized_candidate_page(guarded_site):
     assert 'research-rechecking' in page.text
     assert 'research-page-guard-l184.js' in page.text
     assert 'research-recheck-status' in page.text
+    assert 'hidden role="status" aria-live="polite">正在核对访问权限…</p>' in page.text
     assert 'data-research-owner="reviewer"' in page.text
     assert 'no-store' in page.headers['cache-control']
     editorial = client.get('/internal/editorial/p-private')

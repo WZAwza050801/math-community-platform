@@ -7,7 +7,7 @@
 {% set private_label = '我的发表' %}{% set private_reopen = '/account/posts' %}
 {% set private_draft_recovery = true %}{% set private_draft_kind = '主题修订' %}
 {% include "_private_session_status.html" %}
-<article class="reading" data-private-owner="{{ postsOwner | default(viewer.handle if viewer else '') }}" data-private-label="{{ private_label }}" data-private-initial-anchor="my-replies">
+<article class="wrap reading" data-private-owner="{{ postsOwner | default(viewer.handle if viewer else '') }}" data-private-label="{{ private_label }}" data-private-initial-anchor="my-replies">
   <p class="crumb"><a href="/account">我的</a></p>
   <h1 tabindex="-1">我的发表</h1>
   {% if message %}<p>{{ message }}</p>{% endif %}

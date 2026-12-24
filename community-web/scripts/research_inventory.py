@@ -11,9 +11,10 @@ from contextlib import ExitStack, closing
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+from site_app.inventory_history import compare_history
 from site_app.research_inventory import (
-    FINDING_HEADERS, SOURCE_HEADERS, csv_rows, open_report, publish, read_report,
-    select_findings, select_sources,
+    FINDING_HEADERS, SOURCE_HEADERS, csv_rows, normalize_valid_until, open_report, publish,
+    read_report, record_failure, select_findings, select_sources,
 )
 from site_app.trial_catalog_topics import TOPIC_ASSIGNMENTS
 
@@ -45,6 +46,15 @@ ISSUES = {
     'source_not_in_archive': '源库规范题未在档案快照找到', 'archive_not_in_source': '档案题未在源库快照找到',
     'archive_not_in_trial': '档案题未进内测快照', 'restricted': '档案题受限',
     'trial_not_in_archive': '内测题未在档案快照找到', 'restricted_in_trial': '受限题出现在内测快照',
+    'history_overlap': '历史差异交集', 'history_risk_overlap': '首批风险交集',
+}
+
+HISTORY_METRICS = {
+    'history_current': ('当前批题目录', '当前批 CSV 的完整规范题号'),
+    'history_differences': ('历史旧稿差异', '历史差异 CSV 的完整规范题号'),
+    'history_overlap': ('本批历史交集', '当前批与历史差异 CSV 的规范题号交集'),
+    'history_risk': ('首批风险', '可选首批风险 CSV 的完整规范题号'),
+    'history_risk_overlap': ('本批风险交集', '当前批与首批风险 CSV 的规范题号交集'),
 }
 
 
@@ -496,38 +506,74 @@ def inspect(dbs):
     batches = [dict(source=display(sid), name=per_source[sid]['name'], batch=batch,
                     date=batch_dates.get((sid, batch)), counts=dict(values))
                for (sid, batch), values in sorted(by_batch.items())]
+    metric('input_files', '输入快照文件', len(dbs), basis='本次盘点的独立 SQLite 文件')
+    metric('findings', '待整理发现', len(findings), basis='逐条检查结果；同一对象可有多项发现')
     return dict(metrics=metrics, distributions=distributions, source_types=by_source,
                 batches=batches if field & {'batch_id', 'ingest_batch_id'} else None,
                 issues=ISSUES, kinds=KIND_LABELS), list(per_source.values()), sorted(findings)
 
 
-def build_inventory(store, inputs):
+def build_inventory(store, inputs, valid_until=None, history=None):
     store = Path(store).resolve()
-    if not set(REQUIRED) <= inputs.keys() or not inputs.keys() <= set(REQUIRED + OPTIONAL):
-        raise ValueError('Source, archive and trial snapshots are required')
-    paths = [Path(path).resolve(strict=True) for path, _ in inputs.values()]
-    if (store in paths or (store.exists() and any(store.samefile(path) for path in paths))
-            or len(paths) != len(set(paths))):
-        raise ValueError('Use separate files for all input snapshots and the inventory store')
-    with ExitStack() as stack:
-        dbs, snapshots, states = {}, {}, {}
-        for key, (path, label) in sorted(inputs.items()):
-            if not display(label):
-                raise ValueError('Each snapshot requires a date or version label')
-            path = Path(path).resolve(strict=True)
-            db, checksum, state = _snapshot(stack, path)
-            dbs[key] = db
-            snapshots[key] = {'label': display(label), 'sha256': checksum}
-            states[path] = state
-        summary, sources, findings = inspect(dbs)
-        if any(_snapshot_state(path) != state for path, state in states.items()):
-            raise ValueError('An input snapshot changed while the inventory was running')
-    summary.update(format=FORMAT, snapshots=snapshots)
-    version = json.dumps({'summary': summary, 'sources': sorted(sources, key=lambda row: row['source']),
-                          'findings': findings}, ensure_ascii=False, sort_keys=True).encode()
-    revision = hashlib.sha256(version).hexdigest()
-    publish(store, revision, summary, sources, findings)
-    return revision
+    can_record_failure = False
+    try:
+        if not set(REQUIRED) <= inputs.keys() or not inputs.keys() <= set(REQUIRED + OPTIONAL):
+            raise ValueError('Source, archive and trial snapshots are required')
+        if history is None:
+            history = {}
+        if not isinstance(history, dict):
+            raise ValueError('History CSV inputs must be a mapping')
+        paths = [Path(path).resolve() for path, _ in inputs.values()]
+        paths += [Path(path).resolve() for path, _ in history.values()]
+        same_store = store in paths or (store.exists() and any(
+            path.exists() and store.samefile(path) for path in paths))
+        if same_store or len(paths) != len(set(paths)):
+            raise ValueError('Use separate files for all input snapshots, CSV registers and the inventory store')
+        # Only a report store proven separate from every input may record a failure.
+        can_record_failure = True
+        paths = [path.resolve(strict=True) for path in paths]
+        with ExitStack() as stack:
+            dbs, snapshots, states = {}, {}, {}
+            for key, (path, label) in sorted(inputs.items()):
+                if not display(label):
+                    raise ValueError('Each snapshot requires a date or version label')
+                path = Path(path).resolve(strict=True)
+                db, checksum, state = _snapshot(stack, path)
+                dbs[key] = db
+                snapshots[key] = {'label': display(label), 'sha256': checksum}
+                states[path] = state
+            summary, sources, findings = inspect(dbs)
+            if any(_snapshot_state(path) != state for path, state in states.items()):
+                raise ValueError('An input snapshot changed while the inventory was running')
+        history_summary, history_findings = compare_history(history) if history else (None, [])
+        findings = sorted(findings + history_findings)
+        history_counts = {
+            'history_current': history_summary['current']['count'],
+            'history_differences': history_summary['differences']['count'],
+            'history_overlap': history_summary['overlap_count'],
+            'history_risk': history_summary['risk']['count'] if history_summary['risk'] else None,
+            'history_risk_overlap': history_summary['risk_overlap_count'],
+        } if history_summary else {}
+        for key, (title, basis) in HISTORY_METRICS.items():
+            summary['metrics'][key] = dict(
+                title=title, count=history_counts.get(key), denominator=None, basis=basis)
+        summary['metrics']['findings']['count'] = len(findings)
+        summary.update(format=FORMAT, snapshots=snapshots, history=history_summary)
+        if valid_until is not None:
+            summary['valid_until'] = normalize_valid_until(valid_until)
+        version = json.dumps({'summary': summary, 'sources': sorted(sources, key=lambda row: row['source']),
+                              'findings': findings}, ensure_ascii=False, sort_keys=True).encode()
+        revision = hashlib.sha256(version).hexdigest()
+        publish(store, revision, summary, sources, findings)
+        return revision
+    except (ValueError, OSError, sqlite3.Error) as error:
+        if can_record_failure:
+            try:
+                record_failure(store, error)
+            except (OSError, sqlite3.Error):
+                # Preserve the build error when the report store itself is unavailable.
+                pass
+        raise
 
 
 def export_inventory(store, output):
@@ -556,6 +602,10 @@ def main():
     for key in REQUIRED + OPTIONAL:
         build.add_argument(f'--{key}-db', type=Path, required=key in REQUIRED)
         build.add_argument(f'--{key}-label', required=key in REQUIRED)
+    for key in ('current', 'differences', 'risk'):
+        build.add_argument(f'--history-{key}-csv', type=Path)
+        build.add_argument(f'--history-{key}-label')
+    build.add_argument('--valid-until', help='timezone-aware ISO 8601 deadline; no default TTL is assumed')
     export.add_argument('--out', required=True, type=Path)
     args = parser.parse_args()
     try:
@@ -567,7 +617,17 @@ def main():
                     parser.error(f'Supply both --{key}-db and --{key}-label')
                 if db:
                     inputs[key] = db, label
-            print(build_inventory(args.store, inputs))
+            history = {}
+            for key in ('current', 'differences', 'risk'):
+                csv_path = getattr(args, f'history_{key}_csv')
+                label = getattr(args, f'history_{key}_label')
+                if bool(csv_path) != bool(label):
+                    parser.error(f'Supply both --history-{key}-csv and --history-{key}-label')
+                if csv_path:
+                    history[key] = csv_path, label
+            if history and not {'current', 'differences'} <= history.keys():
+                parser.error('History current and differences CSV inputs must be supplied together')
+            print(build_inventory(args.store, inputs, valid_until=args.valid_until, history=history))
         else:
             print(export_inventory(args.store, args.out))
     except (ValueError, OSError, sqlite3.Error) as exc:

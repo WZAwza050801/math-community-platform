@@ -62,3 +62,38 @@ def test_preference_static_assets_are_local_and_small(client):
     assert 'text/css' in style.headers['content-type']
     assert 'data-density="compact"' in style.text
     assert 'prefers-contrast: more' in style.text
+
+
+def test_home_scenes_keep_semantic_content_and_no_script_fallback(client):
+    home = client.get('/')
+    assert home.status_code == 200
+    assert 'data-home-scenes' in home.text
+    assert 'data-home-scene-canvas aria-hidden="true"' in home.text
+    assert '<h1>Mathesis 数学研究平台</h1>' in home.text
+    assert 'href="/problems"' in home.text and 'href="/communities"' in home.text
+    assert 'data-home-scene disabled' in home.text
+    assert 'data-home-scene-mode disabled' in home.text
+    assert '启用浏览器脚本后可选择场景' in home.text
+    for scene in ('fluid', 'aurora', 'contours', 'flow', 'kaleido', 'lorenz', 'koch', 'galaxy'):
+        assert f'value="{scene}"' in home.text
+    # 原有真实内容区域不得被场景首层替换。
+    for text in ('数学新闻', '十大热帖', '登录', '注册'):
+        assert text in home.text
+
+
+def test_home_scene_assets_are_local_and_only_loaded_on_homepage(client):
+    home = client.get('/')
+    assert '<link rel="stylesheet" href="/static/home-scenes.css">' in home.text
+    assert '<script defer src="/static/home-scenes.js"></script>' in home.text
+    for path in ('/news', '/problems', '/discussions?sort=new', '/account'):
+        page = client.get(path)
+        assert page.status_code == 200
+        assert '/static/home-scenes.js' not in page.text
+        assert '/static/home-scenes.css' not in page.text
+        assert 'data-home-scene-canvas' not in page.text
+    script = client.get('/static/home-scenes.js')
+    assert script.status_code == 200
+    assert 'http://' not in script.text and 'https://' not in script.text
+    style = client.get('/static/home-scenes.css')
+    assert style.status_code == 200
+    assert '@media (prefers-reduced-motion: reduce)' in style.text

@@ -19,7 +19,7 @@
   <style>html.research-rechecking #content, html.research-rechecking .finder, html.research-rechecking .account { visibility: hidden; }</style>
   {% endif %}
   {% if request is defined and request.app.state.internal_archive | default(false) and request.app.state.research_access_mode | default('') == 'campus' and request.app.state.research_role_guard | default(false) %}
-  <script defer src="/static/research-page-guard-l184.js?v=11"></script>
+  <script defer src="/static/research-page-guard-l184.js?v=13"></script>
   {% endif %}
   <script defer src="/static/editor-media.js?v=l189-w807"></script>
   <script defer src="/static/site-navigation.js?v=l184-notifications"></script>
@@ -81,10 +81,10 @@
     </p>
   </header>
   {% if request is defined and request.app.state.campus_trial_members | default(false) %}
-  <aside class="wrap" aria-label="内测提示"><p><strong>内部测试版</strong> · 功能和内容仍在完善，遇到问题可以<a href="/contact">联系站务</a>。</p></aside>
+  <aside class="wrap" aria-label="内测提示"><p><strong>内部测试版 · 内测试读稿</strong> · 本批题目尚未经领域专家审定，可能存在数学错误或表述不完整；每题请以题目页所标版本及“人工已审／待核对”状态为准，发现错误可点击题目页的“报告题目错误”。功能仍在完善，遇到问题可以<a href="/contact">联系站务</a>。</p></aside>
   {% endif %}
   {% if guarded_research_page %}
-  <p id="research-recheck-status" data-research-owner="{{ viewer.forumUserId if viewer else '' }}" data-trial-member="{{ '1' if trial_member_page else '0' }}" data-trial-any-email="{{ '1' if trial_member_page and request.app.state.settings.allow_any_email else '0' }}" role="status" aria-live="polite">正在核对访问权限…</p>
+  <p id="research-recheck-status" data-research-owner="{{ viewer.forumUserId if viewer else '' }}" data-trial-member="{{ '1' if trial_member_page else '0' }}" data-trial-any-email="{{ '1' if trial_member_page and request.app.state.settings.allow_any_email else '0' }}" data-evidence-bibliographic-only="{{ '1' if unavailable | default(false) else '0' }}" hidden role="status" aria-live="polite">正在核对访问权限…</p>
   {% endif %}
   <main id="content" tabindex="-1">
     {% block body %}{% endblock %}

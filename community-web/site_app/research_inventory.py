@@ -42,7 +42,58 @@ CREATE TABLE IF NOT EXISTS inventory_findings (
 );
 CREATE INDEX IF NOT EXISTS inventory_findings_issue ON inventory_findings(revision,issue,row_id);
 CREATE INDEX IF NOT EXISTS inventory_findings_source ON inventory_findings(revision,source,row_id);
+CREATE TABLE IF NOT EXISTS inventory_refresh (
+    singleton INTEGER PRIMARY KEY CHECK (singleton=1),
+    attempted_at TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('succeeded','failed')),
+    revision TEXT REFERENCES inventory_reports,
+    error_type TEXT,
+    detail TEXT
+);
 """
+
+
+def _parse_time(value):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError('valid_until must be a timezone-aware ISO 8601 timestamp')
+    text = value.strip()
+    if text.endswith(('Z', 'z')):
+        text = text[:-1] + '+00:00'
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError as error:
+        raise ValueError('valid_until must be a timezone-aware ISO 8601 timestamp') from error
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError('valid_until must be a timezone-aware ISO 8601 timestamp')
+    return parsed.astimezone(timezone.utc)
+
+
+def normalize_valid_until(value):
+    return _parse_time(value).isoformat(timespec='seconds').replace('+00:00', 'Z')
+
+
+def report_freshness(report, now=None):
+    value = report.get('valid_until')
+    if value is None:
+        return 'unspecified'
+    try:
+        deadline = _parse_time(value)
+    except ValueError:
+        return 'invalid'
+    current = now or datetime.now(timezone.utc)
+    return 'expired' if current >= deadline else 'current'
+
+
+def _write_refresh(db, status, revision=None, error=None):
+    attempted_at = datetime.now(timezone.utc).isoformat(timespec='seconds')
+    error_type = type(error).__name__ if error is not None else None
+    detail = ' '.join(str(error).split())[:500] if error is not None else None
+    db.execute('''INSERT INTO inventory_refresh
+        VALUES (1,?,?,?,?,?)
+        ON CONFLICT(singleton) DO UPDATE SET attempted_at=excluded.attempted_at,
+            status=excluded.status,revision=excluded.revision,
+            error_type=excluded.error_type,detail=excluded.detail''',
+               (attempted_at, status, revision, error_type, detail))
 
 
 def publish(store, revision, summary, sources, findings):
@@ -54,19 +105,30 @@ def publish(store, revision, summary, sources, findings):
         with db:
             db.execute('BEGIN IMMEDIATE')
             active = db.execute('SELECT current FROM inventory_publication WHERE singleton=1').fetchone()
-            if active and active[0] == revision:
-                return
-            if db.execute('SELECT 1 FROM inventory_reports WHERE revision=?', (revision,)).fetchone() is None:
-                db.execute('INSERT INTO inventory_reports VALUES (?,?,?)',
-                           (revision, datetime.now(timezone.utc).isoformat(timespec='seconds'),
-                            json.dumps(summary, ensure_ascii=False, sort_keys=True)))
-                db.executemany('INSERT INTO inventory_sources VALUES (?,?,?,?,?,?,?,?,?,?)',
-                               ((revision, *(row[key] for key in SOURCE_COLUMNS)) for row in sources))
-                db.executemany('INSERT INTO inventory_findings VALUES (?,?,?,?,?,?,?,?,?)',
-                               ((revision, row_id, *row) for row_id, row in enumerate(findings, 1)))
-            db.execute('''INSERT INTO inventory_publication VALUES (1,?,?)
-                ON CONFLICT(singleton) DO UPDATE SET previous=current,current=excluded.current''',
-                       (revision, active[0] if active else None))
+            if not active or active[0] != revision:
+                if db.execute('SELECT 1 FROM inventory_reports WHERE revision=?', (revision,)).fetchone() is None:
+                    db.execute('INSERT INTO inventory_reports VALUES (?,?,?)',
+                               (revision, datetime.now(timezone.utc).isoformat(timespec='seconds'),
+                                json.dumps(summary, ensure_ascii=False, sort_keys=True)))
+                    db.executemany('INSERT INTO inventory_sources VALUES (?,?,?,?,?,?,?,?,?,?)',
+                                   ((revision, *(row[key] for key in SOURCE_COLUMNS)) for row in sources))
+                    db.executemany('INSERT INTO inventory_findings VALUES (?,?,?,?,?,?,?,?,?)',
+                                   ((revision, row_id, *row) for row_id, row in enumerate(findings, 1)))
+                db.execute('''INSERT INTO inventory_publication VALUES (1,?,?)
+                    ON CONFLICT(singleton) DO UPDATE SET previous=current,current=excluded.current''',
+                           (revision, active[0] if active else None))
+            _write_refresh(db, 'succeeded', revision)
+
+
+def record_failure(store, error):
+    store = Path(store)
+    store.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(store, timeout=30)) as db:
+        db.execute('PRAGMA foreign_keys=ON')
+        db.executescript(SCHEMA)
+        with db:
+            db.execute('BEGIN IMMEDIATE')
+            _write_refresh(db, 'failed', error=error)
 
 
 def open_report(path):
@@ -95,6 +157,14 @@ def read_report(db):
     current, previous = reports
     current['previous'] = previous
     return current
+
+
+def read_refresh(db):
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory_refresh'").fetchone() is None:
+        return None
+    row = db.execute('''SELECT attempted_at,status,revision,error_type,detail
+        FROM inventory_refresh WHERE singleton=1''').fetchone()
+    return dict(row) if row is not None else None
 
 
 def select_sources(db, revision):
@@ -172,13 +242,19 @@ def install(app, report_path):
                        issue: str = Query('', max_length=90), offset: int = Query(0, ge=0)):
         require_access(request)
         filters = checked_filters(source, domain, kind, issue)
+        report, refresh = None, None
         try:
             with closing(open_report(path)) as db:
+                refresh = read_refresh(db)
                 report = read_report(db)
                 sources = list(select_sources(db, report['revision']))
                 total, findings = select_findings(db, report['revision'], filters, offset)
-        except (OSError, sqlite3.Error, ValueError, KeyError):
-            return _page(request, 'research_inventory.html', {'report': None})
+        except (OSError, sqlite3.Error, ValueError, KeyError) as error:
+            no_publication = isinstance(error, ValueError) and str(error) == 'No published inventory'
+            return _page(request, 'research_inventory.html', {
+                'report': None, 'refresh': refresh,
+                'report_status': 'missing' if not path.exists() or no_publication else 'unavailable',
+            })
         pagination = {key: value for key, value in filters.items() if value}
         links = {'export': ROUTE + '/export?' + urlencode(pagination),
                  'previous': ROUTE + '?' + urlencode({**pagination, 'offset': max(0, offset-PAGE_SIZE)})
@@ -186,8 +262,8 @@ def install(app, report_path):
                  'next': ROUTE + '?' + urlencode({**pagination, 'offset': offset+PAGE_SIZE})
                  if offset + PAGE_SIZE < total else None}
         return _page(request, 'research_inventory.html', dict(
-            report=report, sources=sources, findings=findings, total=total, filters=filters,
-            links=links, route=ROUTE))
+            report=report, refresh=refresh, freshness=report_freshness(report), sources=sources,
+            findings=findings, total=total, filters=filters, links=links, route=ROUTE))
 
     @app.get(ROUTE + '/export')
     def inventory_export(request: Request, source: str = Query('', max_length=180),

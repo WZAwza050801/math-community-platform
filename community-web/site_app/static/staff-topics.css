@@ -1,0 +1,173 @@
+/* P31 主题审核：仅作用于本页，不改动其他站务或阅读页面。 */
+body.read-page #content .staff-topics-page {
+  width: min(100%, 72rem);
+  padding-top: 1.5rem;
+}
+.staff-topics-page .staff-topics-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  align-items: center;
+}
+.staff-topics-page .staff-topics-header {
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid var(--rd-line, #e5e3de);
+  border-radius: .5rem;
+  background: var(--rd-surface, #fff);
+}
+.staff-topics-page .staff-topics-header h1 {
+  margin: 0 0 .65rem;
+  font-size: clamp(1.75rem, 4vw, 2.35rem);
+}
+.staff-topics-page .staff-topics-header p {
+  margin: 0;
+  color: var(--rd-muted, #5b6172);
+}
+.staff-topics-page .staff-topics-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem 1.1rem;
+  margin: .9rem 0 1.25rem;
+  font-size: .875rem;
+}
+.staff-topics-page .staff-topics-queue-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 1.25rem 0 .65rem;
+}
+.staff-topics-page .staff-topics-queue-heading h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.staff-topics-page .staff-topic-count {
+  margin: 0;
+  padding: .2rem .65rem;
+  border: 1px solid var(--rd-line, #e5e3de);
+  border-radius: 999px;
+  background: var(--rd-surface, #fff);
+  color: var(--rd-muted, #5b6172);
+  font-size: .875rem;
+}
+.staff-topics-page .staff-topic-count strong {
+  color: var(--rd-ink, #111420);
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+.staff-topics-page > section {
+  min-width: 0;
+  margin: 0 0 .9rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--rd-line, #e5e3de);
+  border-radius: .5rem;
+  background: var(--rd-surface, #fff);
+}
+.staff-topics-page > section > h2 {
+  margin: 0 0 .35rem;
+  color: var(--rd-ink, #111420);
+  font-size: 1.2rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.staff-topics-page .staff-topic-meta {
+  margin: 0;
+  color: var(--rd-muted, #5b6172);
+  font-size: .875rem;
+}
+.staff-topics-page .staff-topic-body {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--rd-line, #e5e3de);
+  border-radius: .35rem;
+  background: var(--rd-fill, #f4f3ef);
+}
+.staff-topics-page .staff-topic-attachment {
+  overflow-wrap: anywhere;
+}
+.staff-topics-page .staff-topic-review {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rd-line, #e5e3de);
+}
+.staff-topics-page .staff-topic-reason {
+  display: grid;
+  gap: .4rem;
+}
+.staff-topics-page .staff-topic-reason > span {
+  color: var(--rd-ink-soft, #3e4456);
+  font-weight: 600;
+}
+.read-page #content .staff-topics-page form .staff-topic-reason textarea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-height: 7rem;
+  resize: vertical;
+  padding: .65rem .75rem;
+  border: 1px solid var(--rd-line-strong, #cbc8c0);
+  border-radius: .25rem;
+  background: var(--rd-surface, #fff);
+  color: var(--rd-ink, #111420);
+  font: inherit;
+  line-height: 1.6;
+}
+.staff-topics-page .staff-topic-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+.read-page #content .staff-topics-page form .staff-topic-actions button {
+  min-width: 7rem;
+  margin: 0;
+}
+.read-page #content .staff-topics-page form .staff-topic-actions .staff-topic-return {
+  border: 1px solid var(--rd-danger, #a13e2e);
+  background: transparent;
+  color: var(--rd-danger, #a13e2e);
+}
+.staff-topics-page .staff-topic-empty {
+  margin: 0;
+  padding: 2rem 1rem;
+  border: 1px dashed var(--rd-line-strong, #cbc8c0);
+  border-radius: .5rem;
+  text-align: center;
+}
+html[data-color-scheme="dark"] .staff-topics-page {
+  --rd-surface: #1c2b36;
+  --rd-ink: #e5eef3;
+  --rd-ink-soft: #d6e1e7;
+  --rd-muted: #b7c7d1;
+  --rd-line: #445d6a;
+  --rd-line-strong: #68808d;
+  --rd-fill: #14232d;
+  --rd-danger: #ffb6aa;
+}
+@media (max-width: 600px) {
+  body.read-page #content .staff-topics-page {
+    padding: .85rem .75rem 2.5rem;
+  }
+  .staff-topics-page .staff-topics-header,
+  .staff-topics-page > section {
+    padding: 1rem;
+  }
+  .staff-topics-page .staff-topics-tools {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: .45rem;
+  }
+  .staff-topics-page .staff-topics-queue-heading {
+    align-items: flex-start;
+  }
+  .staff-topics-page .staff-topic-body {
+    padding: .75rem;
+  }
+  .staff-topics-page .staff-topic-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .read-page #content .staff-topics-page form .staff-topic-actions button {
+    width: 100%;
+  }
+}

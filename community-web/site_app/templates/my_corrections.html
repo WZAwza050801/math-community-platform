@@ -4,7 +4,7 @@
 {% block body %}
 {% set private_label = '我的楼层更正' %}{% set private_reopen = '/account/corrections' %}
 {% include "_private_session_status.html" %}
-<article class="reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+<article class="wrap reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
   <h1 tabindex="-1">我的楼层更正</h1>
   {% for item in items %}
   <section>

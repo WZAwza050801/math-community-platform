@@ -171,9 +171,11 @@ window.addEventListener('focus', () => { if (pageActive && document.visibilitySt
 retry.addEventListener('click', () => { if (documentPdf) void renderPage(requestedPage); else void start(); });
 
 async function start() {
+  status.textContent = '正在加载 PDF…';
   if (!/^\/api\/v1\/(?:attachments|me\/file-drafts)\/[A-Za-z0-9_-]{1,80}\/content$/.test(url) &&
-      !/^\/(?:account|staff)\/(?:replies\/\d+\/\d+|topics\/\d+)\/attachments\/[A-Za-z0-9_-]{1,80}$/.test(url)) {
-    fail('附件地址无效。');
+      !/^\/(?:account|staff)\/(?:replies\/\d+\/\d+|topics\/\d+)\/attachments\/[A-Za-z0-9_-]{1,80}$/.test(url) &&
+      !/^\/problems\/[A-Za-z0-9_-]{1,80}\/evidence\/[A-Za-z0-9_-]{1,200}\/content$/.test(url)) {
+    fail('资料地址无效。');
     return;
   }
   try {
@@ -186,7 +188,14 @@ async function start() {
       wasmUrl: '/static/vendor/pdfjs/6.5.438/wasm/', canvasMaxAreaInBytes: 16000000,
     });
     documentPdf = await loading.promise;
-    await renderPage(1);
+    const configured = Number(root.dataset.pdfInitialPage || '1');
+    const initialPage = Number.isSafeInteger(configured) && configured >= 1 ? configured : 1;
+    if (initialPage > documentPdf.numPages) {
+      fail('已核目标页不存在；请查看书目信息与定位说明，或下载原文件核对。');
+      retry.hidden = false;
+      return;
+    }
+    await renderPage(initialPage);
   } catch (_) {
     fail('PDF 无法预览，文件可能损坏或浏览器不支持；可以下载原文件。');
     retry.hidden = false;

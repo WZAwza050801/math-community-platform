@@ -1,0 +1,218 @@
+.staff-problems-page {
+  --staff-problems-surface: var(--rd-surface, #fff);
+  --staff-problems-ink: var(--rd-ink, #202631);
+  --staff-problems-muted: var(--rd-muted, #626878);
+  --staff-problems-line: var(--rd-line, #e5e3de);
+  --staff-problems-accent: var(--rd-accent, #176b79);
+  max-width: 1120px;
+  color: var(--staff-problems-ink);
+}
+.staff-problems-page .staff-problems-breadcrumb { margin: 0 0 1rem; }
+.staff-problems-page .staff-problems-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid var(--staff-problems-line);
+  border-radius: .5rem;
+  background: var(--staff-problems-surface);
+}
+.staff-problems-page .staff-problems-header h1 { margin: 0 0 .45rem; }
+.staff-problems-page .staff-problems-header p { margin: 0; color: var(--staff-problems-muted); }
+.staff-problems-page .staff-problems-total,
+.staff-problems-page .staff-problems-header > .staff-problems-state {
+  flex: none;
+  padding: .35rem .6rem;
+  border-radius: .35rem;
+  background: var(--rd-soft, #f3f3ef);
+  color: var(--staff-problems-ink);
+  white-space: nowrap;
+}
+.staff-problems-page .staff-problems-policy { color: var(--staff-problems-muted); }
+.staff-problems-page .staff-problems-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.staff-problems-page .staff-problems-catalog,
+.staff-problems-page .staff-problems-section {
+  margin-top: 1rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--staff-problems-line);
+  border-radius: .5rem;
+  background: var(--staff-problems-surface);
+}
+.staff-problems-page .staff-problems-list-head,
+.staff-problems-page .staff-problems-row {
+  display: grid;
+  grid-template-columns: minmax(5rem, .7fr) minmax(12rem, 2fr) minmax(6rem, .75fr) minmax(5rem, .65fr) minmax(9rem, 1.1fr);
+  gap: 1rem;
+  align-items: center;
+}
+.staff-problems-page .staff-problems-list-head {
+  padding: 0 .75rem .65rem;
+  color: var(--staff-problems-muted);
+  font-size: .9rem;
+}
+.staff-problems-page .staff-problems-list { margin: 0; padding: 0; list-style: none; }
+.staff-problems-page .staff-problems-list > li { border-top: 1px solid var(--staff-problems-line); }
+.staff-problems-page .staff-problems-row {
+  min-height: 3.8rem;
+  padding: .8rem .75rem;
+  color: var(--staff-problems-ink);
+  text-decoration: none;
+}
+.staff-problems-page .staff-problems-row:hover,
+.staff-problems-page .staff-problems-row:focus-visible { background: var(--rd-soft, #f5f5f2); }
+.staff-problems-page .staff-problems-uid { font-size: 1.08rem; }
+.staff-problems-page .staff-problems-title { overflow-wrap: anywhere; }
+.staff-problems-page .staff-problems-state,
+.staff-problems-page .staff-problems-link-state {
+  display: inline-block;
+  width: fit-content;
+  padding: .2rem .45rem;
+  border-radius: .3rem;
+  background: var(--rd-soft, #f0f1ed);
+  font-size: .88rem;
+  white-space: nowrap;
+}
+.staff-problems-page .staff-problems-state-resolved,
+.staff-problems-page .staff-problems-state-verified { color: var(--rd-success, #236643); }
+.staff-problems-page .staff-problems-state-open { color: var(--staff-problems-accent); }
+.staff-problems-page .staff-problems-mobile-label { display: none; }
+.staff-problems-page .staff-problems-date { color: var(--staff-problems-muted); overflow-wrap: anywhere; }
+.staff-problems-page .staff-problems-empty { padding: 1.5rem .75rem; text-align: center; color: var(--staff-problems-muted); }
+.staff-problems-page .staff-problems-message { padding: .75rem 1rem; }
+.staff-problems-page .staff-problems-tools { display: flex; flex-wrap: wrap; gap: .65rem 1.25rem; margin: 1rem 0; }
+.staff-problems-page .staff-problems-section-heading { margin-bottom: 1rem; }
+.staff-problems-page .staff-problems-section-heading h2 { margin: 0 0 .45rem; font-size: 1.35rem; }
+.staff-problems-page .staff-problems-section-heading p { margin: 0; color: var(--staff-problems-muted); }
+.staff-problems-page h3 { overflow-wrap: anywhere; }
+.staff-problems-page .staff-problems-public-links { padding-left: 1.25rem; }
+.staff-problems-page .staff-problems-link-list { display: grid; gap: .85rem; margin: 1rem 0; }
+.staff-problems-page .staff-problems-link-card {
+  padding: 1rem;
+  border: 1px solid var(--staff-problems-line);
+  border-radius: .45rem;
+}
+.staff-problems-page .staff-problems-link-head {
+  display: flex;
+  gap: .75rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.staff-problems-page .staff-problems-link-head h3 { margin: 0 0 .35rem; font-size: 1.05rem; }
+.staff-problems-page .staff-problems-link-head p,
+.staff-problems-page .staff-problems-version { margin: 0; color: var(--staff-problems-muted); }
+.staff-problems-page .staff-problems-link-state-withdrawn { color: var(--rd-danger, #a13e2e); }
+.staff-problems-page .staff-problems-link-state-visible { color: var(--rd-success, #236643); }
+.staff-problems-page .staff-problems-new-link { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--staff-problems-line); }
+.staff-problems-page .staff-problems-new-link h3 { margin: 0; }
+#content .staff-problems-page form.staff-problems-form label,
+#content .staff-problems-page form.staff-problems-link-card label {
+  display: grid;
+  gap: .4rem;
+  color: var(--staff-problems-muted);
+  font-weight: 600;
+}
+#content .staff-problems-page form :is(input, select, textarea) {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+#content .staff-problems-page form.staff-problems-form :is(input:not([type="checkbox"]), select),
+#content .staff-problems-page form.staff-problems-link-card input:not([type="checkbox"]) {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: .6rem .7rem;
+  border: 1px solid var(--staff-problems-line);
+  border-radius: .35rem;
+  background: var(--staff-problems-surface);
+  color: var(--staff-problems-ink);
+  font: inherit;
+  font-weight: 400;
+}
+.staff-problems-page .staff-problems-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+#content .staff-problems-page form .staff-problems-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+  align-items: center;
+}
+#content .staff-problems-page form .staff-problems-actions button {
+  min-width: 7rem;
+  margin: 0;
+}
+#content .staff-problems-page form .staff-problems-check {
+  display: flex;
+  gap: .55rem;
+  align-items: center;
+  color: var(--staff-problems-ink);
+  font-weight: 400;
+}
+#content .staff-problems-page form .staff-problems-check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.staff-problems-page .staff-problems-history { margin-top: 1.5rem; }
+.staff-problems-page .staff-problems-history ol,
+.staff-problems-page .staff-problems-events { margin: 0; padding: 0; list-style: none; }
+.staff-problems-page .staff-problems-history li {
+  padding: .85rem 0;
+  border-top: 1px solid var(--staff-problems-line);
+}
+.staff-problems-page .staff-problems-history li > div { display: flex; flex-wrap: wrap; gap: .35rem 1rem; justify-content: space-between; }
+.staff-problems-page .staff-problems-history li span,
+.staff-problems-page .staff-problems-history li p { color: var(--staff-problems-muted); }
+.staff-problems-page .staff-problems-history li p { margin: .35rem 0 0; overflow-wrap: anywhere; }
+.staff-problems-page .staff-problems-events > li {
+  display: grid;
+  grid-template-columns: minmax(7rem, .35fr) minmax(0, 2fr);
+  gap: 1rem;
+  padding: .9rem 0;
+  border-top: 1px solid var(--staff-problems-line);
+}
+.staff-problems-page .staff-problems-events time { color: var(--staff-problems-muted); }
+.staff-problems-page .staff-problems-events h3 { margin: 0 0 .35rem; font-size: 1rem; }
+.staff-problems-page .staff-problems-events p { margin: .3rem 0; overflow-wrap: anywhere; }
+html[data-color-scheme="dark"] .staff-problems-page {
+  --staff-problems-surface: #1c2b36;
+  --staff-problems-ink: #e5eef3;
+  --staff-problems-muted: #b6c2cc;
+  --staff-problems-line: #40515e;
+}
+@media (max-width: 720px) {
+  .staff-problems-page .staff-problems-header { display: block; }
+  .staff-problems-page .staff-problems-total,
+  .staff-problems-page .staff-problems-header > .staff-problems-state { margin-top: .85rem; }
+  .staff-problems-page .staff-problems-list-head { display: none; }
+  .staff-problems-page .staff-problems-list > li:first-child { border-top: 0; }
+  .staff-problems-page .staff-problems-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .55rem;
+    padding: 1rem .25rem;
+  }
+  .staff-problems-page .staff-problems-mobile-label { display: block; margin-bottom: .15rem; color: var(--staff-problems-muted); font-size: .82rem; }
+  .staff-problems-page .staff-problems-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .staff-problems-page .staff-problems-link-head { display: block; }
+  .staff-problems-page .staff-problems-link-state { margin-top: .65rem; }
+  .staff-problems-page .staff-problems-events > li { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
+  #content .staff-problems-page form .staff-problems-actions { align-items: stretch; }
+  #content .staff-problems-page form .staff-problems-actions button { box-sizing: border-box; width: 100%; }
+}

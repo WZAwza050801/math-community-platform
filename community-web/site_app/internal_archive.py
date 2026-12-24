@@ -59,6 +59,11 @@ app.state.campus_trial_members = bool(trial_manifest)
 app.state.campus_trial_uids = trial_uids if trial_manifest else frozenset()
 app.state.trial_release_selection = release_selection
 app.state.trial_full_catalog = full_catalog
+if trial_archive_path := os.environ.get('PROBLEM_TRIAL_ARCHIVE'):
+    if not (full_catalog and release_selection):
+        raise RuntimeError('Trial paper reading requires an explicitly selected full trial catalog')
+    from site_app.trial_research_archive import TrialResearchArchive, install as install_trial_research_archive
+    install_trial_research_archive(app, TrialResearchArchive(trial_archive_path))
 if release_selection:
     from site_app.trial_corrections import install as install_trial_corrections
     install_trial_corrections(app)

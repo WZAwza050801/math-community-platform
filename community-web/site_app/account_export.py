@@ -175,6 +175,10 @@ def build_export(conn, user, research_review_path: Path | None = None) -> dict:
         rows = conn.execute(query, params)
         add_rows(name, checked_news_drafts(rows) if name == 'original_news_drafts' else rows)
 
+    from site_app.problem_workspace import export_workspace
+    for name, rows in export_workspace(conn, actor).items():
+        add_rows(name, rows)
+
     from site_app.trial_editions import installed as trial_editions_installed
     if trial_editions_installed(conn):
         add_rows('problem_corrections', conn.execute('''SELECT id,uid,seen_version,published_version,
@@ -213,8 +217,9 @@ def build_export(conn, user, research_review_path: Path | None = None) -> dict:
                          'campus_badge_visible': bool(user['campus_badge_visible'])}
     if total_chars + len(json.dumps(result['profile'], ensure_ascii=False)) > MAX_TEXT_CHARS:
         raise ExportTooLarge
-    omitted = ['attachment_bytes', 'browser_drafts', 'post_history', 'removed_content', 'news_submissions',
-               'original_avatar_upload', 'account_closure_and_backups', 'external_services', 'credentials_and_sessions']
+    omitted = ['attachment_bytes', 'browser_drafts', 'note_conflict_drafts', 'post_history', 'removed_content',
+               'news_submissions', 'original_avatar_upload', 'account_closure_and_backups', 'external_services',
+               'credentials_and_sessions']
     if research_review_path is None:
         omitted.append('research_review_database')
     return {'format': 'community-personal-data-v1', 'scope': result, 'omitted': omitted}

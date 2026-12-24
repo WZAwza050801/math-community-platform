@@ -28,6 +28,7 @@
     <p>本页目录</p>
     <a href="#problem-statement"><span>01</span>问题陈述</a>
     {% if item.assumptions %}<a href="#problem-assumptions"><span>02</span>假设</a>{% endif %}
+    {% if trialArchive and not trialArchive.unavailable %}<a href="#problem-preparation"><span>03</span>前置知识</a><a href="#problem-evidence"><span>↗</span>论文定位</a>{% endif %}
     <a href="#problem-sources"><span>↗</span>来源</a>
     <a href="#problem-timeline"><span>◷</span>时间线</a>
     {% if item.discussions %}<a href="#problem-discussions"><span>↗</span>相关讨论</a>{% endif %}
@@ -60,6 +61,16 @@
   {% if item.assumptions %}
   <section class="problem-section" aria-labelledby="problem-assumptions"><div class="problem-section-heading"><div><span class="problem-section-index">02</span><h2 id="problem-assumptions">假设</h2></div></div>
   <div class="problem-prose" data-problem-math>{{ item.assumptions }}</div><p class="problem-math-warning" data-math-warning hidden>部分公式或定界符需要检查，已保留源码，请查阅原始资料。</p></section>
+  {% endif %}
+  {% if trialArchive and trialArchive.unavailable %}<section class="problem-section"><h2>论文定位与前置知识</h2><p class="problem-notice">归档证据与当前试读版本未能完成绑定核对，暂不显示原文或前置知识。</p></section>{% endif %}
+  {% if trialArchive and not trialArchive.unavailable %}
+  <section class="problem-section" aria-labelledby="problem-preparation"><h2 id="problem-preparation">前置知识</h2><p class="meta">以下是本题归档中的阅读建议和已知关联，不是经过核实的正式先修边。</p>{% if trialArchive.prerequisites %}<ul>{% for skill in trialArchive.prerequisites %}<li><h3>{{ skill.skill }}</h3><p>{{ skill.notes }}</p></li>{% endfor %}</ul>{% else %}<p>暂无前置知识记录。</p>{% endif %}</section>
+  <section class="problem-section" aria-labelledby="problem-evidence"><h2 id="problem-evidence">论文定位与证据</h2>
+    <p><a href="/papers/{{ trialArchive.paper_ref }}">主论文：{{ trialArchive.question.paper_title }}</a> · <a href="/papers">全部主论文</a></p>
+    <dl><dt>当前试读版本</dt><dd>第 {{ trialArchive.release.version }} 版</dd><dt>文献时点</dt><dd>{{ trialArchive.question.source_status }}（后续情况待核）</dd><dt>阅读版本</dt><dd>{{ trialArchive.question.edition }}</dd><dt>定位说明</dt><dd>{{ trialArchive.question.locator }}</dd></dl>
+    <ul class="problem-sources">{% for evidence in trialArchive.evidence %}<li><strong>{{ evidence.role }} · {{ evidence.kind }}</strong><p>{{ evidence.label }}</p>{% if evidence.page %}<p>已核目标：PDF 第 {{ evidence.page }} 页</p>{% elif evidence.line_start %}<p>已核目标：TeX 第 {{ evidence.line_start }}{% if evidence.line_end != evidence.line_start %}–{{ evidence.line_end }}{% endif %} 行</p>{% endif %}{% if evidence.available %}<p><a href="{{ evidence.read_href }}">查阅受控原文</a></p>{% else %}<p>文件暂不可用或未通过完整性核对；仅保留书目信息与定位说明。</p>{% endif %}</li>{% endfor %}</ul>
+    {% if not trialArchive.evidence %}<p>暂无原文证据记录。</p>{% endif %}
+  </section>
   {% endif %}
   <section class="problem-section" aria-labelledby="problem-sources"><div class="problem-section-heading"><div><span class="problem-section-index">参考</span><h2 id="problem-sources">来源</h2></div></div>
   <ul class="problem-sources">

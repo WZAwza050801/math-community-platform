@@ -50,7 +50,7 @@ def test_start_discussion_review_and_manual_link(guarded_site, public_upstream, 
         assert client.get('/published-problems/OP-1').status_code == 404
 
 
-def test_catalog_compose_browser(guarded_site, public_upstream, monkeypatch):
+def test_catalog_compose_browser(guarded_site, public_upstream, monkeypatch, tmp_path):
     import json
     import os
     from pathlib import Path
@@ -93,10 +93,22 @@ def test_catalog_compose_browser(guarded_site, public_upstream, monkeypatch):
                 threading.Event().wait(.05)
             assert server.started
             script = Path(__file__).resolve().parents[1] / 'docs/tuesday-demo/catalog-compose-browser.py'
-            result = subprocess.run([r'C:\Python313\python.exe', str(script), base, str(index)], capture_output=True,
-                                    text=True, encoding='utf-8', timeout=80, env={**os.environ, 'PYTHONUTF8':'1'})
-            assert result.returncode == 0, result.stderr
-            assert [row['width'] for row in json.loads(result.stdout)] == [1100, 390]
+            out_path, err_path = tmp_path / 'catalog-compose.stdout', tmp_path / 'catalog-compose.stderr'
+            with out_path.open('w', encoding='utf-8') as out, err_path.open('w', encoding='utf-8') as err:
+                process = subprocess.Popen([r'C:\Python313\python.exe', str(script), base, str(index)],
+                                           stdout=out, stderr=err, env={**os.environ, 'PYTHONUTF8': '1'})
+                try:
+                    returncode = process.wait(timeout=80)
+                except subprocess.TimeoutExpired:
+                    subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'], capture_output=True)
+                    process.wait(timeout=15)
+                    stdout = out_path.read_text(encoding='utf-8')
+                    stderr = err_path.read_text(encoding='utf-8')
+                    raise AssertionError(f'Catalog compose browser timed out after 80s; stdout={stdout!r}; stderr={stderr!r}') from None
+            stdout = out_path.read_text(encoding='utf-8')
+            stderr = err_path.read_text(encoding='utf-8')
+            assert returncode == 0, stderr
+            assert [row['width'] for row in json.loads(stdout)] == [1100, 390]
         finally:
             server.should_exit = True
             worker.join(timeout=15)

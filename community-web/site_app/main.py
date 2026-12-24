@@ -772,7 +772,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             source["pageHref"] = _source_page_href(source["safeHref"], item["problemUid"], origin_floor)
         for event in item["events"]:
             event["pageSourceHref"] = _source_page_href(event["safeSourceHref"], item["problemUid"], origin_floor)
-        return _page(request, "problem.html", {"item": item, "originFloor": origin_floor})
+        archive_lookup = getattr(request.app.state, 'lookup_trial_archive_problem', None)
+        trial_archive = archive_lookup(request, item['problemUid']) if archive_lookup else None
+        return _page(request, "problem.html", {"item": item, "originFloor": origin_floor,
+                                               "trialArchive": trial_archive})
 
     @app.get("/search", response_class=HTMLResponse)
     def page_search(request: Request, q: str = "", scope: str = "all", community: str | None = None,
@@ -836,6 +839,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_follows(app)
     from site_app.bookmarks import install_bookmarks
     install_bookmarks(app)
+    from site_app.problem_workspace_web import install_problem_notes
+    install_problem_notes(app)
     from site_app.following import install_following
     install_following(app)
     from site_app.messages import install as install_messages

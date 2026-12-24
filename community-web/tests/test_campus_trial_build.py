@@ -51,6 +51,7 @@ def sample_inputs(tmp_path):
         db.execute('INSERT INTO scan_manifest VALUES (?,?)', (SCAN_FORMAT, renderer_sha256()))
         for uid in ('a', 'b'):
             db.execute('INSERT INTO body_math_scan VALUES (?,?,?,?,0,0)', (uid, digest(text), digest(draft), 1))
+            db.execute('INSERT INTO body_math_hints VALUES (?)', (uid,))
     manifest = tmp_path / 'manifest.json'
     manifest.write_text(json.dumps(select(index, editorial, audit, 1)), encoding='utf-8')
     return index, editorial, audit, manifest

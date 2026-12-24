@@ -197,6 +197,27 @@ CREATE TABLE IF NOT EXISTS problems (
   classifications TEXT NOT NULL
 );
 
+-- 题库批次会重建 problems；个人工作区保留逻辑 UID，并在读取时重核发布权限。
+CREATE TABLE IF NOT EXISTS problem_favorites (
+  user_id TEXT NOT NULL,
+  problem_uid TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, problem_uid)
+);
+
+CREATE TABLE IF NOT EXISTS problem_notes (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  problem_uid TEXT NOT NULL,
+  source_version INTEGER NOT NULL CHECK (source_version > 0),
+  body TEXT NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS problem_notes_owner_uid
+  ON problem_notes (user_id, problem_uid, id);
+
 CREATE TABLE IF NOT EXISTS problem_aliases (
   alias TEXT PRIMARY KEY,
   problem_uid TEXT NOT NULL

@@ -1,0 +1,290 @@
+/* P33 举报与申诉：仅作用于本页，保留既有表单与审核语义。 */
+#content .staff-moderation-page {
+  width: min(100%, 72rem);
+  padding-top: 1.5rem;
+}
+.staff-moderation-page .staff-moderation-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  align-items: center;
+}
+.staff-moderation-page .staff-moderation-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid var(--rd-line, #e5e3de);
+  border-radius: .5rem;
+  background: var(--rd-surface, #fff);
+}
+.staff-moderation-page .staff-moderation-header h1 {
+  margin: 0 0 .65rem;
+  font-size: clamp(1.75rem, 4vw, 2.35rem);
+}
+.staff-moderation-page .staff-moderation-header p {
+  margin: 0;
+  color: var(--rd-muted, #5b6172);
+}
+.staff-moderation-page .staff-moderation-total {
+  flex: 0 0 auto;
+  padding: .3rem .7rem;
+  border: 1px solid var(--rd-line, #e5e3de);
+  border-radius: 999px;
+  background: var(--rd-fill, #f4f3ef);
+  font-size: .875rem;
+}
+.staff-moderation-page .staff-moderation-total strong,
+.staff-moderation-page .staff-moderation-count strong {
+  color: var(--rd-ink, #111420);
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+.staff-moderation-page .staff-moderation-policy {
+  margin: .85rem 0;
+  color: var(--rd-muted, #5b6172);
+  font-size: .9rem;
+}
+.staff-moderation-page .staff-moderation-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem 1.1rem;
+  margin: .9rem 0 1.25rem;
+  font-size: .875rem;
+}
+.staff-moderation-page .staff-moderation-message {
+  padding: .75rem 1rem;
+  border: 1px solid var(--rd-danger, #a13e2e);
+  border-radius: .35rem;
+  overflow-wrap: anywhere;
+}
+.staff-moderation-page .staff-moderation-queue-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 1.25rem 0 .65rem;
+}
+.staff-moderation-page .staff-moderation-appeals-heading {
+  margin-top: 2rem;
+}
+.staff-moderation-page .staff-moderation-queue-heading h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+.staff-moderation-page .staff-moderation-count {
+  margin: 0;
+  padding: .2rem .65rem;
+  border: 1px solid var(--rd-line, #e5e3de);
+  border-radius: 999px;
+  background: var(--rd-surface, #fff);
+  color: var(--rd-muted, #5b6172);
+  font-size: .875rem;
+}
+.staff-moderation-page > section.staff-moderation-card {
+  min-width: 0;
+  margin: 0 0 .9rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--rd-line, #e5e3de);
+  border-radius: .5rem;
+  background: var(--rd-surface, #fff);
+}
+.staff-moderation-page .staff-moderation-card > h3 {
+  margin: 0 0 1rem;
+  color: var(--rd-ink, #111420);
+  font-size: 1.15rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.staff-moderation-page .staff-moderation-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .65rem 1rem;
+  margin: 0 0 1rem;
+}
+.staff-moderation-page .staff-moderation-facts div {
+  min-width: 0;
+}
+.staff-moderation-page .staff-moderation-facts dt {
+  color: var(--rd-muted, #5b6172);
+  font-size: .8rem;
+}
+.staff-moderation-page .staff-moderation-facts dd {
+  margin: .2rem 0 0;
+  color: var(--rd-ink, #111420);
+  overflow-wrap: anywhere;
+}
+.staff-moderation-page .staff-moderation-note {
+  margin: .65rem 0;
+  padding: .75rem 1rem;
+  border-left: 3px solid var(--rd-line-strong, #cbc8c0);
+  background: var(--rd-fill, #f4f3ef);
+  overflow-wrap: anywhere;
+}
+.staff-moderation-page .staff-moderation-note h4 {
+  margin: 0 0 .35rem;
+  color: var(--rd-muted, #5b6172);
+  font-size: .8rem;
+}
+.staff-moderation-page .staff-moderation-note p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.staff-moderation-page .staff-moderation-source {
+  margin: .75rem 0;
+  color: var(--rd-muted, #5b6172);
+  overflow-wrap: anywhere;
+}
+.staff-moderation-page .staff-moderation-form {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rd-line, #e5e3de);
+}
+.staff-moderation-page .staff-moderation-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .8rem;
+}
+.staff-moderation-page .staff-moderation-field {
+  display: grid;
+  min-width: 0;
+  gap: .4rem;
+}
+.staff-moderation-page .staff-moderation-field > span,
+.staff-moderation-page .staff-moderation-checkbox > span {
+  color: var(--rd-ink-soft, #3e4456);
+  font-weight: 600;
+}
+#content .staff-moderation-page form .staff-moderation-field :is(input, textarea) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: .65rem .75rem;
+  border: 1px solid var(--rd-line-strong, #cbc8c0);
+  border-radius: .25rem;
+  background: var(--rd-surface, #fff);
+  color: var(--rd-ink, #111420);
+  font: inherit;
+  line-height: 1.6;
+}
+#content .staff-moderation-page form .staff-moderation-reason textarea {
+  min-height: 8rem;
+  resize: vertical;
+}
+#content .staff-moderation-page form .staff-moderation-checkbox {
+  display: flex;
+  justify-self: start;
+  justify-content: flex-start;
+  align-items: center;
+  gap: .5rem;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  margin: 0;
+}
+#content .staff-moderation-page form .staff-moderation-checkbox input {
+  flex: 0 0 1rem;
+  box-sizing: border-box;
+  width: 1rem;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0;
+  margin: 0;
+}
+#content .staff-moderation-page form .staff-moderation-checkbox span {
+  flex: 0 1 auto;
+  margin: 0;
+}
+.staff-moderation-page .staff-moderation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+#content .staff-moderation-page form .staff-moderation-actions button {
+  min-width: 8rem;
+  margin: 0;
+}
+#content .staff-moderation-page form .staff-moderation-actions .staff-moderation-secondary {
+  border: 1px solid var(--rd-line-strong, #cbc8c0);
+  background: transparent;
+  color: var(--rd-ink, #111420);
+}
+.staff-moderation-page .staff-moderation-appeal-fields {
+  display: grid;
+  min-width: 0;
+  min-inline-size: 0;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.staff-moderation-page .staff-moderation-appeal-fields:disabled {
+  opacity: .72;
+}
+.staff-moderation-page .staff-moderation-recusal {
+  margin: 1rem 0;
+  padding: .75rem 1rem;
+  border-left: 3px solid var(--rd-warning, #a86616);
+  background: var(--rd-fill, #f4f3ef);
+  color: var(--rd-ink-soft, #3e4456);
+}
+.staff-moderation-page .staff-moderation-adjust-note {
+  margin: 0;
+  color: var(--rd-muted, #5b6172);
+  font-size: .85rem;
+}
+.staff-moderation-page .staff-moderation-empty {
+  margin: 0;
+  padding: 2rem 1rem;
+  border: 1px dashed var(--rd-line-strong, #cbc8c0);
+  border-radius: .5rem;
+  text-align: center;
+}
+html[data-color-scheme="dark"] .staff-moderation-page {
+  --rd-surface: #1c2b36;
+  --rd-ink: #e5eef3;
+  --rd-ink-soft: #d6e1e7;
+  --rd-muted: #b7c7d1;
+  --rd-line: #445d6a;
+  --rd-line-strong: #68808d;
+  --rd-fill: #14232d;
+  --rd-danger: #ffb6aa;
+  --rd-warning: #ffd19a;
+}
+@media (max-width: 600px) {
+  #content .staff-moderation-page {
+    padding: .85rem .75rem 2.5rem;
+  }
+  .staff-moderation-page .staff-moderation-header,
+  .staff-moderation-page > section.staff-moderation-card {
+    padding: 1rem;
+  }
+  .staff-moderation-page .staff-moderation-header {
+    display: block;
+  }
+  .staff-moderation-page .staff-moderation-total {
+    display: inline-block;
+    margin-top: .85rem !important;
+  }
+  .staff-moderation-page .staff-moderation-tools {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: .45rem;
+  }
+  .staff-moderation-page .staff-moderation-facts,
+  .staff-moderation-page .staff-moderation-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .staff-moderation-page .staff-moderation-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  #content .staff-moderation-page form .staff-moderation-actions button {
+    width: 100%;
+  }
+}

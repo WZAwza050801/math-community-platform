@@ -18,6 +18,7 @@
         <li><a href="/account/posts">我的发表</a></li>
         {% if correctionSupported | default(false) %}<li><a href="/account/corrections">我的楼层更正</a></li>{% endif %}
         {% if bookmarksSupported | default(false) %}<li><a href="/account/bookmarks">我的收藏</a></li>{% endif %}
+        <li><a href="/account/notes">研究笔记</a></li>
         {% if followingSupported | default(false) %}<li><a href="/account/following">关注动态</a></li>{% endif %}
         <li><a href="/communities">选择专题发表主题</a></li>
         {% if viewer.emailVerified %}<li><a href="/account/news">投稿新闻</a></li>{% endif %}

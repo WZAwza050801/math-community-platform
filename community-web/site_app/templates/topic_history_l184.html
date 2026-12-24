@@ -4,7 +4,7 @@
 {% block body %}
 {% set private_label = '本人修订历史' %}{% set private_reopen = '/account/topics/' ~ item.topicId ~ '/history' %}
 {% include "_private_session_status.html" %}
-<article class="reading" data-private-owner="{{ historyOwner }}" data-private-label="{{ private_label }}">
+<article class="wrap reading" data-private-owner="{{ historyOwner }}" data-private-label="{{ private_label }}">
   <p class="crumb"><a href="/account/posts">我的发表</a></p>
   <h1 tabindex="-1">{{ item.title }} · 本人修订历史</h1>
   <p class="meta">仅作者本人可见。这里只记录启用此功能后保存的旧稿；更早的历史无法可靠确认归属，不在此展示。保存时间是旧稿被替换的时间。</p>

@@ -1,6 +1,7 @@
 """Private correction cases and atomic release of reviewed trial editions."""
 
 from datetime import datetime, timedelta, timezone
+import difflib
 import json
 import re
 import secrets
@@ -339,10 +340,21 @@ def install(app):
                                     (item['uid'], item['proposal_version'])).fetchone()
             history = conn.execute('''SELECT action,actor,reason,created_at FROM trial_correction_events
                 WHERE case_id=? ORDER BY id''', (case_id,)).fetchall() if review else []
+        proposal_diff = None
+        if proposal:
+            differences = []
+            if proposal['title'] != edition['title']:
+                differences.extend(difflib.unified_diff([edition['title']], [proposal['title']],
+                                                        fromfile='当前标题', tofile='修订标题', lineterm=''))
+            differences.extend(difflib.unified_diff(
+                edition['markdown'].splitlines(), proposal['markdown'].splitlines(),
+                fromfile=f"当前第 {edition['version']} 版 Markdown",
+                tofile=f"修订第 {proposal['version']} 版 Markdown", lineterm=''))
+            proposal_diff = '\n'.join(differences) or '当前版与修订版没有可见的逐行文字差异。'
         return _html(request, 'trial_correction_detail.html',
                      {'item': item, 'edition': edition, 'original': original, 'sources': sources, 'proposal': proposal,
-                      'history': history, 'review': review, 'publish': publish, 'labels': LABELS,
-                      'csrf': actor['csrf'], 'intent': _new_intent()})
+                      'proposal_diff': proposal_diff, 'history': history, 'review': review, 'publish': publish,
+                      'labels': LABELS, 'csrf': actor['csrf'], 'intent': _new_intent()})
 
     @app.post('/staff/problem-corrections/{case_id}')
     async def correction_action(request: Request, case_id: str):

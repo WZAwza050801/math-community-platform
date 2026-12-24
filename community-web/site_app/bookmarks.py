@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from site_app.errors import ApiError
+from site_app.problem_workspace import list_favorites, remove_favorite, save_favorite
 from site_app.read_api import _page, _public_topic
 from site_app.textutil import normalize_query
 from site_app.writes import _body, _check_staff_csrf, _db, _html, _now, _optional_user, _require_user, _run, _safe_next
@@ -183,14 +184,23 @@ def install_bookmarks(app: FastAPI) -> None:
         return execute(request, lambda conn, actor: list_saved(conn, actor, request.app.state.settings.public_origin,
                        group=group, q=q, sort=sort, cursor=cursor, limit=limit), write=False)
 
-    def group_page(request, message='', status=200, draft='', group=None, q='', sort='saved', cursor=None):
+    def group_page(request, message='', status=200, draft='', group=None, q='', sort='saved', cursor=None,
+                   problem_uid=''):
         expired = False
         with _db(request) as conn:
             user = _optional_user(conn, request)
             if user is None:
-                return RedirectResponse('/login?next=/account/bookmarks', status_code=303)
+                response = RedirectResponse('/login?next=/account/bookmarks', status_code=303)
+                response.headers['Cache-Control'] = 'private, no-store'
+                return response
             actor, csrf = user['forum_user_id'], user['csrf']
             group_items = _run(conn, lambda: groups(conn, actor))
+            problem_items = _run(conn, lambda: list_favorites(conn, actor))
+            for item in problem_items:
+                problem = conn.execute(
+                    'SELECT title FROM problems WHERE problem_uid=?', (item['problemUid'],),
+                ).fetchone()
+                item['title'] = problem['title'] if problem is not None else item['problemUid']
             try:
                 listing = _run(conn, lambda: list_saved(conn, actor, request.app.state.settings.public_origin,
                                group=group, q=q, sort=sort, cursor=cursor))
@@ -208,13 +218,40 @@ def install_bookmarks(app: FastAPI) -> None:
         refresh_href = '/account/bookmarks?' + urlencode(params)
         response = _html(request, 'bookmarks.html', {'groups': group_items, 'saved': listing['items'], 'csrf': csrf,
                           'message': message, 'draft': draft, 'selectedGroup': group, 'searchQuery': q, 'sort': sort,
-                          'nextHref': next_href, 'refreshHref': refresh_href, 'expired': expired}, status=status)
+                          'nextHref': next_href, 'refreshHref': refresh_href, 'expired': expired,
+                          'problemFavorites': problem_items, 'problemUid': problem_uid}, status=status)
         response.headers['Cache-Control'] = 'private, no-store'
         return response
 
     @app.get('/account/bookmarks')
     def bookmarks_page(request: Request, group: str | None = None, q: str = '', sort: str = 'saved', cursor: str | None = None):
         return group_page(request, group=group, q=q, sort=sort, cursor=cursor)
+
+    @app.post('/account/bookmarks/problems/save')
+    async def problem_favorite_form(request: Request):
+        payload = await _body(request)
+        verified = False
+        try:
+            with _db(request) as conn:
+                user = _require_user(conn, request)
+                _check_staff_csrf(user, payload)
+                verified = True
+                actor = user['forum_user_id']
+                uid = str(payload.get('problemUid', ''))
+                if payload.get('action') == 'save':
+                    _run(conn, lambda: save_favorite(conn, actor, uid))
+                elif payload.get('action') == 'remove':
+                    _run(conn, lambda: remove_favorite(conn, actor, uid))
+                else:
+                    raise ApiError(422, 'invalid_field', '题目收藏操作无效。')
+        except ApiError as exc:
+            return group_page(
+                request, message=exc.message, status=exc.status,
+                problem_uid=str(payload.get('problemUid', ''))[:80] if verified else '',
+            )
+        response = RedirectResponse('/account/bookmarks#problem-favorites-title', status_code=303)
+        response.headers['Cache-Control'] = 'private, no-store'
+        return response
 
     @app.post('/account/bookmarks/groups')
     async def group_form(request: Request):

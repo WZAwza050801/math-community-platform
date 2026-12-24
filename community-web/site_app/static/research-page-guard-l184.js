@@ -29,9 +29,18 @@
       let target;
       if (location.pathname.startsWith('/problems/')) {
         const problem = location.pathname.slice('/problems/'.length);
-        const uid = decodeURIComponent(status.dataset.trialMember === '1' ? problem.replace(/\/correction$/, '') : problem);
-        if (!uid || uid.includes('/')) throw new Error('invalid problem');
-        target = '/api/v1/problems/' + encodeURIComponent(uid);
+        const evidence = status.dataset.trialMember === '1'
+          ? problem.match(/^([^/]+)\/evidence\/([A-Za-z0-9_-]{1,200})$/) : null;
+        if (evidence) {
+          const evidenceUid = decodeURIComponent(evidence[1]);
+          if (!evidenceUid) throw new Error('invalid evidence');
+          target = '/api/v1/problems/' + encodeURIComponent(evidenceUid) + '/evidence/' + evidence[2] + '/access'
+            + (status.dataset.evidenceBibliographicOnly === '1' ? '?bibliographic_only=1' : '');
+        } else {
+          const uid = decodeURIComponent(status.dataset.trialMember === '1' ? problem.replace(/\/correction$/, '') : problem);
+          if (!uid || uid.includes('/')) throw new Error('invalid problem');
+          target = '/api/v1/problems/' + encodeURIComponent(uid);
+        }
       } else if (location.pathname !== '/problems' && location.pathname !== '/search') {
         const path = location.pathname;
         let kind, uid = '';
@@ -79,5 +88,5 @@
   window.addEventListener('pageshow', () => { hide(); void check(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); else recheck(); });
   if (!channel && !storageAvailable) setInterval(recheck, 2000);
-  void check();
+  recheck();
 })();

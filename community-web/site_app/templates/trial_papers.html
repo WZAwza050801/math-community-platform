@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}主论文索引 · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/problem-page.css">{% endblock %}
+{% block body %}
+<article class="problem-page">
+  <header class="problem-header"><p class="problem-breadcrumb"><a href="/problems">开放问题</a> / 主论文</p><h1>主论文索引</h1><p>按当前试读题的主论文聚合。论文关联与文献时点仍待数学审阅。</p></header>
+  <p><a href="/problems">返回题目目录</a></p>
+  {% if papers %}<ol class="problem-sources">{% for paper in papers %}
+    <li><h2><a href="/papers/{{ paper.ref }}">{{ paper.title }}</a></h2>
+      <p>{{ paper.authors }} · {{ paper.journal }} · {{ paper.year }}</p>
+      <p>当前收录 {{ paper.count }} 道题 · <a href="{{ paper.catalog_href }}">在题目目录中查看</a></p>
+      {% if paper.doi %}<p>DOI：{{ paper.doi }}</p>{% endif %}</li>
+  {% endfor %}</ol>{% else %}<p>当前没有可显示的主论文分组；这不代表归档没有资料。</p>{% endif %}
+</article>
+{% endblock %}

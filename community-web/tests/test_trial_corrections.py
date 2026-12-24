@@ -2,7 +2,9 @@
 import importlib
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from threading import Barrier
 
 import pytest
 from fastapi.testclient import TestClient
@@ -23,7 +25,8 @@ def editions(tmp_path, monkeypatch):
     build(*inputs, out)
     with closing(connect(out / 'index.sqlite')) as db, db:
         for actor, roles in [('member', []), ('peer', []), ('reviewer', ['archive_editor']),
-                             ('publisher', ['archive_publisher']), ('staff', ['staff'])]:
+                             ('reviewer2', ['archive_editor']), ('publisher', ['archive_publisher']),
+                             ('staff', ['staff'])]:
             db.execute('''INSERT INTO users(forum_user_id,handle,email,password_hash,nickname,
                         email_verified,roles) VALUES(?,?,?,?,?,1,?)''',
                        (actor, actor, actor + '@example.invalid', 'x', actor, json.dumps(roles)))
@@ -87,6 +90,9 @@ def test_correction_is_private_and_publication_updates_title_text_search_and_rec
     assert action(client, staff_url, 'reviewer', 'propose', 2, base='1', title='新标题',
                   markdown=MARKER + '\n<!-- math-macros: sphere -->\n## 陈述\n'
                            + r'发布后才出现的内容 \(\S^2\)').status_code == 303
+    detail = client.get(staff_url).text
+    assert '修订差异' in detail and '-标题' in detail and '+新标题' in detail
+    assert '-### 陈述' in detail and '+发布后才出现的内容' in detail
     assert action(client, staff_url, 'reviewer', 'approve', 3, base='1', proposal='2').status_code == 303
     client.cookies.set('session', 'member')
     assert '发布后才出现' not in client.get('/problems/a').text
@@ -99,9 +105,14 @@ def test_correction_is_private_and_publication_updates_title_text_search_and_rec
     assert result.status_code == 303, result.text
     assert '私下纠错内容' not in client.get(staff_url).text
     assert action(client, staff_url, 'publisher', 'publish', 4, base='1', proposal='2', reply='已核对').status_code == 303
+    client.cookies.set('session', 'reviewer')
+    reviewed = client.get(staff_url).text
+    assert '提交时第 1 版' in reviewed and '当前第 2 版' in reviewed
+    assert '查看提交时的版本' in reviewed and '数学内容' in reviewed and '内部说明' in reviewed
     client.cookies.set('session', 'member')
     assert '已更正' in client.get(receipt).text and '内部说明' not in client.get(receipt).text
     assert '新标题' in client.get('/problems').text and '发布后才出现' in client.get('/problems/a').text
+    assert not client.get('/api/v1/search', params={'q': '数学内容', 'scope': 'problem'}).json()['items']
     match = client.get('/api/v1/search', params={'q': '发布后才出现', 'scope': 'problem'}).json()['items'][0]
     assert match['title'] == '新标题' and match['trialEdition'] == {'version': 2, 'review': 'reviewed'}
     with closing(connect(out / 'index.sqlite')) as db:
@@ -128,11 +139,16 @@ def test_workbench_and_transfer_respect_existing_feedback_boundaries(editions):
     client.cookies.set('session', 'staff')
     assert '站务工作台' in client.get('/staff/workbench').text
     assert '不该转交的原文' not in client.get(path).text
-    result = client.post(path, data={'csrf': 'staff', 'intent': 'transfer-intent-123', 'target': 'a:1',
-                                    'location': '公式二', 'body': '供审校的最少必要说明'}, follow_redirects=False)
+    form = {'csrf': 'staff', 'intent': 'transfer-intent-123', 'target': 'a:1',
+            'location': '公式二', 'body': '供审校的最少必要说明'}
+    result = client.post(path, data=form, follow_redirects=False)
     assert result.status_code == 303
+    assert client.post(path, data=form, follow_redirects=False).status_code == 303
+    assert client.post(path, data={**form, 'intent': 'transfer-intent-456'}, follow_redirects=False).status_code == 409
+    assert 'name="target"' not in client.get(path).text
     client.cookies.set('session', 'reviewer')
     with closing(connect(out / 'index.sqlite')) as db:
+        assert db.execute('SELECT count(*) FROM trial_corrections').fetchone()[0] == 1
         case_id = db.execute('SELECT id FROM trial_corrections').fetchone()[0]
     detail = client.get('/staff/problem-corrections/' + case_id).text
     assert '供审校的最少必要说明' in detail and '不该转交的原文' not in detail
@@ -189,6 +205,96 @@ def test_release_rechecks_role_after_formula_scan(editions, monkeypatch):
         db.execute("UPDATE users SET roles=? WHERE forum_user_id='reviewer'",
                    (json.dumps(['archive_editor', 'archive_publisher']),))
     assert action(client, route, 'reviewer', 'publish', 3, base='1', proposal='2', reply='已更正').status_code == 303
+
+
+def test_expired_submission_and_reused_intent_cannot_create_or_change_cases(editions):
+    client, out = editions
+    client.cookies.set('session', 'member')
+    form = {'csrf': 'member', 'intent': 'reader-intent-123456', 'version': '1',
+            'location': '第一段', 'body': '原始纠错内容', 'source': '原文第一节'}
+    assert client.post('/problems/a/correction', data={**form, 'version': '0',
+                       'intent': 'expired-intent-123456'}, follow_redirects=False).status_code == 409
+    result = client.post('/problems/a/correction', data=form, follow_redirects=False)
+    assert result.status_code == 303
+    replay = client.post('/problems/a/correction', data=form, follow_redirects=False)
+    assert replay.status_code == 303 and replay.headers['location'] == result.headers['location']
+    assert client.post('/problems/a/correction', data={**form, 'body': '相同意图的不同内容'},
+                       follow_redirects=False).status_code == 409
+    with closing(connect(out / 'index.sqlite')) as db:
+        rows = db.execute('SELECT id,body FROM trial_corrections').fetchall()
+        assert len(rows) == 1 and rows[0]['body'] == '原始纠错内容'
+
+
+def test_reader_revocation_closes_saved_form_and_private_receipt(editions):
+    client, out = editions
+    receipt = submit(client)
+    form_page = client.get('/problems/a/correction?version=1')
+    assert form_page.status_code == 200
+    fields = dict(re.findall(r'<input type="hidden" name="(\w+)" value="([^"]+)"', form_page.text))
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        db.execute("UPDATE users SET email_verified=0 WHERE forum_user_id='member'")
+    response = client.post('/problems/a/correction', data={**fields, 'location': '第二段',
+                           'body': '撤权后不应创建', 'source': ''}, follow_redirects=False)
+    assert response.status_code == 403 and '撤权后不应创建' not in response.text
+    for path in (receipt, '/account/problem-corrections'):
+        response = client.get(path)
+        assert response.status_code == 403 and '私下纠错内容' not in response.text
+    with closing(connect(out / 'index.sqlite')) as db:
+        assert db.execute('SELECT count(*) FROM trial_corrections').fetchone()[0] == 1
+
+
+def test_two_editors_cannot_save_competing_proposals_from_same_revision(editions):
+    client, out = editions
+    receipt = submit(client)
+    route = '/staff/problem-corrections/' + receipt.split('/')[-1]
+    barrier = Barrier(2)
+    with TestClient(client.app, base_url=str(client.base_url)) as first, \
+            TestClient(client.app, base_url=str(client.base_url)) as second:
+        def propose(editor, actor, title, intent):
+            barrier.wait(timeout=20)
+            return action(editor, route, actor, 'propose', 1, base='1', title=title,
+                          markdown=title + '\n正文', intent=intent)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            calls = [pool.submit(propose, editor, actor, title, intent)
+                     for editor, actor, title, intent in (
+                         (first, 'reviewer', '编辑甲稿', 'concurrent-propose-a'),
+                         (second, 'reviewer2', '编辑乙稿', 'concurrent-propose-b'))]
+            statuses = [call.result(timeout=30).status_code for call in calls]
+    assert sorted(statuses) == [303, 409]
+    with closing(connect(out / 'index.sqlite')) as db:
+        case = db.execute('SELECT state,revision,proposal_version FROM trial_corrections').fetchone()
+        assert dict(case) == {'state': 'reviewing', 'revision': 2, 'proposal_version': 2}
+        assert db.execute('SELECT count(*) FROM trial_editions WHERE version=2').fetchone()[0] == 1
+        assert db.execute("SELECT count(*) FROM trial_correction_events WHERE action='propose'").fetchone()[0] == 1
+        assert db.execute("""SELECT count(*) FROM trial_correction_intents
+                          WHERE actor IN ('reviewer','reviewer2')""").fetchone()[0] == 1
+
+
+def test_renderer_outage_is_retryable_without_partial_release(editions, monkeypatch):
+    from site_app import problem_editorial_latex
+
+    client, out = editions
+    receipt = submit(client)
+    route = '/staff/problem-corrections/' + receipt.split('/')[-1]
+    assert action(client, route, 'reviewer', 'propose', 1, base='1', title='新稿',
+                  markdown='核对后的陈述').status_code == 303
+    assert action(client, route, 'reviewer', 'approve', 2, base='1', proposal='2').status_code == 303
+
+    def unavailable(items):
+        raise OSError('synthetic renderer outage')
+
+    with monkeypatch.context() as step:
+        step.setattr(problem_editorial_latex, 'render_many', unavailable)
+        response = action(client, route, 'publisher', 'publish', 3, base='1', proposal='2', reply='已更正')
+        assert response.status_code == 503
+    with closing(connect(out / 'index.sqlite')) as db:
+        assert db.execute('SELECT version FROM trial_releases').fetchone()[0] == 1
+        assert db.execute("SELECT state FROM trial_corrections").fetchone()[0] == 'awaiting_release'
+        assert db.execute('SELECT count(*) FROM notifications').fetchone()[0] == 0
+    assert action(client, route, 'publisher', 'publish', 3, base='1', proposal='2',
+                  reply='已更正').status_code == 303
+    client.cookies.set('session', 'member')
+    assert '已更正' in client.get(receipt).text
 
 
 def test_versioned_database_refuses_legacy_startup(editions, monkeypatch):

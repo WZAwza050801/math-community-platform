@@ -252,7 +252,7 @@ def test_member_reads_only_public_projection_and_withdrawal(guarded_site, public
 @pytest.mark.skipif(not Path(r'C:\Python313\python.exe').exists()
                     or not Path(r'C:\Program Files\Google\Chrome\Application\chrome.exe').exists(),
                     reason='local browser fixture is unavailable')
-def test_public_catalog_browser_in_both_viewports(guarded_site, public_upstream, monkeypatch):
+def test_public_catalog_browser_in_both_viewports(guarded_site, public_upstream, monkeypatch, tmp_path):
     import uvicorn
 
     wrapped, _ = guarded_site
@@ -295,11 +295,22 @@ def test_public_catalog_browser_in_both_viewports(guarded_site, public_upstream,
             threading.Event().wait(.05)
         assert server.started
         script = Path(__file__).resolve().parents[1] / 'docs/tuesday-demo/public-catalog-browser.py'
-        result = subprocess.run([r'C:\Python313\python.exe', str(script), base, str(upstream.server_port)],
-                                capture_output=True, text=True, encoding='utf-8', timeout=60,
-                                env={**os.environ, 'PYTHONUTF8': '1'})
-        assert result.returncode == 0, result.stderr
-        result_data = json.loads(result.stdout)
+        out_path, err_path = tmp_path / 'public-catalog.stdout', tmp_path / 'public-catalog.stderr'
+        with out_path.open('w', encoding='utf-8') as out, err_path.open('w', encoding='utf-8') as err:
+            process = subprocess.Popen([r'C:\Python313\python.exe', str(script), base, str(upstream.server_port)],
+                                       stdout=out, stderr=err, env={**os.environ, 'PYTHONUTF8': '1'})
+            try:
+                returncode = process.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'], capture_output=True)
+                process.wait(timeout=15)
+                stdout = out_path.read_text(encoding='utf-8')
+                stderr = err_path.read_text(encoding='utf-8')
+                raise AssertionError(f'Public catalog browser timed out after 60s; stdout={stdout!r}; stderr={stderr!r}') from None
+        stdout = out_path.read_text(encoding='utf-8')
+        stderr = err_path.read_text(encoding='utf-8')
+        assert returncode == 0, stderr
+        result_data = json.loads(stdout)
         assert [item['width'] for item in result_data] == [1100, 390]
         assert all(item['formula_rendered'] and item['no_horizontal_overflow'] for item in result_data)
     finally:

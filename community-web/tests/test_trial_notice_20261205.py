@@ -9,6 +9,8 @@ def test_trial_notice_is_visible_before_and_after_login(trial):
         response = client.get(path)
         assert response.status_code == 200
         assert '内部测试版' in response.text
+        assert '内测试读稿' in response.text
+        assert '尚未经领域专家审定' in response.text
         assert '联系站务' in response.text
     assert '请使用本站专用密码' in client.get('/register').text
 
@@ -16,6 +18,9 @@ def test_trial_notice_is_visible_before_and_after_login(trial):
     response = client.get('/problems')
     assert response.status_code == 200
     assert '内部测试版' in response.text
+    assert '内测试读稿' in response.text
+    assert '尚未经领域专家审定' in response.text
+    assert '报告题目错误' in response.text
 
 
 def test_notice_does_not_appear_when_trial_mode_is_off(trial):

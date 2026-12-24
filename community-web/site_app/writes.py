@@ -890,6 +890,19 @@ def install(app: FastAPI) -> None:
             if user is None or "archive_editor" not in set(json.loads(user["roles"])):
                 return RedirectResponse("/login?next=/staff/problems", status_code=303)
             listing = problem_list(conn, "", cursor=None, limit=50)
+            for problem in listing["items"]:
+                uid = problem["problemUid"]
+                projection = conn.execute(
+                    "SELECT (SELECT COUNT(*) FROM topic_problems WHERE problem_uid = ?) AS link_count, "
+                    "(SELECT MAX(occurred_on) FROM events WHERE problem_uid = ? AND is_public = 1) AS latest_event, "
+                    "(SELECT MAX(created_at) FROM archive_topic_link_changes WHERE problem_uid = ?) AS latest_link",
+                    (uid, uid, uid),
+                ).fetchone()
+                problem["linkCount"] = projection["link_count"]
+                problem["lastActivity"] = max(
+                    (value for value in (projection["latest_event"], projection["latest_link"]) if value),
+                    default=None,
+                )
         return _html(request, "staff_problems.html", {"listing": listing})
 
     @app.get("/staff/problems/{uid}")
@@ -4460,7 +4473,8 @@ def _staff_news_screen(request: Request, state: str, *, edit: str = "", draft: d
         page = min(max(1, page), last_page)
         items = conn.execute(
             """
-            SELECT n.id, n.slug, n.title, n.version,
+            SELECT n.id, n.slug, n.title, n.version, n.source_name,
+                   COALESCE(n.updated_at, n.published_at) AS changed_at,
                    COALESCE(n.edition_on, n.source_published_on, date(n.published_at, '+8 hours')) AS archive_on
             FROM news n WHERE n.state = ? AND instr(lower(n.title), lower(?)) > 0
             """ + restriction + """
@@ -4645,8 +4659,9 @@ def _link_problem_discussion(conn, user, uid: str, payload: dict) -> dict:
 
 def _archive_link_context(conn, uid: str) -> dict:
     rows = conn.execute(
-        "SELECT tp.topic_id, tp.post_number, COALESCE(st.state, 'visible') AS state, "
+        "SELECT tp.topic_id, tp.post_number, t.title AS topic_title, COALESCE(st.state, 'visible') AS state, "
         "COALESCE(st.version, 1) AS version FROM topic_problems tp "
+        "LEFT JOIN topics t ON t.id=tp.topic_id "
         "LEFT JOIN archive_topic_link_state st ON st.problem_uid=tp.problem_uid AND st.topic_id=tp.topic_id "
         "WHERE tp.problem_uid = ? ORDER BY tp.topic_id", (uid,)
     ).fetchall()
@@ -4878,7 +4893,8 @@ def _close_account(conn, payload: dict, actor) -> dict:
                  "THEN version+1 ELSE version END WHERE user_id=? AND content IS NOT NULL",
                  (actor_id,))
     # Remove only this account's private choices, never other users' incoming relationships.
-    for table, column in (('topic_bookmarks', 'user_id'), ('bookmark_groups', 'user_id'),
+    for table, column in (('problem_favorites', 'user_id'), ('problem_notes', 'user_id'),
+                          ('topic_bookmarks', 'user_id'), ('bookmark_groups', 'user_id'),
                           ('community_follows', 'user_id'), ('user_follows', 'user_id'),
                           ('likes', 'user_id'), ('post_negative_feedback', 'user_id'),
                           ('notifications', 'user_id'), ('blocks', 'blocker_id'),

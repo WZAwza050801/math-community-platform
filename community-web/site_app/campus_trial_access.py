@@ -59,9 +59,12 @@ def validate(index, editorial, audit, manifest, *, full_catalog=False):
             for table in ('editorial_history', 'editorial_machine_review', 'editorial_source_findings', 'editorial_source_macro'):
                 if any(uid not in selected for uid, in drafts.execute(f'SELECT DISTINCT uid FROM {table}')):
                     raise ValueError('editorial contains unselected records')
-            for table in ('body_math_scan', 'body_math_hints'):
-                if any(uid not in selected for uid, in checks.execute(f'SELECT DISTINCT uid FROM {table}')):
-                    raise ValueError('audit contains unselected records')
+            if {r[0] for r in checks.execute('SELECT uid FROM body_math_scan')} != selected:
+                raise ValueError('audit set does not match manifest')
+            hint_uids = {r[0] for r in checks.execute('SELECT uid FROM body_math_hints')}
+            # Legacy non-full trial fixtures may omit the optional hint audit entirely.
+            if not hint_uids <= selected or (full_catalog and hint_uids != selected):
+                raise ValueError('audit set does not match manifest')
             if checks.execute('SELECT format,renderer_sha256 FROM scan_manifest').fetchall() != [
                     ('research-body-math-scan-l188-v1', renderer_sha256())]:
                 raise ValueError('audit renderer mismatch')

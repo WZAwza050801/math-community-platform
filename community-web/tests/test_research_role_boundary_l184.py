@@ -151,6 +151,7 @@ def test_browser_hides_open_research_links_when_role_is_revoked(guarded_site):
     from pathlib import Path
     import socket
     import subprocess
+    import sys
     import threading
     import time
     import uvicorn
@@ -178,10 +179,18 @@ def test_browser_hides_open_research_links_when_role_is_revoked(guarded_site):
             threading.Event().wait(.05)
         assert server.started, 'Synthetic loopback test server did not start'
         script = Path(__file__).resolve().parents[1] / 'docs' / 'tuesday-demo' / 'research-role-browser.py'
-        result = subprocess.run([r'C:\Python313\python.exe', str(script), base, str(index),
-                                 os.environ.get('RESEARCH_ROLE_SCREENSHOTS', '')],
-                                capture_output=True, text=True, encoding='utf-8', timeout=45)
+        timeout = 90  # Functional checks took 32s; leave bounded time for Chrome and driver shutdown.
+        try:
+            result = subprocess.run([r'C:\Python313\python.exe', str(script), base, str(index),
+                                     os.environ.get('RESEARCH_ROLE_SCREENSHOTS', '')],
+                                    capture_output=True, text=True, encoding='utf-8', timeout=timeout)
+        except subprocess.TimeoutExpired as error:
+            raise AssertionError(
+                f'Role browser timed out after {error.timeout}s; stdout={error.stdout!r}; stderr={error.stderr!r}'
+            ) from error
         assert result.returncode == 0, result.stderr
+        assert 'stage=browser-closed' in result.stderr, result.stderr
+        assert 'stage=driver-stopped' in result.stderr, result.stderr
         checks = json.loads(result.stdout)
         assert [item['width'] for item in checks] == [1100, 390]
         assert all(item['research_links_hidden_after_revocation'] and item['fresh_discussion_still_available']
@@ -189,8 +198,15 @@ def test_browser_hides_open_research_links_when_role_is_revoked(guarded_site):
     finally:
         server.should_exit = True
         thread.join(timeout=15)
-        listener.close()
-        assert not thread.is_alive()
+        if thread.is_alive():
+            print('Research role test server did not stop within 15s; forcing its local shutdown.',
+                  file=sys.stderr, flush=True)
+            server.force_exit = True
+            listener.close()
+            thread.join(timeout=15)
+        else:
+            listener.close()
+        assert not thread.is_alive(), 'Synthetic loopback test server thread is still alive after forced shutdown'
 
 
 def test_reviewer_cursors_are_rejected_after_role_revocation(guarded_site):

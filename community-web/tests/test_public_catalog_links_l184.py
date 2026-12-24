@@ -133,7 +133,7 @@ def test_disabled_catalog_does_not_create_experimental_table(tmp_path, monkeypat
 @pytest.mark.skipif(not Path(r'C:\Python313\python.exe').exists()
                     or not Path(r'C:\Program Files\Google\Chrome\Application\chrome.exe').exists(),
                     reason='local browser fixture is unavailable')
-def test_author_links_discussion_in_both_browser_viewports(guarded_site, public_upstream, monkeypatch):
+def test_author_links_discussion_in_both_browser_viewports(guarded_site, public_upstream, monkeypatch, tmp_path):
     import uvicorn
     wrapped, index = guarded_site
     upstream, _, cert, _ = public_upstream
@@ -175,10 +175,22 @@ def test_author_links_discussion_in_both_browser_viewports(guarded_site, public_
                 threading.Event().wait(.05)
             assert server.started
             script = Path(__file__).resolve().parents[1] / 'docs/tuesday-demo/catalog-backlinks-pagination-browser.py'
-            result = subprocess.run([r'C:\Python313\python.exe', str(script), base], capture_output=True,
-                                    text=True, encoding='utf-8', timeout=60, env={**os.environ, 'PYTHONUTF8': '1'})
-            assert result.returncode == 0, result.stderr
-            observed = json.loads(result.stdout)
+            out_path, err_path = tmp_path / 'backlinks.stdout', tmp_path / 'backlinks.stderr'
+            with out_path.open('w', encoding='utf-8') as out, err_path.open('w', encoding='utf-8') as err:
+                process = subprocess.Popen([r'C:\Python313\python.exe', str(script), base],
+                                           stdout=out, stderr=err, env={**os.environ, 'PYTHONUTF8': '1'})
+                try:
+                    returncode = process.wait(timeout=60)
+                except subprocess.TimeoutExpired:
+                    subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'], capture_output=True)
+                    process.wait(timeout=15)
+                    stdout = out_path.read_text(encoding='utf-8')
+                    stderr = err_path.read_text(encoding='utf-8')
+                    raise AssertionError(f'Backlinks browser timed out after 60s; stdout={stdout!r}; stderr={stderr!r}') from None
+            stdout = out_path.read_text(encoding='utf-8')
+            stderr = err_path.read_text(encoding='utf-8')
+            assert returncode == 0, stderr
+            observed = json.loads(stdout)
             assert [row['width'] for row in observed] == [1100, 390]
             assert all(row['own_link_created'] and row['discussion_opened'] and row['backlink_opened'] for row in observed)
         finally:

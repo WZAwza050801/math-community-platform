@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ paper.title }} · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/problem-page.css">{% endblock %}
+{% block body %}
+<article class="problem-page">
+  <header class="problem-header"><p class="problem-breadcrumb"><a href="/papers">主论文</a> / 论文详情</p><h1>{{ paper.title }}</h1></header>
+  <dl><dt>作者</dt><dd>{{ paper.authors }}</dd><dt>期刊与年份</dt><dd>{{ paper.journal }} · {{ paper.year }}</dd><dt>论文标识</dt><dd>{{ paper.paper_id }}</dd><dt>DOI</dt><dd>{{ paper.doi or '未提供' }}</dd></dl>
+  <p><a href="{{ paper.catalog_href }}">在题目目录中检索这篇论文</a> · <a href="/papers">全部主论文</a></p>
+  <section class="problem-section"><h2>当前试读题（{{ paper.count }}）</h2>
+    <ul class="problem-sources">{% for item in paper['items'] %}<li><a href="/problems/{{ item.uid | urlencode }}">{{ item.uid }} · {{ item.title }}</a><p>第 {{ item.version }} 版 · {{ item.source_status }}</p><p>{{ item.locator }}</p></li>{% endfor %}</ul>
+  </section>
+</article>
+{% endblock %}

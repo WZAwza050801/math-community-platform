@@ -47,6 +47,9 @@ def test_full_catalog_combines_filters_keeps_blocked_records_private_and_keeps_s
         db.execute('INSERT INTO card_statement_hash VALUES (?,?,?)', ('card-a', 'a', sha))
     out = tmp_path / 'release'
     assert build(index, editorial, audit, metadata, out) == {'eligible': 1, 'retained_in_research_archive': 1}
+    with closing(sqlite3.connect(out / 'audit.sqlite')) as db:
+        assert {row[0] for row in db.execute('SELECT uid FROM body_math_scan')} == {'a'}
+        assert {row[0] for row in db.execute('SELECT uid FROM body_math_hints')} == {'a'}
     with closing(connect(out / 'index.sqlite')) as db, db:
         assert db.execute('SELECT count(*) FROM users').fetchone()[0] == 0
         db.execute("""INSERT INTO users(forum_user_id,handle,email,password_hash,nickname,email_verified)
