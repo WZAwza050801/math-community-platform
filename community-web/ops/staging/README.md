@@ -10,3 +10,8 @@
 - 校园模式设置 `PROBLEM_RESEARCH_ACCESS=campus` 和 `PROBLEM_RESEARCH_ROLE_GUARD=1`。完整目录还需要 `PROBLEM_TRIAL_FULL_CATALOG=1`、`PROBLEM_TRIAL_MANIFEST`、`PROBLEM_EDITORIAL_DB`、`PROBLEM_BODY_AUDIT_DB` 和 `PROBLEM_TRIAL_RELEASE_SELECTION`。各文件须属于同一批审核材料。
 - 由部署方维护 HTTPS 入口，并在外层限定允许访问的网络。应用绑定回环地址。校验 Host、Origin、证书链与反向代理设置。通过 `/health/live` 检查存活，再检查一个受限页面与一个受限接口。
 - 邮箱验证和欢迎邮件使用独立邮件服务配置。校园域名通过部署方的名单管理。部署前验证 TLS 和发件权限，测试阶段使用模拟发件服务。ORCID 授权需要应用所有者登记回调和密钥。
+
+## 备份与恢复
+
+`backup.sh` 从服务配置读取正在使用的 `COMMUNITY_DB`。配置不存在或数据文件不可读时应停止备份。定时任务在当前版本的 `community-web` 目录运行，部署时核对 systemd 工作目录。每次切换均记录切换前、后的快照和版本。恢复操作只能指向新建的隔离目录。
+
