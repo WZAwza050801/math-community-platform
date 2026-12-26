@@ -64,6 +64,9 @@ if trial_archive_path := os.environ.get('PROBLEM_TRIAL_ARCHIVE'):
         raise RuntimeError('Trial paper reading requires an explicitly selected full trial catalog')
     from site_app.trial_research_archive import TrialResearchArchive, install as install_trial_research_archive
     install_trial_research_archive(app, TrialResearchArchive(trial_archive_path))
+elif full_catalog and settings.db_path.with_name('paper-index.sqlite').is_file():
+    from site_app.trial_research_archive import TrialResearchArchive, install as install_trial_research_archive
+    install_trial_research_archive(app, TrialResearchArchive(settings.db_path.parent, index_only=True))
 if release_selection:
     from site_app.trial_corrections import install as install_trial_corrections
     from site_app.campus_account import install as install_campus_account

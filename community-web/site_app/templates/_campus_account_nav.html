@@ -55,6 +55,7 @@
     {{ navitem('/communities','专题','layers') }}
     {{ navitem('/problems','开放问题','help') }}
     {{ navitem('/discussions?sort=new','最新讨论','chat') }}
+    {% if request.app.state.trial_research_archive | default(none) %}{{ navitem('/papers','论文库','book') }}{% endif %}
     {{ navitem('/mathlib-graph','知识图谱','layers') }}
     {% if request.app.state.public_catalog_port | default(none) %}{{ navitem('/published-problems','已批准问题','file') }}{% endif %}
     <p>我的</p>

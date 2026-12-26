@@ -61,20 +61,23 @@ def _private_headers() -> dict[str, str]:
 
 
 class TrialResearchArchive:
-    def __init__(self, root: str | Path):
+    def __init__(self, root: str | Path, *, index_only=False):
         self.root = Path(root).resolve(strict=True)
         if not self.root.is_dir():
             raise RuntimeError('Trial research archive must be an isolated directory')
-        self.database = self.root / '题目档案.sqlite'
+        self.index_only = index_only
+        self.database = self.root / ('paper-index.sqlite' if index_only else '题目档案.sqlite')
         self.database.resolve(strict=True)
-        self.documents_root = (self.root / '资料' / '论文').resolve(strict=True)
+        if not index_only:
+            self.documents_root = (self.root / '资料' / '论文').resolve(strict=True)
         with closing(self._db()) as db:
             db.execute('SELECT uid,paper_id,release_version,release_sha256,source_statement,source_sha256,'
                        'original_card,title,locator,source_status,edition FROM questions LIMIT 0').fetchone()
             db.execute('SELECT paper_id,title,authors,journal,year,doi FROM papers LIMIT 0').fetchone()
             db.execute('SELECT uid,doc_id,role,label,local_link,source_url FROM evidence LIMIT 0').fetchone()
             db.execute('SELECT doc_id,local_file,kind,sha256 FROM documents LIMIT 0').fetchone()
-            db.execute('SELECT uid,skill,notes FROM prerequisites LIMIT 0').fetchone()
+            if not index_only:
+                db.execute('SELECT uid,skill,notes FROM prerequisites LIMIT 0').fetchone()
 
     def _db(self):
         db = sqlite3.connect(self.database.as_uri() + '?mode=ro', uri=True)
@@ -122,7 +125,7 @@ class TrialResearchArchive:
         releases = self._release_projection(request)
         with closing(self._db()) as db:
             questions = db.execute('''SELECT q.*,p.title AS paper_title,p.authors,p.journal,p.year,p.doi
-                FROM questions q JOIN papers p ON p.paper_id=q.paper_id ORDER BY q.uid''').fetchall()
+                FROM questions q JOIN papers p ON p.paper_id=q.paper_id ORDER BY q.seq''').fetchall()
         grouped = {}
         for question in questions:
             release = releases.get(question['uid'])
@@ -131,15 +134,17 @@ class TrialResearchArchive:
             group = grouped.setdefault(question['paper_id'], {
                 'paper_id': question['paper_id'], 'ref': document_ref(question['paper_id']),
                 'title': question['paper_title'], 'authors': question['authors'],
-                'journal': question['journal'], 'year': question['year'], 'doi': question['doi'], 'items': [],
+                'journal': question['journal'], 'year': question['year'], 'doi': question['doi'],
+                'field': question['field'], 'items': [],
             })
             group['items'].append({'uid': question['uid'], 'title': release['title'] if 'title' in release.keys()
                                    else question['release_title'], 'version': release['version'],
-                                   'source_status': question['source_status'], 'locator': question['locator']})
+                                   'source_status': question['source_status'], 'locator': question['locator'],
+                                   'label': question['title']})
         for group in grouped.values():
             group['count'] = len(group['items'])
             group['catalog_href'] = '/problems?' + urlencode({'paper': group['title']})
-        return sorted(grouped.values(), key=lambda item: (item['year'], item['paper_id']))
+        return list(grouped.values())
 
     def papers(self, request: Request) -> list[dict]:
         return self._groups(request)
@@ -153,6 +158,9 @@ class TrialResearchArchive:
 
     def _binding(self, request: Request, uid: str, reference: str):
         question, release = self._question(request, uid)
+        return question, release, self._document(uid, question, reference)
+
+    def _document(self, uid, question, reference):
         doc_id = _document_id(reference)
         with closing(self._db()) as db:
             evidence = db.execute('''SELECT e.*,d.local_file,d.kind,d.sha256
@@ -179,7 +187,7 @@ class TrialResearchArchive:
                 item['line_end'] = int(match.group(2) or match.group(1))
         else:
             raise _unavailable()
-        return question, release, item
+        return item
 
     def _file(self, local_file: str) -> Path:
         if not isinstance(local_file, str) or '\\' in local_file or '\x00' in local_file:
@@ -198,6 +206,8 @@ class TrialResearchArchive:
         return path
 
     def _read(self, evidence: dict) -> bytes:
+        if self.index_only:
+            raise _unavailable()
         path = self._file(evidence['local_file'])
         try:
             with path.open('rb') as stream:
@@ -218,6 +228,8 @@ class TrialResearchArchive:
 
     def problem(self, request: Request, uid: str) -> dict:
         question, release = self._question(request, uid)
+        if self.index_only:
+            return {'index_only': True, 'paper_ref': document_ref(question['paper_id']), 'question': question}
         with closing(self._db()) as db:
             prerequisites = [dict(row) for row in db.execute(
                 'SELECT skill,notes FROM prerequisites WHERE uid=? ORDER BY skill', (uid,))]
@@ -296,17 +308,26 @@ def install(app, archive: TrialResearchArchive) -> None:
 
     app.state.lookup_trial_archive_problem = lookup
 
+    from site_app.campus_papers import bibliography, library, reader
+
     @app.get('/papers')
-    def trial_papers(request: Request):
-        response = _page(request, 'trial_papers.html', {'papers': archive.papers(request)})
+    def trial_papers(request: Request, q: str = '', field: str = '', year: str = '', export: str = ''):
+        context = library(archive.papers(request), q, field, year)
+        if export == 'ris':
+            return bibliography(context['papers'])
+        response = _page(request, 'trial_papers.html', context)
         response.headers['Cache-Control'] = 'private, no-store'
         return response
 
     @app.get('/papers/{reference}')
-    def trial_paper(reference: str, request: Request):
-        response = _page(request, 'trial_paper.html', {'paper': archive.paper(request, reference)})
+    def trial_paper(reference: str, request: Request, uid: str = ''):
+        context = reader(archive, request, archive.paper(request, reference), uid)
+        response = _page(request, 'trial_paper.html', context)
         response.headers['Cache-Control'] = 'private, no-store'
         return response
+
+    if archive.index_only:
+        return
 
     @app.get('/problems/{uid}/evidence/{reference}')
     def trial_evidence(uid: str, reference: str, request: Request):
