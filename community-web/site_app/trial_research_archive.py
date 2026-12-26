@@ -140,6 +140,7 @@ class TrialResearchArchive:
             group['items'].append({'uid': question['uid'], 'title': release['title'] if 'title' in release.keys()
                                    else question['release_title'], 'version': release['version'],
                                    'source_status': question['source_status'], 'locator': question['locator'],
+                                   'field': question['field'], 'topic': question['topic'],
                                    'label': question['title']})
         for group in grouped.values():
             group['count'] = len(group['items'])

@@ -59,6 +59,7 @@
     {{ navitem('/mathlib-graph','知识图谱','layers') }}
     {% if request.app.state.public_catalog_port | default(none) %}{{ navitem('/published-problems','已批准问题','file') }}{% endif %}
     <p>我的</p>
+    {{ navitem('/account/bookmarks','我的收藏','archive') }}
     {{ navitem('/account/notes','研究笔记','file') }}
     {{ navitem('/account','总览','home','overview') }}
     {{ navitem('/account/posts','我的帖子','file','posts') }}

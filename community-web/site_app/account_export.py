@@ -134,6 +134,9 @@ def build_export(conn, user, research_review_path: Path | None = None) -> dict:
         'user_follows': ("SELECT f.target_id,f.created_at FROM user_follows f JOIN users u ON u.forum_user_id=f.target_id "
                          "WHERE f.user_id=? AND u.closed=0 ORDER BY f.target_id"),
         'bookmark_groups': "SELECT id,name,created_at FROM bookmark_groups WHERE user_id=? ORDER BY id",
+        'paper_favorites': ("SELECT f.paper_ref,f.problem_uid,f.created_at,COALESCE(g.group_id,'default') AS group_id "
+                            "FROM paper_favorites f LEFT JOIN paper_favorite_groups g USING(user_id,paper_ref) "
+                            "WHERE f.user_id=? ORDER BY f.paper_ref"),
         'bookmarks': ("SELECT b.topic_id,b.group_id,b.created_at FROM topic_bookmarks b JOIN topics t ON t.id=b.topic_id "
                       "JOIN communities c ON c.id=t.community_id WHERE b.user_id=? AND t.state='published' "
                       "AND t.visibility='public' AND c.visibility='public' ORDER BY b.topic_id"),
@@ -176,7 +179,11 @@ def build_export(conn, user, research_review_path: Path | None = None) -> dict:
         add_rows(name, checked_news_drafts(rows) if name == 'original_news_drafts' else rows)
 
     from site_app.problem_workspace import export_workspace
-    for name, rows in export_workspace(conn, actor).items():
+    workspace = export_workspace(conn, actor)
+    assignments = dict(conn.execute('SELECT problem_uid,group_id FROM problem_favorite_groups WHERE user_id=?', (actor,)))
+    for favorite in workspace['problem_favorites']:
+        favorite['group_id'] = assignments.get(favorite['problem_uid'], 'default')
+    for name, rows in workspace.items():
         add_rows(name, rows)
 
     from site_app.trial_editions import installed as trial_editions_installed

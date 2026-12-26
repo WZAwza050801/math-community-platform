@@ -102,6 +102,15 @@ def remove_topic(conn, actor, topic_id):
     return {'saved': False}
 
 
+def _topics(conn, actor, group=None):
+    return conn.execute(
+        "SELECT t.id,t.title,c.name AS community_name,t.reply_count,t.published_at,t.last_public_activity_at,b.created_at,b.group_id,g.name AS group_name "
+        "FROM topic_bookmarks b JOIN bookmark_groups g ON g.user_id=b.user_id AND g.id=b.group_id "
+        "JOIN topics t ON t.id=b.topic_id JOIN communities c ON c.id=t.community_id "
+        "WHERE b.user_id=? AND t.state='published' AND t.visibility='public' AND c.visibility='public' "
+        "AND (? IS NULL OR b.group_id=?)", (actor, group, group)).fetchall()
+
+
 def list_saved(conn, actor, origin, *, group=None, q='', sort='saved', cursor=None, limit=20):
     if sort not in {'saved', 'new', 'activity'}:
         raise ApiError(422, 'invalid_field', '收藏排序无效。')
@@ -114,12 +123,7 @@ def list_saved(conn, actor, origin, *, group=None, q='', sort='saved', cursor=No
             raise ApiError(409, 'snapshot_expired', '分组已更改，请刷新列表。')
         raise ApiError(404, 'not_found', '分组不存在。')
     normalized = normalize_query(q)
-    rows = conn.execute(
-        "SELECT t.id,t.title,t.published_at,t.last_public_activity_at,b.created_at,b.group_id,g.name AS group_name "
-        "FROM topic_bookmarks b JOIN bookmark_groups g ON g.user_id=b.user_id AND g.id=b.group_id "
-        "JOIN topics t ON t.id=b.topic_id JOIN communities c ON c.id=t.community_id "
-        "WHERE b.user_id=? AND t.state='published' AND t.visibility='public' AND c.visibility='public' "
-        "AND (? IS NULL OR b.group_id=?)", (actor, group, group)).fetchall()
+    rows = _topics(conn, actor, group)
     rows = [row for row in rows if not normalized or normalized in normalize_query(row['title'])]
     stamp = {'saved': 'created_at', 'new': 'published_at', 'activity': 'last_public_activity_at'}[sort]
     rows.sort(key=lambda row: row['id'])
@@ -140,6 +144,11 @@ def list_saved(conn, actor, origin, *, group=None, q='', sort='saved', cursor=No
 
 
 def install_bookmarks(app: FastAPI) -> None:
+    from site_app import campus_bookmarks as campus
+
+    def trial(request):
+        return bool(getattr(request.app.state, 'trial_release_selection', None))
+
     def execute(request, operation, *, write=True):
         try:
             with _db(request) as conn:
@@ -194,6 +203,15 @@ def install_bookmarks(app: FastAPI) -> None:
                 response.headers['Cache-Control'] = 'private, no-store'
                 return response
             actor, csrf = user['forum_user_id'], user['csrf']
+            if trial(request):
+                def listing_context():
+                    return campus.collection(conn, request, actor, groups(conn, actor), _topics(conn, actor),
+                                             group, q, sort, cursor)
+                context = _run(conn, listing_context)
+                context.update(csrf=csrf, message=message, draft=draft, problemUid=problem_uid)
+                response = _html(request, 'campus_bookmarks.html', context, status=409 if context['expired'] else status)
+                response.headers['Cache-Control'] = 'private, no-store'
+                return response
             group_items = _run(conn, lambda: groups(conn, actor))
             problem_items = _run(conn, lambda: list_favorites(conn, actor))
             for item in problem_items:
@@ -227,6 +245,31 @@ def install_bookmarks(app: FastAPI) -> None:
     def bookmarks_page(request: Request, group: str | None = None, q: str = '', sort: str = 'saved', cursor: str | None = None):
         return group_page(request, group=group, q=q, sort=sort, cursor=cursor)
 
+    @app.get('/api/v1/me/bookmarks/recent-paper')
+    def recent_paper(request: Request, uid: str, ref: str):
+        archive = getattr(request.app.state, 'trial_research_archive', None)
+        if not archive or not trial(request):
+            raise ApiError(404, 'not_found', '论文库当前不可读。')
+        with _db(request) as conn:
+            owner = _require_user(conn, request)['handle']
+        from site_app.campus_papers import reader
+        data = reader(archive, request, archive.paper(request, ref), uid)
+        primary = data['primary'] or {}
+        where = ''
+        if primary.get('page'):
+            where = f"PDF 第 {primary['page']} 页"
+        elif primary.get('line_start'):
+            where = f"TeX 第 {primary['line_start']} 行"
+        return JSONResponse({'owner': owner, 'topic': data['question']['topic'], 'locator': where},
+                            headers={'Cache-Control': 'private, no-store'})
+
+    @app.get('/account/bookmarks/groups/{group}')
+    def folder_page(request: Request, group: str, q: str = '', sort: str = 'saved', cursor: str | None = None):
+        if not trial(request):
+            raise ApiError(404, 'not_found', '页面不存在。')
+        return group_page(request, group=group, q=q, sort=sort, cursor=cursor)
+
+    @app.post('/account/bookmarks/papers/save')
     @app.post('/account/bookmarks/problems/save')
     async def problem_favorite_form(request: Request):
         payload = await _body(request)
@@ -238,7 +281,12 @@ def install_bookmarks(app: FastAPI) -> None:
                 verified = True
                 actor = user['forum_user_id']
                 uid = str(payload.get('problemUid', ''))
-                if payload.get('action') == 'save':
+                paper = request.url.path.endswith('/papers/save')
+                if trial(request):
+                    _run(conn, lambda: campus.change(conn, request, actor, payload, paper))
+                elif paper:
+                    raise ApiError(404, 'not_found', '论文库当前不可读。')
+                elif payload.get('action') == 'save':
                     _run(conn, lambda: save_favorite(conn, actor, uid))
                 elif payload.get('action') == 'remove':
                     _run(conn, lambda: remove_favorite(conn, actor, uid))
@@ -249,7 +297,8 @@ def install_bookmarks(app: FastAPI) -> None:
                 request, message=exc.message, status=exc.status,
                 problem_uid=str(payload.get('problemUid', ''))[:80] if verified else '',
             )
-        response = RedirectResponse('/account/bookmarks#problem-favorites-title', status_code=303)
+        to = campus.address(payload.get('groupId') if payload.get('action') == 'move' else '')
+        response = RedirectResponse(to if trial(request) else '/account/bookmarks#problem-favorites-title', status_code=303)
         response.headers['Cache-Control'] = 'private, no-store'
         return response
 
@@ -263,16 +312,17 @@ def install_bookmarks(app: FastAPI) -> None:
                 actor = user['forum_user_id']
                 action = payload.get('action')
                 if action == 'create':
-                    _run(conn, lambda: create_group(conn, actor, payload.get('name')))
+                    result = _run(conn, lambda: create_group(conn, actor, payload.get('name')))
                 elif action == 'rename':
-                    _run(conn, lambda: rename_group(conn, actor, str(payload.get('groupId', '')), payload.get('name')))
+                    result = _run(conn, lambda: rename_group(conn, actor, str(payload.get('groupId', '')), payload.get('name')))
                 elif action == 'delete':
                     _run(conn, lambda: delete_group(conn, actor, str(payload.get('groupId', ''))))
                 else:
                     raise ApiError(422, 'invalid_field', '分组操作无效。')
         except ApiError as exc:
             return group_page(request, message=exc.message, status=exc.status, draft=str(payload.get('name', ''))[:32])
-        response = RedirectResponse('/account/bookmarks', status_code=303)
+        to = campus.address(result['id']) if trial(request) and action != 'delete' else campus.ROOT
+        response = RedirectResponse(to, status_code=303)
         response.headers['Cache-Control'] = 'private, no-store'
         return response
 
@@ -295,7 +345,8 @@ def install_bookmarks(app: FastAPI) -> None:
                 _run(conn, change)
         except ApiError as exc:
             return group_page(request, message=exc.message, status=exc.status)
-        response = RedirectResponse('/account/bookmarks', status_code=303)
+        to = campus.address(payload.get('groupId')) if trial(request) and payload.get('action') == 'move' else campus.ROOT
+        response = RedirectResponse(to, status_code=303)
         response.headers['Cache-Control'] = 'private, no-store'
         return response
 

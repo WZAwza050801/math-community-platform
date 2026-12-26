@@ -1017,6 +1017,16 @@ def _page(request: Request, name: str, context: dict):
     context.setdefault('followNavSupported', getattr(request.app.state, 'following_enabled', False))
     with _conn(request) as conn:
         context["viewer"] = viewer_context(conn, request)
+        if name in ('problem.html', 'trial_paper.html') and context['viewer'] and getattr(request.app.state, 'trial_release_selection', None):
+            user = _optional_user(conn, request)
+            context['favoriteCsrf'] = user['csrf']
+            if name == 'trial_paper.html':
+                saved = conn.execute('SELECT 1 FROM paper_favorites WHERE user_id=? AND paper_ref=?',
+                                     (user['forum_user_id'], context['paper']['ref']))
+            else:
+                saved = conn.execute('SELECT 1 FROM problem_favorites WHERE user_id=? AND problem_uid=?',
+                                     (user['forum_user_id'], context['item']['problemUid']))
+            context['favoriteSaved'] = bool(saved.fetchone())
         if name == 'discussion.html':
             user = _optional_user(conn, request)
             context['likeCsrf'] = user['csrf'] if user is not None else ''

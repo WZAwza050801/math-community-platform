@@ -4910,6 +4910,7 @@ def _close_account(conn, payload: dict, actor) -> dict:
                  (actor_id,))
     # Remove only this account's private choices, never other users' incoming relationships.
     for table, column in (('problem_favorites', 'user_id'), ('problem_notes', 'user_id'),
+                          ('paper_favorites', 'user_id'),
                           ('topic_bookmarks', 'user_id'), ('bookmark_groups', 'user_id'),
                           ('community_follows', 'user_id'), ('user_follows', 'user_id'),
                           ('likes', 'user_id'), ('post_negative_feedback', 'user_id'),

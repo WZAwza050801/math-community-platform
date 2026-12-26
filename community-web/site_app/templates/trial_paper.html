@@ -6,6 +6,7 @@
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 <script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
 <script defer src="/static/campus-papers.js?v=1"></script>
+<script defer src="/static/campus-bookmarks.js?v=1"></script>
 {% endblock %}
 {% block body_class %}campus-papers{% endblock %}
 {% block body %}
@@ -22,6 +23,14 @@
     </div>
     <div class="pp-actions">
       <button class="pp-button" type="button" data-copy hidden>复制引用</button>
+      {% if favoriteCsrf %}
+      <form method="post" action="/account/bookmarks/papers/save" data-reading-owner="{{ viewer.handle }}">
+        <input type="hidden" name="csrf" value="{{ favoriteCsrf }}">
+        <input type="hidden" name="paperRef" value="{{ paper.ref }}">
+        <input type="hidden" name="problemUid" value="{{ uid }}">
+        <button class="pp-button" name="action" value="{{ 'remove' if favoriteSaved else 'save' }}">{{ '取消收藏' if favoriteSaved else '收藏论文' }}</button>
+      </form>
+      {% endif %}
       <a class="pp-button pp-primary" href="/account/notes?uid={{ uid | urlencode }}">添加笔记</a>
     </div>
   </header>
