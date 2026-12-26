@@ -2,6 +2,7 @@
 from contextlib import closing
 import importlib
 import sqlite3
+from urllib.parse import parse_qs, urlsplit
 
 from fastapi.testclient import TestClient
 from scripts.campus_paper_index import build
@@ -37,6 +38,10 @@ def test_paper_filters_reader_and_export(archive_reading):
     assert client.get(paper + '?uid=a').status_code == 404
     assert '当前收录 1 道题' in client.get('/papers').text
     client.cookies.clear()
+    shared = client.get(paper + '?uid=b&extra=discard', follow_redirects=False)
+    assert parse_qs(urlsplit(shared.headers['location']).query) == {'next': [paper + '?uid=b']}
+    invalid = client.get(paper + '?uid=bad/path', follow_redirects=False)
+    assert parse_qs(urlsplit(invalid.headers['location']).query) == {'next': [paper]}
     for path in (paper, '/papers', '/papers?export=ris'):
         assert client.get(path, follow_redirects=False).status_code == 303
 

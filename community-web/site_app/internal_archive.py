@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import json
 import secrets
 import sqlite3
@@ -484,7 +485,12 @@ async def protect_research_index(request: Request, call_next):
                     return JSONResponse({'code': 'unauthenticated', 'message': '请先登录。'}, status_code=401,
                                         headers={'Cache-Control': 'no-store'})
                 if not (release_selection and path == '/'):
-                    return RedirectResponse('/login?' + urlencode({'next': request.url.path}), status_code=303,
+                    destination = request.url.path
+                    uid = request.query_params.get('uid', '')
+                    if (re.fullmatch(r'/papers/[A-Za-z0-9_-]{1,200}', destination)
+                            and re.fullmatch(r'[A-Za-z0-9_-]{1,80}', uid)):
+                        destination += '?' + urlencode({'uid': uid})
+                    return RedirectResponse('/login?' + urlencode({'next': destination}), status_code=303,
                                             headers={'Cache-Control': 'no-store'})
                 landing = True
             elif not user['email_verified'] or (not settings.allow_any_email and not user['campus_eligible']) or user['closed']:
