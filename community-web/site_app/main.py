@@ -491,9 +491,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/help", response_class=HTMLResponse)
     def page_help(request: Request):
         return _page(request, "help.html", {})
-    @app.get("/mathlib-graph", response_class=HTMLResponse)
+    @app.get('/mathlib-graph', response_class=HTMLResponse)
+    @app.get('/mathlib-graph/{uid}', response_class=HTMLResponse)
+    @app.get('/mathlib-graph/{uid}/nodes/{node_id}', response_class=HTMLResponse)
     def page_mathlib_graph(request: Request):
-        return _page(request, "mathlib_graph.html", {})
+        from site_app.campus_graph import context
+
+        if not getattr(request.app.state, 'trial_release_selection', None):
+            if request.path_params:
+                raise ApiError(404, 'not_found', '图谱暂不可用。')
+            return _page(request, "mathlib_graph.html", {})
+        response = _page(request, 'campus_graph.html', context(request, **request.path_params))
+        response.headers['Cache-Control'] = 'private, no-store'
+        return response
 
     @app.get("/news", response_class=HTMLResponse)
     def page_news(request: Request, period: str = "all", cursor: str | None = None,
@@ -827,9 +837,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             item = problem_detail(conn, _origin(request), uid, include_research=may_read_candidates(conn, request))
             origin_floor = _origin_floor(conn, item, request)
             catalog_info = None
+            has_graph = False
             if getattr(request.app.state, 'trial_full_catalog', False) and 'trialEdition' in item and not item['aliasUsed']:
                 from site_app.trial_catalog import reading_info
+                from site_app.campus_graph import available
                 catalog_info = reading_info(conn, item['problemUid'], item['trialEdition']['version'])
+                has_graph = available(conn, request, item['problemUid'])
         if item["aliasUsed"]:
             suffix = f"?{urlencode(origin_floor)}" if origin_floor else ""
             return RedirectResponse(f"/problems/{item['problemUid']}{suffix}", status_code=302)
@@ -840,7 +853,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         archive_lookup = getattr(request.app.state, 'lookup_trial_archive_problem', None)
         trial_archive = archive_lookup(request, item['problemUid']) if archive_lookup else None
         return _page(request, "problem.html", {"item": item, "originFloor": origin_floor,
-                                               "trialArchive": trial_archive, "catalogInfo": catalog_info})
+                                               "trialArchive": trial_archive, "catalogInfo": catalog_info,
+                                               "hasReadingGraph": has_graph})
 
     @app.get("/search", response_class=HTMLResponse)
     def page_search(request: Request, q: str = "", scope: str = "all", community: str | None = None,

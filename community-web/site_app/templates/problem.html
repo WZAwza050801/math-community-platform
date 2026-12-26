@@ -155,6 +155,12 @@
   {% if catalogInfo %}
   <aside class="op-aside" aria-label="问题信息">
     {{ source_section }}
+    {% if hasReadingGraph | default(false) %}
+    <section>
+      <h2>阅读准备</h2>
+      <a href="/mathlib-graph/{{ item.problemUid | urlencode }}">前置知识图谱 →</a>
+    </section>
+    {% endif %}
     <section>
       <h2>编目信息</h2>
       <p>{{ item.overallStatusLabel }}</p>

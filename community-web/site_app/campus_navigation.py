@@ -23,7 +23,7 @@ def navigation(conn, request, owner, roles):
     area = path.split('/')[1]
     channel = {
         'staff': 'staff', 'account': 'account', 'users': 'account', 'news': 'news',
-        'discussions': 'talk', 'communities': 'talk', 'problems': 'problem',
+        'discussions': 'talk', 'communities': 'talk', 'problems': 'problem', 'mathlib-graph': 'graph',
         'published-problems': 'problem', 'papers': 'problem', 'sources': 'problem',
     }.get(area, 'home')
     if path == '/account/news':
