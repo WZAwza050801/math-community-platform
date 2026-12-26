@@ -889,7 +889,8 @@ def install(app: FastAPI) -> None:
             user = _optional_user(conn, request)
             if user is None or "archive_editor" not in set(json.loads(user["roles"])):
                 return RedirectResponse("/login?next=/staff/problems", status_code=303)
-            listing = problem_list(conn, "", cursor=None, limit=50)
+            cursor = request.query_params.get('cursor') if getattr(request.app.state, 'trial_release_selection', None) else None
+            listing = problem_list(conn, "", cursor=cursor, limit=50)
             for problem in listing["items"]:
                 uid = problem["problemUid"]
                 projection = conn.execute(
@@ -5334,7 +5335,7 @@ def viewer_context(conn, request: Request):
     roles = json.loads(user["roles"])
     from site_app.notification_inbox import unread_count
     from site_app.messages import unread_count as unread_messages
-    return {
+    viewer = {
         "nickname": user["nickname"],
         "handle": user["handle"],
         "forumUserId": user["forum_user_id"],
@@ -5344,6 +5345,10 @@ def viewer_context(conn, request: Request):
         "unreadNotifications": unread_count(conn, user['forum_user_id']),
         "unreadMessages": unread_messages(conn, user['forum_user_id']),
     }
+    if getattr(request.app.state, 'trial_release_selection', None):
+        from site_app.campus_navigation import navigation
+        viewer['campusNav'] = navigation(conn, request, user['forum_user_id'], roles)
+    return viewer
 
 
 def _html(request: Request, name: str, context: dict, status: int = 200):
@@ -5371,6 +5376,12 @@ def _html(request: Request, name: str, context: dict, status: int = 200):
         context['researchContributionKind'] = selected if selected in kinds else ''
     with _db(request) as conn:
         context["viewer"] = viewer_context(conn, request)
+        if (name in {'staff.html', 'staff_corrections.html', 'moderation.html'}
+                and request.method == 'GET' and status == 200 and getattr(request.app.state, 'trial_release_selection', None)):
+            if not context['viewer'] or 'staff' not in context['viewer']['roles']:
+                raise ApiError(403, 'forbidden', '没有审核权限。')
+            from site_app.campus_review import prepare
+            prepare(conn, request, context)
         if getattr(request.app.state, 'trial_release_selection', None) and request.url.path.startswith('/account'):
             from site_app.campus_account import prepare_account
             name = prepare_account(conn, request, name, context)

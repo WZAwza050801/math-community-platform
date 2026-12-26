@@ -8,9 +8,10 @@
 {% endblock %}
 {% block body %}
 <article class="wrap reading staff-topics-page">
-  <nav class="crumb staff-topics-breadcrumb" aria-label="面包屑"><a href="/staff/topics">站务</a><span aria-hidden="true"> / </span><span aria-current="page">主题审核</span></nav>
+  <nav class="crumb staff-topics-breadcrumb" aria-label="面包屑"><a href="{{ '/staff/workbench' if staffUI else '/staff/topics' }}">站务</a><span aria-hidden="true"> / </span><span aria-current="page">主题审核</span></nav>
   <header class="staff-topics-header">
     <h1>主题审核</h1>
+    {% if staffUI %}<span class="ac-tag station-count">待审 {{ campusUI.counts['/staff/topics'] }}</span>{% endif %}
     <p>待审主题通过后才出现在公开列表。退回时必须写明理由。</p>
   </header>
   <nav class="staff-topics-tools" aria-label="其他站务功能">
@@ -27,7 +28,8 @@
   {% if not reviewDetailsSupported | default(false) or not reviewIntegritySupported | default(false) %}
   <p class="state error">当前服务尚未加载完整审核功能，请保存其他页面内容后重启本机演示，再查看待审正文和附件。</p>
   {% else %}
-  {% if not message %}
+  {% if queue %}{% include "_campus_queue.html" %}
+  {% elif not message %}
   <div class="staff-topics-queue-heading">
     <h2>待审队列</h2>
     <p class="staff-topic-count"><strong>{{ items | length }}</strong> 个待审主题</p>
@@ -35,8 +37,8 @@
   {% endif %}
   {% for topic in items %}
   <section>
-    <h2>{{ topic.title }}</h2>
-    <p class="staff-topic-meta">待审，版本 {{ topic.version }}{% if topic.nickname %} · 作者 {{ topic.nickname }}{% endif %}{% if topic.anonymous %} · <span class="anonymous-badge">匿名发表</span>{% endif %}{% if topic.topic_kind %} · {{ topic_kind(topic.topic_kind) }}{% endif %}{% if topic.research_contribution_kind %} · 研究贡献：{{ research_kind(topic.research_contribution_kind) }}（作者自选）{% endif %}</p>
+    <h2>{% if queue %}处理选中主题 · {% endif %}{{ topic.title }}</h2>
+    <p class="staff-topic-meta">待审，版本 {{ topic.version }}{% if topic.nickname and not (queue and topic.anonymous) %} · 作者 {{ topic.nickname }}{% endif %}{% if topic.anonymous %} · <span class="anonymous-badge">匿名发表</span>{% endif %}{% if topic.topic_kind %} · {{ topic_kind(topic.topic_kind) }}{% endif %}{% if topic.research_contribution_kind %} · 研究贡献：{{ research_kind(topic.research_contribution_kind) }}（作者自选）{% endif %}</p>
     {% if topic.body_html is not none %}
     <div class="floor-body staff-topic-body">{{ topic.body_html | safe }}</div>
     {% else %}
@@ -59,7 +61,7 @@
     {% endif %}
   </section>
   {% else %}
-  {% if not message %}<p class="empty staff-topic-empty">没有待审主题。</p>{% endif %}
+  {% if not queue and not message %}<p class="empty staff-topic-empty">没有待审主题。</p>{% endif %}
   {% endfor %}
   {% endif %}
 </article>

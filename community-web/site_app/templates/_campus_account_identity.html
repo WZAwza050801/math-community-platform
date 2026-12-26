@@ -1,4 +1,4 @@
 {% macro avatar() -%}
-<span class="ac-avatar" aria-hidden="true">{% if hasAvatar %}<img src="/users/{{ viewer.handle | urlencode }}/avatar.png" alt="">{% else %}{{ viewer.nickname[:1] }}{% endif %}</span>
+<span class="ac-avatar" aria-hidden="true">{% if viewer.campusNav.avatar %}<img src="/users/{{ viewer.handle | urlencode }}/avatar.png" alt="">{% else %}{{ viewer.nickname[:1] }}{% endif %}</span>
 {%- endmacro %}
 {% set role = '站务' if 'staff' in viewer.roles else '档案编辑' if 'archive_editor' in viewer.roles else '档案发布' if 'archive_publisher' in viewer.roles else '新闻编辑' if 'news_editor' in viewer.roles else '普通成员' %}

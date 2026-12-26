@@ -6,7 +6,7 @@
 {% endblock %}
 {% block body %}
 <article class="wrap reading staff-news-page">
-  <nav class="crumb staff-news-breadcrumb" aria-label="面包屑"><a href="/staff/topics">站务</a><span aria-hidden="true"> / </span><span aria-current="page">新闻编辑</span></nav>
+  <nav class="crumb staff-news-breadcrumb" aria-label="面包屑">{% if staffUI and 'staff' not in viewer.roles %}站务{% else %}<a href="{{ '/staff/workbench' if staffUI else '/staff/topics' }}">站务</a>{% endif %}<span aria-hidden="true"> / </span><span aria-current="page">新闻编辑</span></nav>
   <header class="staff-news-header">
     <div>
       <h1>新闻编辑</h1>

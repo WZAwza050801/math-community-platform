@@ -15,7 +15,7 @@
 [data-density=compact] .campus-account { --gap: 11px; }
 [data-density=spacious] .campus-account { --gap: 21px; }
 .campus-account [hidden] { display: none !important; }
-.campus-account a { text-decoration: none; }
+.campus-account :is(.ac-mast,.ac-panel,.station,aside) a { text-decoration: none; }
 .campus-account a:hover { color: var(--accent); }
 .campus-account :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .campus-account .skip { z-index: 5; background: var(--panel); }
@@ -24,17 +24,17 @@
   width: min(1240px, calc(100% - 40px)); margin: 0 auto;
   display: grid; align-items: start; grid-template-columns: 248px minmax(0,1fr); gap: 24px;
 }
-.campus-account .ac-layout :where(button), .ac-btn {
+.campus-account :is(.ac-mast,.ac-collapse,.ac-panel) :where(button), .ac-btn {
   display: inline-flex; justify-content: center; align-items: center;
   border: 1px solid var(--field); border-radius: 4px; background: transparent; color: var(--ink);
   font: inherit; font-size: 14px; font-weight: 600; line-height: 1.4;
   padding: 7px 14px; min-height: 36px; cursor: pointer; text-decoration: none;
 }
-.ac-layout button:hover, .ac-btn:hover { color: var(--accent); border-color: currentColor; }
-.ac-layout button:disabled { cursor: default; opacity: .55; }
+.ac-layout :is(.ac-mast,.ac-collapse,.ac-panel) button:hover, .ac-btn:hover { color: var(--accent); border-color: currentColor; }
+.ac-panel button:disabled { cursor: default; opacity: .55; }
 .ac-mast {
   grid-column: 1/-1; position: relative; width: 100vw; margin-left: calc(50% - 50vw);
-  height: 56px; padding: 0 24px; border-top: 4px solid var(--skin-accent, #fa236e); border-bottom: 1px solid var(--line);
+  height: 56px; padding: 0 24px; border-top: 4px solid var(--skin-accent, var(--channel,#f52c6b)); border-bottom: 1px solid var(--line);
   display: flex; align-items: center; gap: 8px; background: var(--page); z-index: 2;
 }
 .ac-brand { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 550; color: var(--ink); }
@@ -46,7 +46,7 @@
 }
 #ac-search input { min-width: 0; flex: 1; background: none; color: var(--ink); font: inherit; border: 0; height: 30px; }
 .ac-layout .ac-mast .ac-mobile, .ac-anon { display: none; }
-.ac-layout svg { flex-shrink: 0; }
+.ac-layout :is(.ac-mast, #ac-side) svg { flex-shrink: 0; }
 #ac-side { padding: 0 8px; color: var(--muted); min-width: 0; }
 .ac-collapse, #ac-side nav a, .ac-user a, .ac-tools, .ac-badges { display: flex; align-items: center; gap: 10px; }
 .ac-collapse, #ac-side nav p { font-size: 12px; padding-left: 8px; margin: 0; }
@@ -203,4 +203,54 @@
   .ac-panel .notification-filters a { padding: 6px; }
   .ac-tools .ac-avatar { width: 34px; height: 34px; }
   .ac-layout .ac-segment button { padding: 6px 8px; min-height: 32px; }
+}
+
+/* Shared member navigation. The scrollable list keeps the account bar within reach. */
+.channel-home { --channel: #6b6bd6; --accent: #5149ae; --tint: #efefff; }
+.channel-news { --channel: #6487fa; --accent: #3459bf; --tint: #edf1ff; }
+.channel-talk { --channel: #6f2cf5; --accent: #6921ce; --tint: #f3edff; }
+.channel-problem { --channel: #16a9f3; --accent: #006398; --tint: #e5f5ff; }
+.channel-staff { --channel: #111420; --accent: #111420; --tint: #e9e9eb; }
+[data-color-scheme=dark] .campus-account:not(.channel-account) { --accent: #c3cffc; --tint: #292e40; }
+[data-color-scheme=dark] .channel-staff { --channel: #edeff5; }
+.ac-layout > main { min-width: 0; }
+.ac-layout > .ac-mast { position: sticky; top: 0; z-index: 12; }
+.ac-layout > #ac-side { display: flex; flex-direction: column; position: sticky; top: 80px; max-height: calc(100dvh - 90px); }
+#ac-side nav { position: relative; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scroll-padding-block: 10px; scrollbar-color: var(--field) transparent; }
+#ac-side :is(.ac-collapse,.ac-user,.ac-notice) { flex-shrink: 0; }
+#ac-side .ac-user a span:not(.ac-avatar) { min-width: 0; }
+#ac-side .ac-user :is(small,b) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+#ac-side nav a[aria-current] small { padding: 0 5px; background: var(--panel); border-radius: 4px; }
+.campus-account :is(a,button,input,select,textarea,[id]) { scroll-margin-top: 72px; }
+.campus-account .skip { z-index: 15; }
+.campus-account .ac-layout .ac-mast :is(.ac-brand, .ac-mobile) { text-decoration: none; }
+.campus-account .ac-mast a.ac-brand { color: var(--ink); }
+.campus-account #content.campus-body { width: auto; margin: 0; padding: 0; max-width: none; }
+.campus-account #content.campus-body > :is(.wrap,.reading,.problem-page) { width: 100%; max-width: 100%; margin: 0 auto; }
+.campus-body > .wrap:not(.reading) { padding-inline: 0; }
+.campus-account #content.campus-body > .reading { background: var(--panel); border-radius: 8px; padding: 24px; }
+.campus-body > .home-hero { width: 100%; max-width: 100%; margin: 0; border-radius: 8px; overflow: hidden; }
+.campus-account #content.campus-body { --rd-accent-strong: var(--accent); --rd-ink: var(--ink); --rd-panel: var(--panel); }
+@media (max-height: 690px) and (min-width: 901px) {
+  #ac-side .ac-notice { display: none; }
+}
+@media (max-width: 900px) {
+  .ac-layout > #ac-side { display: none; }
+  .ac-layout > #ac-side.open {
+    display: flex; position: fixed; max-height: calc(100dvh - 56px); top: 56px; left: 0;
+    width: min(100%,390px); z-index: 11; box-shadow: 6px 10px 20px #11142016;
+  }
+  #ac-side.open .ac-notice { display: none; }
+  .ac-layout > #ac-side.open nav { min-height: 80px; }
+  .ac-layout > .ac-mast .ac-mobile { min-width: 38px; }
+  .campus-account #content.campus-body > .reading { padding: 26px 15px; background: none; }
+  .campus-account #content.campus-body > .wrap:not(.reading) { padding-inline: 15px; }
+  .campus-body > .home-hero { border-radius: 0; }
+  .campus-body > .home-hero h1 { font-size: clamp(23px, 7vw, 42px); text-wrap: balance; }
+}
+
+.campus-account footer .campus-warning { display: none; }
+.campus-account:has(.ac-layout.folded) footer .campus-warning { display: inline; }
+@media (max-width: 900px), (max-height: 690px) {
+  .campus-account footer .campus-warning { display: block; }
 }

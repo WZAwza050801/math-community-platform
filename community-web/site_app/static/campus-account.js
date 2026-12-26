@@ -47,13 +47,28 @@
   }
   restore();
 
-  const toggles = root.querySelectorAll('button[aria-controls]');
+  const toggles = root.querySelectorAll('.ac-mast button[aria-controls]');
+  const side = root.querySelector('#ac-side');
+  const nav = side.querySelector('nav');
+  function showCurrent() {
+    const link = nav.querySelector('[aria-current]');
+    if (!link || !nav.clientHeight) return;
+    if (link.offsetTop < nav.scrollTop || link.offsetTop + link.offsetHeight > nav.scrollTop + nav.clientHeight) {
+      const staff = link.pathname.startsWith('/staff/');
+      nav.scrollTop = Math.max(0, link.offsetTop - nav.clientHeight * (staff ? .3 : .55));
+    }
+  }
+  showCurrent();
   function setMenu(active) {
     for (const button of toggles) {
       const target = document.getElementById(button.getAttribute('aria-controls'));
       button.setAttribute('aria-expanded', String(button === active));
       target.classList.toggle('open', button === active);
-      if (active === button) target.querySelector('input, a')?.focus();
+      if (active === button) {
+        const focus = target.querySelector('a[aria-current]') || target.querySelector('input, a');
+        focus?.focus({preventScroll: true});
+        showCurrent();
+      }
     }
   }
   for (const button of toggles) {
@@ -61,11 +76,16 @@
   }
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
-    root.querySelector('button[aria-expanded="true"]')?.focus();
+    root.querySelector('.ac-mast button[aria-expanded="true"]')?.focus();
     setMenu(null);
   });
   document.addEventListener('click', event => {
     if (!event.target.closest('#ac-side, .ac-mast')) setMenu(null);
+  });
+
+  matchMedia('(max-width: 900px)').addEventListener?.('change', () => {
+    setMenu(null);
+    showCurrent();
   });
 
   // Keep the system appearance controls as the source of truth.

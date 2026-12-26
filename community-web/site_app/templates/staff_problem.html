@@ -6,7 +6,7 @@
 {% block body %}
 {% set draft = draft | default({}) %}
 <article class="wrap reading staff-problems-page staff-problem-detail">
-  <nav class="crumb staff-problems-breadcrumb" aria-label="面包屑"><a href="/staff/topics">站务</a><span aria-hidden="true"> / </span><a href="/staff/problems">档案编辑</a><span aria-hidden="true"> / </span><span aria-current="page">{{ item.problemUid }}</span></nav>
+  <nav class="crumb staff-problems-breadcrumb" aria-label="面包屑">{% if staffUI and 'staff' not in viewer.roles %}站务{% else %}<a href="{{ '/staff/workbench' if staffUI else '/staff/topics' }}">站务</a>{% endif %}<span aria-hidden="true"> / </span><a href="/staff/problems">档案编辑</a><span aria-hidden="true"> / </span><span aria-current="page">{{ item.problemUid }}</span></nav>
   <header class="staff-problems-header">
     <div>
       <h1>档案编辑</h1>

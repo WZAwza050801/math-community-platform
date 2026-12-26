@@ -5,13 +5,13 @@
 {% endblock %}
 {% block body %}
 <article class="wrap reading staff-moderation-page">
-  <nav class="crumb staff-moderation-breadcrumb" aria-label="面包屑"><a href="/staff/topics">站务</a><span aria-hidden="true"> / </span><span aria-current="page">举报与申诉</span></nav>
+  <nav class="crumb staff-moderation-breadcrumb" aria-label="面包屑"><a href="{{ '/staff/workbench' if staffUI else '/staff/topics' }}">站务</a><span aria-hidden="true"> / </span><span aria-current="page">举报与申诉</span></nav>
   <header class="staff-moderation-header">
     <div>
       <h1>举报与申诉</h1>
       <p>举报成立会记录风评；申诉必须由原处理人以外的人复核。</p>
     </div>
-    <p class="staff-moderation-total"><strong>{{ reports | length + appeals | length }}</strong> 项待处理</p>
+    <p class="staff-moderation-total"><strong>{{ campusUI.counts['/staff/moderation'] if queue else reports | length + appeals | length }}</strong> 项待处理</p>
   </header>
   <p class="staff-moderation-policy">举报本身不会扣分；请区分数学争论与违规行为。可选择限制讨论主题、回复和修订，限制期间仍可阅读和申诉。</p>
   <nav class="staff-moderation-tools" aria-label="其他站务队列">
@@ -21,6 +21,8 @@
   </nav>
   {% if message %}<p class="state error staff-moderation-message" role="alert">{{ message }}</p>{% endif %}
 
+  {% if queue %}{% include "_campus_queue.html" %}{% endif %}
+  {% if not queue or reports %}
   <div class="staff-moderation-queue-heading">
     <h2>待处理举报</h2>
     <p class="staff-moderation-count"><strong>{{ reports | length }}</strong> 条</p>
@@ -56,6 +58,8 @@
   </section>
   {% else %}<p class="empty staff-moderation-empty">没有待处理举报。</p>{% endfor %}
 
+  {% endif %}
+  {% if not queue or appeals %}
   <div class="staff-moderation-queue-heading staff-moderation-appeals-heading">
     <h2>待复核申诉</h2>
     <p class="staff-moderation-count"><strong>{{ appeals | length }}</strong> 条</p>
@@ -90,5 +94,6 @@
     </form>
   </section>
   {% else %}<p class="empty staff-moderation-empty">没有待复核申诉。</p>{% endfor %}
+  {% endif %}
 </article>
 {% endblock %}

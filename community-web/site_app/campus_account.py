@@ -2,7 +2,6 @@
 from fastapi import Request
 from fastapi.responses import RedirectResponse
 
-from site_app.avatar import avatar_state
 from site_app.errors import ApiError
 from site_app.publication_notifications import LEGACY_QUOTE_BODY, VISIBLE_NOTIFICATION_SQL
 from site_app.writes import (
@@ -83,7 +82,7 @@ def prepare_account(conn, request, name, context):
         raise ApiError(401, 'unauthenticated', '请先登录。')
     owner = viewer['forumUserId']
     context['accountUI'] = section
-    context['hasAvatar'] = avatar_state(conn, owner)[1]
+    context['hasAvatar'] = viewer['campusNav']['avatar']
     if section == 'overview':
         # Count topics once, excluding their opening floors from replies.
         counts = conn.execute("""

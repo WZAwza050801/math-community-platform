@@ -1,0 +1,52 @@
+{% set moderation = queue.section == 'moderation' %}
+{% set heading = '主题' if queue.section == 'topics' else '楼层更正' if queue.section == 'corrections' else '举报与申诉' %}
+<div class="station-filter">
+  <nav aria-label="审核状态">
+  {% for key, label in queue.states.items() %}
+    <a href="?state={{ key }}" {% if key == queue.state %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+  </nav>
+  <form method="get">
+    <input type="hidden" name="state" value="{{ queue.state }}">
+    <select name="category" aria-label="{{ '类型' if moderation else '专题' }}">
+      <option value="">全部{{ '类型' if moderation else '专题' }}</option>
+      {% for category in queue.categories %}<option {% if queue.category == category %}selected{% endif %}>{{ category }}</option>{% endfor %}
+    </select>
+    <button type="submit">筛选</button>
+  </form>
+</div>
+{% if queue.rows %}
+<div class="station-rows" aria-label="{{ heading }}列表">
+  <div class="station-cols" aria-hidden="true"><span>{{ heading }}</span><span>{{ '提交人' if moderation else '作者' }}</span><span>{{ '类型' if moderation else '专题' }}</span><span>{{ '处理时间' if moderation and queue.state != 'pending' else '提交时间' }}</span><span>状态</span></div>
+  {% for row in queue.rows %}
+  <a class="station-cols" href="?{{ queue.query }}&amp;page={{ queue.page }}&amp;pick={{ row.key | urlencode }}#review-detail" {% if queue.selected and row.key == queue.selected.key %}aria-current="true"{% endif %}>
+    <strong>{{ row.title or '讨论不可用' }}</strong><span>{{ row.author or '未记录' }}</span><span>{{ row.category or '其他' }}</span>
+    <time>{{ (row.created_at or '未记录')[:16] | replace('T',' ') }}{% if row.created_at and row.created_at.endswith('Z') %} UTC{% endif %}</time>
+    <span class="ac-tag">{{ row.label or queue.states[queue.state] }}</span>
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-label="查看"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/></svg>
+  </a>
+  {% endfor %}
+</div>
+{% if queue.pages > 1 %}
+<nav class="station-pages" aria-label="审核分页">
+  {% if queue.page > 1 %}<a href="?{{ queue.query }}&amp;page={{ queue.page - 1 }}">上一页</a>{% endif %}
+  <span>{{ queue.page }} / {{ queue.pages }} · 共 {{ queue.total }} 条</span>
+  {% if queue.page < queue.pages %}<a href="?{{ queue.query }}&amp;page={{ queue.page + 1 }}">下一页</a>{% endif %}
+</nav>
+{% endif %}
+<div id="review-detail" tabindex="-1"></div>
+{% if not queue.selected %}
+<p class="empty" role="status">所选记录已不在当前列表。请重新选择要查看的记录。</p>
+{% elif queue.state != 'pending' %}
+<section class="station-history">
+  <h2>{{ queue.selected.title }}</h2>
+  {% if moderation %}<p>{{ queue.selected.label }} · {{ queue.selected.result }}</p>
+  {% elif queue.section == 'topics' and queue.state == 'published' %}
+  <a href="/discussions/{{ queue.selected.id }}">查看公开主题</a>
+  {% else %}<p>{{ queue.states[queue.state] }} · {{ queue.selected.author or '未记录' }}</p>
+  {% if queue.selected.review_reason %}<p>处理说明 · {{ queue.selected.review_reason }}</p>{% endif %}{% endif %}
+</section>
+{% endif %}
+{% else %}
+<p class="empty">当前没有符合条件的{{ heading }}。</p>
+{% endif %}

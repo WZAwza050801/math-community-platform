@@ -366,23 +366,10 @@ def install(app):
 
     @app.get('/staff/workbench')
     def workbench(request: Request):
-        queues = (
-            ('主题审核', '/staff/topics', "topics WHERE state='pending'"),
-            ('回复审核', '/staff/replies', "posts WHERE state='pending' AND post_number>1"),
-            ('楼层更正审核', '/staff/corrections', "post_corrections WHERE state='pending'"),
-            ('帖子举报', '/staff/moderation', "reports WHERE state='open'"),
-            ('私信举报', '/staff/message-reports', "dm_reports WHERE state='open'"),
-            ('申诉', '/staff/moderation', "appeals WHERE state='open'"),
-            ('用户反馈', '/staff/contact', "contact_cases WHERE state IN ('open','sending','delivery_unknown')"),
-            ('题卡纠错', '/staff/problem-corrections',
-             "trial_corrections WHERE state IN ('received','reviewing','awaiting_release')"),
-        )
         with _db(request) as conn:
             _actor(conn, request, 'staff')
-            items = [(label, href, conn.execute(f'SELECT count(*) FROM {query}').fetchone()[0])
-                     for label, href, query in queues]
             today = traffic_report(conn)['rows'][0]
-        return _html(request, 'trial_workbench.html', {'items': items, 'today': today})
+        return _html(request, 'trial_workbench.html', {'today': today})
 
     @app.get('/staff/traffic')
     def traffic(request: Request, days: int = 7, offset: int = 0):

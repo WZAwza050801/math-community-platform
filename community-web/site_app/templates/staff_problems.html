@@ -5,7 +5,7 @@
 {% endblock %}
 {% block body %}
 <article class="wrap reading staff-problems-page">
-  <nav class="crumb staff-problems-breadcrumb" aria-label="面包屑"><a href="/staff/topics">站务</a><span aria-hidden="true"> / </span><span aria-current="page">档案编辑</span></nav>
+  <nav class="crumb staff-problems-breadcrumb" aria-label="面包屑">{% if staffUI and 'staff' not in viewer.roles %}站务{% else %}<a href="{{ '/staff/workbench' if staffUI else '/staff/topics' }}">站务</a>{% endif %}<span aria-hidden="true"> / </span><span aria-current="page">档案编辑</span></nav>
   <header class="staff-problems-header">
     <div>
       <h1>档案编辑</h1>
@@ -33,5 +33,11 @@
       {% endfor %}
     </ul>
   </section>
+  {% if staffUI and (listing.nextCursor or request.query_params.get('cursor')) %}
+  <nav class="station-pages" aria-label="档案翻页">
+    {% if request.query_params.get('cursor') %}<a href="/staff/problems">回到第一页</a>{% endif %}
+    {% if listing.nextCursor %}<a href="/staff/problems?cursor={{ listing.nextCursor | urlencode }}">下一页</a>{% endif %}
+  </nav>
+  {% endif %}
 </article>
 {% endblock %}

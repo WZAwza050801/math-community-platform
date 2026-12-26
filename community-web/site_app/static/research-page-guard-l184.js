@@ -68,6 +68,12 @@
       if (!status.dataset.researchOwner || viewer.forumUserId !== status.dataset.researchOwner ||
           viewer.emailVerified !== true || (schoolRequired && viewer.campusEligible !== true) ||
           !Array.isArray(viewer.roles) || (status.dataset.trialMember !== '1' && !viewer.roles.includes('archive_editor'))) throw new Error('unavailable');
+      if (status.dataset.campusRoles) {
+        const roles = JSON.parse(status.dataset.campusRoles);
+        if (roles.length !== viewer.roles.length || roles.some(role => !viewer.roles.includes(role))) {
+          throw new Error('permissions changed');
+        }
+      }
       if (current !== generation || document.hidden) return;
       status.hidden = true;
       root.classList.remove('research-rechecking');
