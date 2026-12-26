@@ -309,6 +309,8 @@ def install(app, archive: TrialResearchArchive) -> None:
     app.state.lookup_trial_archive_problem = lookup
 
     from site_app.campus_papers import bibliography, library, reader
+    from site_app.campus_progress import install as install_progress
+    install_progress(app, archive)
 
     @app.get('/papers')
     def trial_papers(request: Request, q: str = '', field: str = '', year: str = '', export: str = ''):

@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}{{ selected.title ~ ' · 进展详情' if selected else '研究进展与证据' }} · {{ question.title }} · Mathesis{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/static/campus-papers.css?v=1">
+<link rel="stylesheet" href="/static/campus-progress.css?v=1">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+{% endblock %}
+{% block body_class %}campus-papers{% endblock %}
+{% block body %}
+{% set number = question.uid.removeprefix('op-2026-') %}
+{% set suffix = '?tab=' ~ tab if tab != 'timeline' else '' %}
+{% macro record_header(row) %}
+  <div class="pp-row">
+    <h2>{% if selected %}{{ row.title }}{% else %}<a href="{{ row.href }}{{ suffix }}">{{ row.title }}</a>{% endif %}</h2>
+    <span class="pp-badge{% if row.edition %} ev-purple{% endif %}">{{ row.kind }}</span>
+  </div>
+  <p class="ev-date">{{ row.note }}　·　<span>{{ row.time_label }} {% if row.dated %}<time datetime="{{ row.dated }}">{{ row.dated }}</time>{% else %}未注明{% endif %}</span></p>
+  <p data-problem-math>{{ row.text }}</p>
+  {% if row.event and (row.event.supersededByIds or row.event.sourceVersionState in ['changed','unavailable','unverified'] or row.event.basisState in ['unavailable','not_recorded']) %}
+    <p class="ev-caution">存在后续更正、来源变化或依据缺失，请核对事件详情。</p>
+  {% endif %}
+{% endmacro %}
+<article class="pp ev">
+  <header>
+    <div>
+      <h1>{{ '进展详情' if selected else '研究进展与证据' }} <em lang="en">{{ 'Record' if selected else 'Evidence' }}</em></h1>
+      <p>{{ number }}　·　{{ question.field }} / {{ question.topic }}</p>
+    </div>
+    <div class="pp-actions">
+      {% if selected %}<a class="pp-button" href="{{ progress_url }}{{ suffix }}#{{ selected.key }}">返回时间线</a>{% endif %}
+      <a class="pp-button pp-primary" href="{{ problem_url }}/correction?version={{ version }}&amp;kind=evidence">提交新证据</a>
+    </div>
+  </header>
+  <div class="pp-columns">
+    <section class="ev-main">
+      <nav aria-label="进展栏目">
+        {% for key, name in tabs %}
+        <a href="{{ progress_url }}{% if key != 'timeline' %}?tab={{ key }}{% endif %}"{% if tab == key %} aria-current="page"{% endif %}>{{ name }}</a>
+        {% endfor %}
+      </nav>
+      {% if selected %}
+      <div class="ev-detail" data-progress-detail="{{ selected.key }}">
+        {{ record_header(selected) }}
+        {% if selected.doc %}
+          <h3>来源定位</h3>
+          {% if selected.doc.role == '代表原文' %}
+          <p data-problem-math>{{ question.paper_title }}</p>
+          <p>{{ question.locator or '暂无更精确的定位' }}</p>
+          {% else %}
+          <p>{{ selected.note }} · {{ selected.doc.kind }}</p>
+          {% if selected.dated %}<p class="ev-date">日期取自该版文献首页，其他版本可能有改动。</p>{% endif %}
+          {% endif %}
+          <p class="ev-links">
+            {% if selected.doc.url %}<a href="{{ selected.doc.url }}" target="_blank" rel="noopener noreferrer">定位到原文 ↗</a>{% endif %}
+            {% if selected.doc.read_href %}<a href="{{ selected.doc.read_href }}">站内查阅</a>{% endif %}
+            <a href="{{ paper_url }}">论文对照 →</a>
+          </p>
+        {% elif selected.event %}
+          {% set event = selected.event %}
+          <h3>适用陈述</h3>
+          <p>{{ event.statementRef }} · {{ event.scopeLabel }}</p>
+          <p>记录状态为{{ event.verificationStatusLabel }}，仅限该条记录。</p>
+          {% if event.supersedesId %}<p>更正或撤回记录 {{ event.supersedesId }}</p>{% endif %}
+          {% if event.supersededByIds %}<p>后续更正或撤回 {{ event.supersededByIds | join('、') }}</p>{% endif %}
+          {% if event.sourceVersionState in ['changed','unavailable','unverified'] %}<p>来源楼层版本需重新核对。</p>{% endif %}
+          {% if event.basisState == 'valid' %}<p>核验依据 {{ event.basisEventIds | join('、') }}</p>
+          {% elif event.basisState %}<p>缺少当前可核验的完整依据。</p>{% endif %}
+          <p><a href="{{ problem_url }}#event-{{ event.id | urlencode }}">查看题目事件 →</a>
+          {% if event.safeSourceHref %}　<a href="{{ event.safeSourceHref }}" rel="noreferrer">查看来源 ↗</a>{% endif %}</p>
+        {% else %}
+          <h3>对应题面</h3>
+          <p>第 {{ version }} 版 · {{ review }}</p>
+          <p><a href="{{ problem_url }}#problem-statement" data-problem-math>{{ question.title }}</a></p>
+        {% endif %}
+        <h3>核对范围</h3>
+        <p>{{ scope }}</p>
+        <p class="ev-date">本条记录对应第 {{ version }} 版题面。归档标记只反映文献时点，最新进展待核对。</p>
+        <div class="pp-bottom"><a href="{{ progress_url }}{{ suffix }}#{{ selected.key }}">← 返回{{ dict(tabs)[tab] }}</a></div>
+      </div>
+      {% else %}
+      <ol class="ev-line" aria-label="{{ dict(tabs)[tab] }}">
+        {% for row in records %}
+        <li id="{{ row.key }}">
+          {{ record_header(row) }}
+          <p class="ev-links">
+            <a href="{{ row.href }}{{ suffix }}">查看详情 →</a>
+            {% if row.doc and row.doc.url %}<a href="{{ row.doc.url }}" target="_blank" rel="noopener noreferrer">定位到原文 ↗</a>{% endif %}
+            {% if row.edition %}<a href="{{ problem_url }}#problem-statement">查看对应版本 →</a>{% endif %}
+          </p>
+        </li>
+        {% else %}<li>当前版本暂无可显示的记录。</li>{% endfor %}
+      </ol>
+      {% endif %}
+    </section>
+    <aside>
+      <section>
+        <h2>关联问题</h2>
+        <p><span class="pp-badge">{{ number }}</span> <span class="pp-state">{{ question.source_status }}</span></p>
+        <p data-problem-math>{{ question.title }}</p>
+        <p class="ev-links"><a href="{{ problem_url }}">进入题目档案 →</a></p>
+      </section>
+      <section>
+        <h2>核对范围</h2>
+        <p><span class="pp-state">文献时点 · {{ question.source_status }}</span></p>
+        <p>{{ scope }}</p>
+        <div class="pp-bottom">第 {{ version }} 版 · {{ review }}<br>最新研究进展待核对。</div>
+      </section>
+      <section>
+        <h2>论文出处</h2>
+        <h3 class="pp-title" data-problem-math>{{ question.paper_title }}</h3>
+        <p class="pp-authors">{{ question.authors }}<br>{{ question.journal }} · {{ question.year }}</p>
+        <div class="pp-bottom"><span>{{ primary_position }}</span><a href="{{ paper_url }}">原文对照 →</a></div>
+      </section>
+    </aside>
+  </div>
+</article>
+{% endblock %}

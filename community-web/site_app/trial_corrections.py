@@ -227,7 +227,7 @@ def _submit_member(request, uid, form):
                         (actor, since)).fetchone()[0] >= 8:
             raise ApiError(429, 'rate_limited', '纠错提交过于频繁，请稍后再试。')
         case_id = _new_case(conn, actor, edition, _text(form, 'location', 250), _text(form, 'body', 4000),
-                            _text(form, 'source', 1000, required=False), actor)
+                            _text(form, 'source', 1000, required=form.get('kind') == 'evidence'), actor)
         _remember(conn, actor, intent, payload, case_id)
         return case_id
 
@@ -274,6 +274,9 @@ def install(app):
             edition = _require_edition(conn, uid)
             if edition['version'] != version:
                 _conflict()
+        if request.query_params.get('kind') == 'evidence':
+            return _html(request, 'campus_progress_form.html',
+                         {'uid': uid, 'edition': edition, 'csrf': actor['csrf'], 'intent': _new_intent()})
         return _html(request, 'trial_correction_form.html',
                      {'uid': uid, 'edition': edition, 'csrf': actor['csrf'], 'intent': _new_intent()})
 

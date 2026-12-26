@@ -49,7 +49,9 @@
     {% if item.assumptions %}<a href="#problem-assumptions"><span>02</span>假设</a>{% endif %}
     {% if trialArchive and trialArchive.index_only %}<a href="/papers/{{ trialArchive.paper_ref }}?uid={{ item.problemUid | urlencode }}"><span>↗</span>原文对照</a>{% elif trialArchive and not trialArchive.unavailable %}<a href="#problem-preparation"><span>03</span>前置知识</a><a href="#problem-evidence"><span>↗</span>论文定位</a>{% endif %}
     <a href="#problem-sources"><span>↗</span>来源</a>
-    <a href="#problem-timeline"><span>◷</span>时间线</a>
+    {% if trialArchive and not trialArchive.unavailable %}
+    <a href="/problems/{{ item.problemUid | urlencode }}/progress"><span>◷</span>研究进展</a>
+    {% else %}<a href="#problem-timeline"><span>◷</span>时间线</a>{% endif %}
     {% if item.discussions %}<a href="#problem-discussions"><span>↗</span>相关讨论</a>{% endif %}
   </nav>
   <div class="problem-layout">
@@ -123,6 +125,9 @@
   </section>
   {% else %}{{ source_section }}{% endif %}
   <section class="problem-section" aria-labelledby="problem-timeline"><div class="problem-section-heading"><div><span class="problem-section-index">记录</span><h2 id="problem-timeline">时间线</h2></div></div>
+  {% if trialArchive and not trialArchive.unavailable %}
+  <p><a href="/problems/{{ item.problemUid | urlencode }}/progress">研究进展与证据 →</a></p>
+  {% endif %}
   {% if not catalogInfo or item.events %}<p class="meta">事件记录的接纳状态不等于原题总体已核验；请同时查看范围和后续更正。</p>{% endif %}
   <ol class="problem-timeline">
     {% for event in item.events %}

@@ -55,9 +55,18 @@ def reader(archive, request, paper, uid):
     uid = uid or paper['items'][0]['uid']
     if not any(item['uid'] == uid for item in paper['items']):
         raise _unavailable()
-    question, release = archive._question(request, uid)
+    question, release, primary, comparisons = materials(archive, request, uid)
     if question['paper_id'] != paper['paper_id']:
         raise _unavailable()
+    citation = f"{paper['authors']}. {paper['title']}. {paper['journal']} ({paper['year']})."
+    if paper['doi']:
+        citation += ' https://doi.org/' + paper['doi']
+    return dict(paper=paper, question=question, release=release, primary=primary,
+                comparisons=comparisons, citation=citation)
+
+
+def materials(archive, request, uid):
+    question, release = archive._question(request, uid)
     with closing(archive._db()) as db:
         rows = db.execute('SELECT doc_id,role,label FROM evidence WHERE uid=? ORDER BY role,doc_id', (uid,)).fetchall()
     primary, comparisons = None, []
@@ -77,8 +86,4 @@ def reader(archive, request, paper, uid):
             primary = item
         else:
             comparisons.append(item)
-    citation = f"{paper['authors']}. {paper['title']}. {paper['journal']} ({paper['year']})."
-    if paper['doi']:
-        citation += ' https://doi.org/' + paper['doi']
-    return dict(paper=paper, question=question, release=release, primary=primary,
-                comparisons=comparisons, citation=citation)
+    return question, release, primary, comparisons

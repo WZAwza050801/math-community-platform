@@ -21,7 +21,7 @@
   <style>html.research-rechecking .ac-layout, html.research-rechecking #content, html.research-rechecking .finder, html.research-rechecking .account { visibility: hidden; }</style>
   {% endif %}
   {% if request is defined and request.app.state.internal_archive | default(false) and request.app.state.research_access_mode | default('') == 'campus' and request.app.state.research_role_guard | default(false) %}
-  <script defer src="/static/research-page-guard-l184.js?v=13{% if campusUI %}-nav1{% endif %}"></script>
+  <script defer src="/static/research-page-guard-l184.js?v=13{% if campusUI %}-nav1{% endif %}{% if progress_version is defined %}-progress1{% endif %}"></script>
   {% endif %}
   <script defer src="/static/editor-media.js?v=l189-w807"></script>
   <script defer src="/static/site-navigation.js?v={% if campusUI %}account1{% else %}l184-notifications{% endif %}"></script>
@@ -96,7 +96,7 @@
   {% endif %}
   {% endif %}
   {% if guarded_research_page %}
-  <p id="research-recheck-status" {% if campusUI %}data-campus-roles="{{ viewer.roles | tojson | forceescape }}" {% endif %}data-research-owner="{{ viewer.forumUserId if viewer else '' }}" data-trial-member="{{ '1' if trial_member_page else '0' }}" data-trial-any-email="{{ '1' if trial_member_page and request.app.state.settings.allow_any_email else '0' }}" data-evidence-bibliographic-only="{{ '1' if unavailable | default(false) else '0' }}" hidden role="status" aria-live="polite">正在核对访问权限…</p>
+  <p id="research-recheck-status" {% if progress_version is defined %}data-progress-version="{{ progress_version }}" {% endif %}{% if campusUI %}data-campus-roles="{{ viewer.roles | tojson | forceescape }}" {% endif %}data-research-owner="{{ viewer.forumUserId if viewer else '' }}" data-trial-member="{{ '1' if trial_member_page else '0' }}" data-trial-any-email="{{ '1' if trial_member_page and request.app.state.settings.allow_any_email else '0' }}" data-evidence-bibliographic-only="{{ '1' if unavailable | default(false) else '0' }}" hidden role="status" aria-live="polite">正在核对访问权限…</p>
   {% endif %}
   {% if campusUI %}
   <div class="ac-layout" {% if accountUI %}data-account-page="{{ accountUI }}"{% endif %}>

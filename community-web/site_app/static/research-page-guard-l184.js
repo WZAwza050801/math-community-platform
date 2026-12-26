@@ -31,7 +31,14 @@
         const problem = location.pathname.slice('/problems/'.length);
         const evidence = status.dataset.trialMember === '1'
           ? problem.match(/^([^/]+)\/evidence\/([A-Za-z0-9_-]{1,200})$/) : null;
-        if (evidence) {
+        const progress = status.dataset.trialMember === '1' && status.dataset.progressVersion
+          ? problem.match(/^([^/]+)\/progress(?:\/([A-Za-z0-9_-]+))?$/) : null;
+        if (progress) {
+          const uid = decodeURIComponent(progress[1]);
+          if (!uid || uid.includes('/')) throw new Error('invalid problem');
+          const query = new URLSearchParams({version: status.dataset.progressVersion, entry: progress[2] || ''});
+          target = '/api/v1/problems/' + encodeURIComponent(uid) + '/progress/access?' + query;
+        } else if (evidence) {
           const evidenceUid = decodeURIComponent(evidence[1]);
           if (!evidenceUid) throw new Error('invalid evidence');
           target = '/api/v1/problems/' + encodeURIComponent(evidenceUid) + '/evidence/' + evidence[2] + '/access'
