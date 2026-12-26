@@ -15,7 +15,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 
 from site_app.config import Settings
-from site_app.main import _conn, _page, create_app
+from site_app.main import _conn, _page, create_app, templates
 
 settings = Settings.from_env()
 access_mode = os.environ.get('PROBLEM_RESEARCH_ACCESS', 'loopback')
@@ -443,6 +443,7 @@ async def submit_editorial_review(request: Request, uid: str):
 
 @app.middleware('http')
 async def protect_research_index(request: Request, call_next):
+    landing = False
     if access_mode == 'loopback':
         hostname = urlsplit('http://' + request.headers.get('host', '')).hostname
         if not request.client or request.client.host not in {'127.0.0.1', '::1', 'testclient'} or hostname not in {'127.0.0.1', 'localhost', '::1', 'testserver'}:
@@ -461,6 +462,7 @@ async def protect_research_index(request: Request, call_next):
         path, method = request.url.path, request.method
         public = ((method in {'GET', 'HEAD'} and (path.startswith('/static/') or path == '/health/live'))
                   or (method in {'GET', 'POST'} and path in {'/login', '/register', '/verify', '/contact'})
+                  or (release_selection and method in {'GET', 'POST'} and path == '/recovery')
                   or (method in {'GET', 'HEAD'} and path == '/contact/thanks')
                   or (method == 'POST' and path in {'/api/v1/auth/login', '/api/v1/auth/register',
                                                      '/api/v1/auth/verify', '/api/v1/auth/resend-verification',
@@ -476,12 +478,20 @@ async def protect_research_index(request: Request, call_next):
                 if path.startswith('/api/') or method not in {'GET', 'HEAD'}:
                     return JSONResponse({'code': 'unauthenticated', 'message': '请先登录。'}, status_code=401,
                                         headers={'Cache-Control': 'no-store'})
-                return RedirectResponse('/login?' + urlencode({'next': request.url.path}), status_code=303,
-                                        headers={'Cache-Control': 'no-store'})
-            if not user['email_verified'] or (not settings.allow_any_email and not user['campus_eligible']) or user['closed']:
+                if not (release_selection and path == '/'):
+                    return RedirectResponse('/login?' + urlencode({'next': request.url.path}), status_code=303,
+                                            headers={'Cache-Control': 'no-store'})
+                landing = True
+            elif not user['email_verified'] or (not settings.allow_any_email and not user['campus_eligible']) or user['closed']:
                 return PlainTextResponse('请使用已验证的试用账号访问。' if settings.allow_any_email else '仅已验证的校内试用账号可以访问。', status_code=403,
                                          headers={'Cache-Control': 'no-store'})
-    response = await call_next(request)
+    if landing:
+        # Never build the member home payload for an anonymous visitor.
+        response = templates.TemplateResponse(request, 'campus_entry.html', {
+            'screen': 'home', 'landing': True, 'allowAnyEmail': settings.allow_any_email,
+        })
+    else:
+        response = await call_next(request)
     response.headers['Cache-Control'] = 'private, no-store'
     if access_mode == 'campus':
         response.headers['X-Content-Type-Options'] = 'nosniff'

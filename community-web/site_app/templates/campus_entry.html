@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ '数学研究讨论平台' if landing else {'login':'登录','register':'注册','verify':'验证邮箱'}[screen] }} · Mathesis</title>
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="icon" href="/static/mathesis-mark.svg">
+  <link rel="stylesheet" href="/static/campus-entry.css">
+  <script src="/static/appearance.js"></script>
+  <script defer src="/static/auth-form.js?v=l184"></script>
+  {% if landing %}<script defer src="/static/campus-orbit.js"></script>{% endif %}
+</head>
+<body>
+{% macro brand() -%}
+<a class="brand" href="/" aria-label="Mathesis 首页"><img src="/static/mathesis-mark.svg" width="28" height="28" alt="">Mathesis</a>
+{%- endmacro %}
+<main>
+{% if landing %}
+  <section class="cover" aria-labelledby="welcome">
+    <canvas id="orbit" aria-hidden="true"></canvas>
+    <header class="bounds">
+      {{ brand() }}<span class="tag">数学 · 讨论</span>
+      <nav aria-label="社区入口">
+        <a href="/discussions">讨论 <em>discussions</em></a>
+        <a href="/communities">专题 <em>fields</em></a>
+        <a href="/problems">题库 <em>problems</em></a>
+      </nav>
+      <a href="/login?next=/problems">登录</a>
+      <a class="pill" href="#signup">注册</a>
+    </header>
+    <div class="bounds intro">
+      <p class="kicker">数学研究讨论平台 <em lang="en">a place for mathematics in the making</em></p>
+      <h1 id="welcome" lang="en">Every proof begins<br>as a <em>conversation.</em></h1>
+      <p class="lead">猜想的第一次成形，往往发生在对话里。在这里，你写下尚未想清楚的问题，邀请别人逐行拆解你的证明，然后一起把某个悬而未决的东西，向前推一寸。</p>
+      <div class="actions">
+        <a class="pill" href="#signup">加入 Mathesis</a>
+        <a class="pill light" href="/login?next=/problems">登录访问题库</a>
+      </div>
+    </div>
+    <div class="bounds foot">
+      <div class="orbit-note">
+        <span>洛伦兹吸引子 <em lang="en">Lorenz attractor</em></span>
+        <button type="button" id="motion" hidden>暂停动画</button>
+      </div>
+      <div class="limits">
+        <span><i></i> 校园网内测</span>
+        <span>题库仅供验证邮箱并登录的成员访问</span>
+      </div>
+    </div>
+  </section>
+{% endif %}
+  <section class="full" id="{{ 'signup' if screen in ['home','register'] else screen }}" tabindex="-1" aria-labelledby="form-title">
+    <article class="box">
+      {% if screen != 'verify' %}{{ brand() }}{% endif %}
+      {% if screen == 'login' %}
+        <h1 id="form-title">登录</h1>
+        <p class="lede">用邮箱和密码进入社区。</p>
+      {% elif screen == 'verify' %}
+        <h1 id="form-title">验证邮箱</h1>
+        <p class="lede">{{ '验证完成。现在可以登录并访问题库。' if ok else '请填写注册邮箱和邮件中的 10 位验证码。' }}</p>
+      {% else %}
+        <h1 id="form-title">注册</h1>
+        <p class="lede">{{ '请使用本人邮箱注册。' if allowAnyEmail else '使用本次试用允许的校园邮箱注册。' }}设置本站专用密码。</p>
+      {% endif %}
+      {% if message %}<p class="error" id="auth-error" role="alert">{{ message }}</p>{% endif %}
+      {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+      {% if screen == 'login' %}
+        <form method="post" action="/login" data-auth-form data-pending="正在登录…">
+          <label>邮箱<input name="email" type="email" autocomplete="username" value="{{ email | default('') }}" required></label>
+          <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
+          <input type="hidden" name="next" value="{{ next }}">
+          <div class="controls">
+            <button type="submit">登录</button><a href="/register?form=1">注册</a>
+            <a class="right" href="{{ '/recovery' if recoveryAvailable else '/contact' }}">忘记密码</a>
+          </div>
+          <span role="status" aria-live="polite" data-auth-status></span>
+        </form>
+        <p class="notice">首次登录前请先<a href="/verify">验证邮箱或重发验证码</a>。</p>
+      {% elif screen == 'verify' %}
+        {% if ok %}
+          <a class="button" href="/login?next=/problems">去登录</a>
+        {% else %}
+          <form method="post" action="/verify" data-auth-form data-pending="正在提交…">
+            <label>注册邮箱<input name="email" type="email" autocomplete="email" value="{{ email | default('') }}" required></label>
+            <label>验证码<input name="token" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="10 位字母或数字" maxlength="10" required></label>
+            <div class="controls">
+              <button type="submit">验证邮箱</button>
+              <button type="submit" name="action" value="resend" formnovalidate class="secondary">重发验证码</button>
+            </div>
+            <span role="status" aria-live="polite" data-auth-status></span>
+          </form>
+          <p class="notice">收不到？先核对邮箱地址并查看垃圾箱。验证码 30 分钟内有效。</p>
+        {% endif %}
+      {% elif registrationUnavailable | default(false) %}
+        <p class="notice">当前环境尚未开放邮箱验证，暂时不能在网页注册。</p>
+      {% else %}
+        {% set draft = draft | default({}) %}
+        <form method="post" action="/register" data-auth-form data-pending="正在注册…">
+          <label>邮箱<input type="email" name="email" autocomplete="email" placeholder="you@example.com" value="{{ draft.email | default('') }}" required></label>
+          <div class="pair names">
+            <label>用户名<input name="handle" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="例如 wang-an" aria-describedby="handle-hint" value="{{ draft.handle | default('') }}" minlength="3" maxlength="32" required></label>
+            <label>昵称<input name="nickname" autocomplete="nickname" maxlength="60" placeholder="可以用中文" value="{{ draft.nickname | default('') }}" required></label>
+          </div>
+          <p class="hint" id="handle-hint">用户名使用 3–32 位英文字母、数字或连字符。</p>
+          <div class="pair">
+            <label>密码<input name="password" type="password" autocomplete="new-password" placeholder="至少 12 位" minlength="12" maxlength="256" required></label>
+            <label>确认密码<input name="confirm_password" type="password" autocomplete="new-password" placeholder="再输一次" minlength="12" maxlength="256" required></label>
+          </div>
+          <div class="controls"><button type="submit">注册</button><a href="/login?next=/problems">登录</a></div>
+          <span role="status" aria-live="polite" data-auth-status></span>
+        </form>
+        <p class="notice">注册后请<a href="/verify">验证邮箱</a>，登录后即可访问题库。</p>
+      {% endif %}
+      <footer>
+        {% if screen == 'verify' %}<a href="/login">返回登录</a>{% endif %}
+        <a href="/contact">联系站务</a>
+        <span>校内试读 · 内部测试版</span>
+      </footer>
+    </article>
+    <small class="privacy">访问统计 Cookie 仅保存当天日期，用于估算每日访客数。</small>
+  </section>
+</main>
+</body>
+</html>

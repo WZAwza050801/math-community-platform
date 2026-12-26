@@ -1068,6 +1068,8 @@ def install(app: FastAPI) -> None:
         payload = await _body(request)
         if campus(request):
             try:
+                if 'confirm_password' in payload and payload['confirm_password'] != payload.get('password'):
+                    raise ApiError(422, 'invalid_field', '两次输入的密码不一致，请重新输入。')
                 await run_campus(_campus_register, request, payload)
             except ApiError as exc:
                 return _html(request, "register.html", {"message": exc.message, "draft": _auth_form_fields(payload)}, status=exc.status)
@@ -1112,7 +1114,8 @@ def install(app: FastAPI) -> None:
         try:
             if payload.get("action") == "resend":
                 await run_campus(_campus_resend, request, payload)
-                return _html(request, "verify.html", {"notice": "如果该账号等待验证，验证码将发送到邮箱。"})
+                return _html(request, "verify.html", {"notice": "如果该账号等待验证，验证码将发送到邮箱。",
+                                                       "email": _auth_form_fields(payload)["email"]})
             await run_campus(_campus_verify, request, payload)
         except ApiError as exc:
             return _html(request, "verify.html", {"message": exc.message, "email": str(payload.get("email", "")).strip().lower()[:320]}, status=exc.status)
@@ -5351,6 +5354,12 @@ def _html(request: Request, name: str, context: dict, status: int = 200):
     context.setdefault("demoFixtures", request.app.state.settings.demo_fixtures)
     if name == "login.html":
         context.setdefault("recoveryAvailable", _recovery_available(request.app.state.settings))
+    if getattr(request.app.state, 'trial_release_selection', None) and name in {'login.html', 'register.html', 'verify.html'}:
+        # Previously printed campus codes point to /register. Direct form links skip the hero.
+        context['screen'] = name.removesuffix('.html')
+        context['landing'] = (name == 'register.html' and request.method == 'GET'
+                              and request.query_params.get('form') != '1')
+        name = 'campus_entry.html'
     context.setdefault('followNavSupported', getattr(request.app.state, 'following_enabled', False))
     if name == 'compose.html':
         kinds = getattr(request.app.state, 'research_contributions', {})
