@@ -14,6 +14,7 @@ from starlette.concurrency import run_in_threadpool
 
 from site_app.contact import CONTROL, _form
 from site_app.errors import ApiError
+from site_app.trial_traffic import report as traffic_report
 from site_app.problem_editorial_store import digest
 from site_app.research_access_l184 import may_read_candidates
 from site_app.research_aux_math_l188 import renderer_sha256
@@ -380,7 +381,20 @@ def install(app):
             _actor(conn, request, 'staff')
             items = [(label, href, conn.execute(f'SELECT count(*) FROM {query}').fetchone()[0])
                      for label, href, query in queues]
-        return _html(request, 'trial_workbench.html', {'items': items})
+            today = traffic_report(conn)['rows'][0]
+        return _html(request, 'trial_workbench.html', {'items': items, 'today': today})
+
+    @app.get('/staff/traffic')
+    def traffic(request: Request, days: int = 7, offset: int = 0):
+        with _db(request) as conn:
+            _actor(conn, request, 'staff')
+            if days not in (7, 30) or not 0 <= offset <= 36500 or offset % days:
+                raise ApiError(422, 'invalid_field', '请选择有效的日期范围。')
+            data = traffic_report(conn, days, offset)
+            if not data['rows']:
+                raise ApiError(404, 'not_found', NOT_FOUND)
+            today = traffic_report(conn)['rows'][0] if offset else data['rows'][0]
+        return _html(request, 'trial_traffic.html', {'stats': data, 'today': today})
 
     @app.get('/staff/contact/{contact_id}/trial-transfer')
     def transfer_page(request: Request, contact_id: str):

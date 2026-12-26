@@ -1,11 +1,18 @@
 {% extends "base.html" %}
 {% block title %}站务工作台 · 数学社区{% endblock %}
-{% block head %}{% include "_private_session_head.html" %}{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}
+<link rel="stylesheet" href="/static/trial-traffic.css">
+{% endblock %}
 {% block body %}
 {% set private_label = '站务工作台' %}{% set private_reopen = '/staff/workbench' %}
 {% include "_private_session_status.html" %}
 <article class="wrap reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}" data-private-session-check="/api/v1/trial-staff-access?role=staff">
   <h1>站务工作台</h1>
+  <section class="traffic-overview" aria-label="今日访问统计">
+    <div class="traffic-top"><h2>今日概览</h2><a href="/staff/traffic">查看访问统计 →</a></div>
+    {% include "_trial_traffic_today.html" %}
+  </section>
+  <h2>待处理事项</h2>
   <ul>{% for label, href, count in items %}<li><a href="{{ href }}">{{ label }}</a> · {{ count }} 项待处理</li>{% endfor %}</ul>
 </article>
 {% endblock %}

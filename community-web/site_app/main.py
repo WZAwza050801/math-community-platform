@@ -112,6 +112,8 @@ async def lifespan(app: FastAPI):
     if selection:
         with closing(connect(settings.db_path)) as conn, conn:
             initialize_trial_editions(conn, app.state.campus_trial_uids, selection, os.environ['PROBLEM_EDITORIAL_DB'])
+            from site_app.trial_traffic import initialize as initialize_traffic
+            initialize_traffic(conn)
     if settings.demo_fixtures:
         with connect(settings.db_path) as conn:
             seed_demo(conn)

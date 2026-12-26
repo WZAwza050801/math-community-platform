@@ -486,6 +486,9 @@ async def protect_research_index(request: Request, call_next):
     if access_mode == 'campus':
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'same-origin'
+        if release_selection:
+            from site_app.trial_traffic import count_page
+            await count_page(request, response)
         response.raw_headers = [(key, value + b'; Secure' if key.lower() == b'set-cookie' and b'; secure' not in value.lower() else value)
                                 for key, value in response.raw_headers]
     return response

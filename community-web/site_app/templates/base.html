@@ -89,6 +89,10 @@
   <main id="content" tabindex="-1">
     {% block body %}{% endblock %}
   </main>
-  <footer class="wrap"><p><a href="/contact">联系我们</a></p></footer>
+  <footer class="wrap"><p><a href="/contact">联系我们</a></p>
+    {% if request is defined and request.app.state.trial_release_selection | default(false) %}
+    <p><small>访问统计使用当天有效的 Cookie，仅保存日期，用于估算每日访客数。</small></p>
+    {% endif %}
+  </footer>
 </body>
 </html>
