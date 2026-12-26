@@ -485,6 +485,12 @@ async def protect_research_index(request: Request, call_next):
                                             headers={'Cache-Control': 'no-store'})
                 landing = True
             elif not user['email_verified'] or (not settings.allow_any_email and not user['campus_eligible']) or user['closed']:
+                if (release_selection and method == 'GET' and path == '/account/news'
+                        and not user['email_verified'] and not user['closed']
+                        and (settings.allow_any_email or user['campus_eligible'])):
+                    # This 403 contains no member navigation, session tokens or submitted data.
+                    return templates.TemplateResponse(request, 'campus_news_submit.html', {'blocked': True},
+                                                      status_code=403, headers={'Cache-Control': 'no-store'})
                 return PlainTextResponse('请使用已验证的试用账号访问。' if settings.allow_any_email else '仅已验证的校内试用账号可以访问。', status_code=403,
                                          headers={'Cache-Control': 'no-store'})
     if landing:

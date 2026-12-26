@@ -28,7 +28,8 @@
 {% from '_campus_account_identity.html' import role, avatar with context %}
 {% macro navitem(url, label, glyph, section='') -%}
 {% set path = url.split('?')[0] %}
-{% set active = path == '/discussions' if campusEditor | default(false) else
+{% set active = path == '/news' if current_path == '/account/news' else
+    path == '/discussions' if campusEditor | default(false) else
     (section and section == accountUI and current_path != '/account/messages') or
     (not section and (current_path == path or current_path.startswith(path ~ '/'))) %}
 <a href="{{ url }}" title="{{ label }}" aria-label="{{ label }}" {% if active %}aria-current="page"{% endif %}>{{ icon(glyph) }}<span>{{ label }}</span>

@@ -68,7 +68,40 @@ def filter_records(request, section, context):
         context[key] = [item for item in context[key] if matches(item)]
 
 
+def _news_receipts(conn, owner, selected):
+    from site_app.read_api import news_source_href
+
+    # Only original member submissions establish ownership. Never show an editor's private revision.
+    rows = conn.execute("""
+        SELECT n.id,n.state,n.slug,n.title,n.source_name,n.source_url
+        FROM intents i JOIN news n ON n.id=CASE WHEN json_valid(i.response_json)
+            THEN json_extract(i.response_json,'$.newsId') END
+        WHERE i.actor_id=? AND i.action='submit-news'
+          AND CASE WHEN json_valid(i.response_json) THEN
+              json_type(i.response_json,'$.duplicate')='false'
+              AND json_extract(i.response_json,'$.origin')='member'
+              AND json_extract(i.response_json,'$.version')=1 ELSE 0 END
+        ORDER BY i.rowid DESC
+    """, (owner,))
+    for row in rows:
+        state = row['state']
+        if state == 'published' and not (row['source_name'] and news_source_href(row['source_url'])):
+            state = 'unavailable'
+        if state == 'draft':
+            state = 'pending'
+        if selected not in ('all', state):
+            continue
+        label = {'pending': '待审', 'published': '已公开', 'withdrawn': '已撤下'}.get(state, '未公开')
+        receipt = {'id': row['id'], 'label': label}
+        if state == 'published':
+            receipt.update(slug=row['slug'], title=row['title'])
+        yield receipt
+
+
 def prepare_account(conn, request, name, context):
+    if name == 'news_submit.html':
+        context['csrf'] = _require_user(conn, request)['csrf']
+        return 'campus_news_submit.html'
     if name == 'campus_account.html':
         section = {'/account': 'overview', '/account/security': 'security',
                    '/account/appearance': 'appearance'}[request.url.path]
@@ -98,6 +131,8 @@ def prepare_account(conn, request, name, context):
         context['stats'] = dict(counts, net=_net(conn, owner))
     elif name in ('posts.html', 'my_corrections.html'):
         filter_records(request, section, context)
+        if section == 'posts':
+            context['newsReceipts'] = list(_news_receipts(conn, owner, context['selected']))
     elif name == 'profile.html':
         context['ownEmail'] = conn.execute('SELECT email FROM users WHERE forum_user_id=?', (owner,)).fetchone()[0]
         return 'campus_account.html'

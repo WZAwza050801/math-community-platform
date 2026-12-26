@@ -11,7 +11,7 @@
   {% if accountUI %}
   <p class="crumb"><a href="/account">我的</a> / 我的帖子</p>
   <div class="ac-heading">
-    <div><h1 tabindex="-1">我的帖子</h1><p>查看主题和回复。被退回的稿件可以修改后重新提交。</p></div>
+    <div><h1 tabindex="-1">我的帖子</h1><p>{% if newsReceipts %}查看主题、回复和新闻投稿状态。{% else %}查看主题和回复。{% endif %}被退回的稿件可以修改后重新提交。</p></div>
     <a class="ac-btn" href="/account/news">新闻投稿</a>
   </div>
   {% include "_campus_record_filters.html" %}
@@ -20,6 +20,16 @@
   <h1 tabindex="-1">我的发表</h1>
   {% endif %}
   {% if message %}<p>{{ message }}</p>{% endif %}
+  {% if newsReceipts %}
+  <h2 id="my-news">新闻投稿</h2>
+  <ul>
+    {% for receipt in newsReceipts %}
+    <li>稿件编号 {{ receipt.id }} · {{ receipt.label }}
+      {% if receipt.slug %}<a href="/news/{{ receipt.slug | urlencode }}">{{ receipt.title }}</a>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
   <h2>主题</h2>
   <ul>
     {% for topic in topics %}

@@ -717,19 +717,28 @@ def install(app: FastAPI) -> None:
         payload = await _body(request)
         if not payload.get("intentId"):
             payload["intentId"] = _new_intent()
+        campus = bool(getattr(request.app.state, 'trial_release_selection', None))
         try:
             with _db(request) as conn:
                 user = _require_user(conn, request)
                 _require_verified(user)
+                if campus:
+                    _check_staff_csrf(user, payload, '会话已更改，请核对当前账号和稿件后再提交。')
+                    payload.pop('csrf')
+                    if not str(payload.get('sourceName') or '').strip():
+                        raise ApiError(422, 'invalid_field', '请填写来源名称。')
+                    if not str(payload.get('sourceUrl') or '').strip():
+                        raise ApiError(422, 'invalid_field', '请填写原始来源链接。')
                 saved = _run(conn, lambda: _submit_news(conn, user, payload,
                                                        allow_problem_refs=may_read_candidates(conn, request)))
         except ApiError as exc:
+            conflict = campus and exc.code == 'intent_conflict'
             return _html(
                 request,
                 "news_submit.html",
                 {
-                    "message": exc.message,
-                    "intent": payload.get("intentId") or _new_intent(),
+                    "message": "这份表单已提交过。请先查看我的帖子，确认后再提交修改稿。" if conflict else exc.message,
+                    "intent": _new_intent() if conflict else payload.get("intentId") or _new_intent(),
                     "blocked": False,
                     "title": payload.get("title", ""),
                     "summary": payload.get("summary", ""),

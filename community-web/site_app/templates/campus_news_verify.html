@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/mathesis-mark.svg">
+  <script src="/static/appearance.js?v=account1"></script>
+  <link rel="stylesheet" href="/static/site.css">
+  <link rel="stylesheet" href="/static/campus-account.css?v=nav1">
+  {% block head %}{% endblock %}
+</head>
+<body class="campus-account channel-news">
+  <header class="ac-mast"><a class="ac-brand" href="/"><img src="/static/mathesis-mark.svg" width="22" height="22" alt="">Mathesis</a></header>
+  <main id="content" class="cn-unverified">{% block body %}{% endblock %}</main>
+</body>
+</html>

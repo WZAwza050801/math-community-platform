@@ -26,6 +26,8 @@ def navigation(conn, request, owner, roles):
         'discussions': 'talk', 'communities': 'talk', 'problems': 'problem',
         'published-problems': 'problem', 'papers': 'problem', 'sources': 'problem',
     }.get(area, 'home')
+    if path == '/account/news':
+        channel = 'news'
     if area == 'internal' and path.startswith('/internal/problems/') and path.endswith('/discuss'):
         channel = 'talk'
     queues = _queues(conn) if 'staff' in roles else []
