@@ -12,6 +12,9 @@
     });
   }
 
+  const size = document.getElementById('catalog-size');
+  if (size) size.addEventListener('change', () => size.form.requestSubmit());
+
   const pager = document.querySelector('[data-problem-pagination]');
   const list = document.querySelector('[data-problem-list]');
   if (!pager || !list) return;

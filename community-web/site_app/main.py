@@ -748,7 +748,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/problems", response_class=HTMLResponse)
     def page_problems(request: Request, q: str = '', paper: str = '', direction: str = '',
                       year_from: str = '', year_to: str = '', offset: int = 0,
-                      field: str = '', subfield: str = ''):
+                      field: str = '', subfield: str = '', status: str = '', size: int = 30):
         with _conn(request) as conn:
             if getattr(request.app.state, 'trial_full_catalog', False):
                 if not may_read_candidates(conn, request):
@@ -756,7 +756,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 from site_app.trial_catalog import search as search_catalog
                 catalog = search_catalog(conn, q=q, paper=paper, direction=direction,
                                          year_from=year_from, year_to=year_to, offset=offset,
-                                         field=field, subfield=subfield)
+                                         field=field, subfield=subfield, status=status, size=size)
                 return _page(request, 'problems.html', {'catalog': catalog})
             listing = problem_list(conn, _origin(request), cursor=None, limit=20,
                                    include_research=may_read_candidates(conn, request))
@@ -767,6 +767,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with _conn(request) as conn:
             item = problem_detail(conn, _origin(request), uid, include_research=may_read_candidates(conn, request))
             origin_floor = _origin_floor(conn, item, request)
+            catalog_info = None
+            if getattr(request.app.state, 'trial_full_catalog', False) and 'trialEdition' in item and not item['aliasUsed']:
+                from site_app.trial_catalog import reading_info
+                catalog_info = reading_info(conn, item['problemUid'], item['trialEdition']['version'])
         if item["aliasUsed"]:
             suffix = f"?{urlencode(origin_floor)}" if origin_floor else ""
             return RedirectResponse(f"/problems/{item['problemUid']}{suffix}", status_code=302)
@@ -777,7 +781,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         archive_lookup = getattr(request.app.state, 'lookup_trial_archive_problem', None)
         trial_archive = archive_lookup(request, item['problemUid']) if archive_lookup else None
         return _page(request, "problem.html", {"item": item, "originFloor": origin_floor,
-                                               "trialArchive": trial_archive})
+                                               "trialArchive": trial_archive, "catalogInfo": catalog_info})
 
     @app.get("/search", response_class=HTMLResponse)
     def page_search(request: Request, q: str = "", scope: str = "all", community: str | None = None,

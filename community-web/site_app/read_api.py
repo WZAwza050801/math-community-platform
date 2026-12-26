@@ -406,6 +406,21 @@ def problem_list(conn: sqlite3.Connection, origin: str, *, cursor: str | None, l
     return {"items": items, "nextCursor": next_cursor}
 
 
+# Reuse the same publication rules for linked floors, counts and catalog filters.
+PUBLIC_PROBLEM_LINKS = """
+    SELECT tp.problem_uid, tp.topic_id, tp.post_number, t.title,
+           date(t.last_public_activity_at,'+8 hours') AS activity_date
+    FROM topic_problems tp
+    JOIN topics t ON t.id=tp.topic_id AND t.state='published' AND t.visibility='public'
+    JOIN communities c ON c.id=t.community_id AND c.visibility='public'
+    LEFT JOIN archive_topic_link_state st ON st.problem_uid=tp.problem_uid AND st.topic_id=tp.topic_id
+    WHERE COALESCE(st.state, 'visible')='visible'
+      AND (tp.post_number IS NULL OR EXISTS (
+          SELECT 1 FROM posts p WHERE p.topic_id=tp.topic_id AND p.post_number=tp.post_number
+            AND p.state='published'))
+"""
+
+
 def problem_detail(conn: sqlite3.Connection, origin: str, uid: str, *, include_research: bool = True) -> dict:
     if not include_research:
         raise ApiError(404, "not_found", "没有这个公开问题。")
@@ -466,21 +481,11 @@ def problem_detail(conn: sqlite3.Connection, origin: str, uid: str, *, include_r
             superseded_by.setdefault(event["supersedesId"], []).append(event["id"])
     for event in events:
         event["supersededByIds"] = sorted(superseded_by.get(event["id"], []))
-    links = []
-    for link in conn.execute(
-        "SELECT tp.topic_id, tp.post_number FROM topic_problems tp "
-        "LEFT JOIN archive_topic_link_state st ON st.problem_uid=tp.problem_uid AND st.topic_id=tp.topic_id "
-        "WHERE tp.problem_uid = ? AND COALESCE(st.state, 'visible') = 'visible' ORDER BY tp.topic_id",
-        (canonical,),
-    ):
-        if _public_floor(conn, link["topic_id"], link["post_number"]):
-            links.append(
-                {
-                    "topicId": link["topic_id"],
-                    "postNumber": link["post_number"],
-                    "publicUrl": _floor_url(origin, link["topic_id"], link["post_number"]),
-                }
-            )
+    links = [
+        {"topicId": link["topic_id"], "postNumber": link["post_number"],
+         "publicUrl": _floor_url(origin, link["topic_id"], link["post_number"])}
+        for link in conn.execute(PUBLIC_PROBLEM_LINKS + " AND tp.problem_uid=? ORDER BY tp.topic_id", (canonical,))
+    ]
     status = derived_overall(conn, canonical)
     return {
         "problemUid": canonical,

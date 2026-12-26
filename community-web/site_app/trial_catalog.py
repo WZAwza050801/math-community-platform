@@ -5,11 +5,14 @@ import re
 from site_app.db import normalize_query
 from site_app.errors import ApiError
 from site_app.problem_editorial_store import digest
+from site_app.read_api import PUBLIC_PROBLEM_LINKS
 from site_app.research_search_l188 import _escape_like
 from site_app.trial_catalog_fields import MSC_LABELS, RESEARCH_FIELDS
 from site_app.trial_catalog_topics import TOPIC_ASSIGNMENTS
+from site_app.trial_editions import current
 
 
+PAGE_SIZES = (10, 20, 30, 50)
 SCHEMA = """
 CREATE TABLE trial_catalog_papers (
     uid TEXT NOT NULL REFERENCES problems(problem_uid), card_id TEXT NOT NULL,
@@ -44,7 +47,9 @@ def _verified_topics(conn):
 
 
 def search(conn, *, q='', paper='', direction='', year_from='', year_to='', offset=0,
-           field='', subfield=''):
+           field='', subfield='', status='', size=30):
+    if size not in PAGE_SIZES or status not in ('', 'pending', 'reviewed', 'discussed'):
+        raise ApiError(422, 'invalid_field', '请核对筛选状态和每页题数。')
     q, paper, direction = (value.strip() for value in (q, paper, direction))
     if any(year and not re.fullmatch(r'[1-9][0-9]{3}', year) for year in (year_from, year_to)):
         raise ApiError(422, 'invalid_field', '发表年份须为四位数字。')
@@ -57,6 +62,11 @@ def search(conn, *, q='', paper='', direction='', year_from='', year_to='', offs
     if (field and not selected_field) or (subfield and subfield not in subfields):
         raise ApiError(422, 'invalid_field', '请核对研究方向和子方向。')
     conditions, args = [], []
+    if status == 'discussed':
+        conditions.append(f'EXISTS ({PUBLIC_PROBLEM_LINKS} AND tp.problem_uid=r.uid)')
+    elif status:
+        conditions.append('r.review=?')
+        args.append(status)
     topics = _verified_topics(conn)
     selected_subfields = {subfield} if subfield else subfields.keys()
     field_codes = {code.lower() for key in selected_subfields for code in subfields[key][1]}
@@ -103,15 +113,17 @@ def search(conn, *, q='', paper='', direction='', year_from='', year_to='', offs
                  OR d.branch_zh LIKE ? ESCAPE '\\' OR d.branch_en LIKE ? ESCAPE '\\'))""")
         args.extend((literal + '%', term, term, term, term))
     where = ' WHERE ' + ' AND '.join(conditions) if conditions else ''
-    limit = 30
     total = conn.execute('SELECT count(*) FROM trial_releases r' + where, args).fetchone()[0]
     rows = conn.execute(f"""SELECT r.uid AS problemUid,e.title,r.review,
-        match.title AS paper_title,match.arxiv,match.year
+        match.title AS paper_title,match.arxiv,match.year,
+        date(ev.created_at,'+8 hours') AS released,
+        (SELECT count(*) FROM ({PUBLIC_PROBLEM_LINKS}) links WHERE links.problem_uid=r.uid) AS discussions
         FROM trial_releases r JOIN trial_editions e USING(uid,version)
+        LEFT JOIN trial_release_events ev USING(uid,version)
         LEFT JOIN trial_catalog_papers match ON match.uid=r.uid AND match.card_id=(
             SELECT p.card_id FROM trial_catalog_papers p WHERE {citation}
             ORDER BY p.year DESC,p.card_id LIMIT 1)
-        {where} ORDER BY r.uid LIMIT ? OFFSET ?""", [*paper_args, *args, limit, offset]).fetchall()
+        {where} ORDER BY r.uid LIMIT ? OFFSET ?""", [*paper_args, *args, size, offset]).fetchall()
     items = {row['problemUid']: dict(row) for row in rows}
     for uid, item in items.items():
         item['topics'] = list(topics.get(uid, {}).values())
@@ -131,6 +143,41 @@ def search(conn, *, q='', paper='', direction='', year_from='', year_to='', offs
     filters = dict(q=q, paper=paper, direction=direction, year_from=year_from,
                    year_to=year_to, field=field, subfield=subfield)
     params = {key: value for key, value in filters.items() if value not in ('', None)}
+    if size != 30:
+        params['size'] = size
+
+    def href(start=0, tab=status):
+        query = dict(params)
+        if tab:
+            query['status'] = tab
+        if start:
+            query['offset'] = start
+        return '/problems?' + urlencode(query) if query else '/problems'
+
+    tabs = [(label, href(tab=key), status == key) for key, label in
+            (('', '全部'), ('pending', '待核对'), ('reviewed', '人工已审'), ('discussed', '有讨论'))]
     return {'items': list(items.values()), 'total': total, 'filters': filters, 'fields': RESEARCH_FIELDS,
-            'previous': '/problems?' + urlencode({**params, 'offset': max(0, offset-limit)}) if offset else None,
-            'next': '/problems?' + urlencode({**params, 'offset': offset+limit}) if offset+limit < total else None}
+            'tabs': tabs, 'status': status, 'size': size, 'sizes': PAGE_SIZES,
+            'pages': [(i // size + 1, href(i), i <= offset < i + size) for i in range(0, total, size)],
+            'previous': href(max(0, offset-size)) if offset else None,
+            'next': href(offset+size) if offset+size < total else None}
+
+
+def reading_info(conn, uid, version):
+    release = conn.execute("""SELECT date(created_at,'+8 hours') FROM trial_release_events
+                              WHERE uid=? AND version=?""", (uid, version)).fetchone()
+    directions = conn.execute("""SELECT upper(code) AS code, name_zh, name_en, branch_zh
+                                 FROM trial_catalog_directions WHERE uid=? ORDER BY code""", (uid,)).fetchall()
+    matches = conn.execute("""
+        SELECT r.uid FROM trial_catalog_directions d
+        JOIN trial_catalog_directions other ON d.code=other.code AND other.uid!=d.uid
+        JOIN trial_releases r ON r.uid=other.uid
+        WHERE d.uid=? GROUP BY r.uid ORDER BY count(*) DESC, r.uid LIMIT 3
+    """, (uid,)).fetchall()
+    related = [{'uid': row['uid'], 'title': edition['title']} for row in matches
+               if (edition := current(conn, row['uid']))]
+    discussions = conn.execute(PUBLIC_PROBLEM_LINKS + """
+        AND tp.problem_uid=? ORDER BY t.last_public_activity_at DESC, tp.topic_id
+    """, (uid,)).fetchall()
+    return {'date': release[0] if release else None, 'directions': directions,
+            'related': related, 'discussions': discussions}

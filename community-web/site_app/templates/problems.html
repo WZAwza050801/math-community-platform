@@ -1,77 +1,101 @@
 {% extends "base.html" %}
-{% block title %}{{ '问题档案' if catalog is defined else ('内部研究索引' if request.app.state.internal_archive | default(false) else '开放问题') }} · 数学社区{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/vendor/katex/katex.min.css"><link rel="stylesheet" href="/static/problem-page.css?v=research-fields"><script defer src="/static/vendor/katex/katex.min.js"></script><script defer src="/static/problem-math.js?v=ff654ec8127f"></script><script defer src="/static/problem-list.js?v=research-fields"></script>{% endblock %}
-{% block body_class %}read-page read-problems{% endblock %}
+{% block title %}{{ '开放问题' if catalog is defined else ('内部研究索引' if request.app.state.internal_archive | default(false) else '开放问题') }} · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">{% if catalog is defined %}<link rel="stylesheet" href="/static/campus-problems.css?v=1">{% else %}<link rel="stylesheet" href="/static/problem-page.css?v=research-fields">{% endif %}<script defer src="/static/vendor/katex/katex.min.js"></script><script defer src="/static/problem-math.js?v=ff654ec8127f"></script><script defer src="/static/problem-list.js?v=catalog1"></script>{% endblock %}
+{% block body_class %}{% if catalog is not defined %}read-page {% endif %}read-problems{% endblock %}
 {% block body %}
 {% set internal = request.app.state.internal_archive | default(false) %}
 {% set can_view_inventory = request.app.state.inventory_enabled | default(false) and viewer and ('staff' in viewer.roles or 'archive_editor' in viewer.roles) %}
-<div class="problem-page problem-list-page">
+<div class="{{ 'op op-index' if catalog is defined else 'problem-page problem-list-page' }}">
   {% if catalog is defined %}
-  <p class="problem-breadcrumb"><a href="/">首页</a><span aria-hidden="true"> / </span>问题档案</p>
-  <header class="problem-header">
-    <h1>问题档案</h1>
-    <p class="problem-list-intro">内测试读稿：本批题目尚未经领域专家审定，可能存在错误；标记「待核对」的题目欢迎点击题目页的“报告题目错误”提交纠错。{% if can_view_inventory %} <a href="/staff/data-inventory">题库盘点</a>{% endif %}</p>
+  <nav class="op-crumb" aria-label="面包屑"><a href="/">首页</a> / 开放问题</nav>
+  <header class="op-lead">
+    <span class="op-badge" aria-label="找到 {{ catalog.total }} 道题">共 {{ catalog.total }} 个</span>
+    <h1>开放问题</h1>
+    <p>内测试读稿尚未经领域专家审定。发现错漏，请在题目页点击“报告题目错误”。{% if can_view_inventory %} <a href="/staff/data-inventory">题库盘点</a>{% endif %}</p>
   </header>
-  <div class="problem-list-shell">
-    <form action="/problems" method="get" class="problem-catalog-filters">
-      <p><label for="catalog-q">关键词</label> <input id="catalog-q" name="q" value="{{ catalog.filters.q }}" maxlength="160"></p>
-      <p>
-        <label for="catalog-field">研究方向</label>
-        <select id="catalog-field" name="field">
-          <option value="">不限</option>
-          {% for field_id, field_config in catalog.fields.items() %}
-          <option value="{{ field_id }}"{% if catalog.filters.field == field_id %} selected{% endif %}>{{ field_config.label }}</option>
-          {% endfor %}
-        </select>
-      </p>
-      <p>
-        <label for="catalog-subfield">子方向</label>
-        <select id="catalog-subfield" name="subfield"{% if not catalog.filters.field %} disabled{% endif %}>
-          <option value="">全部子方向</option>
-          {% for field_id, field_config in catalog.fields.items() %}
-          {% for subfield_id, subfield_config in field_config.subfields.items() %}
-          <option value="{{ subfield_id }}" data-field="{{ field_id }}"{% if catalog.filters.subfield == subfield_id %} selected{% endif %}{% if catalog.filters.field and field_id != catalog.filters.field %} hidden disabled{% endif %}>{{ subfield_config[0] }}</option>
-          {% endfor %}
-          {% endfor %}
-        </select>
-      </p>
-      <p><label for="catalog-paper">论文标题、arXiv 或 DOI</label> <input id="catalog-paper" name="paper" value="{{ catalog.filters.paper }}" maxlength="160"></p>
-      <p><label for="catalog-direction">方向名称或 MSC</label> <input id="catalog-direction" name="direction" value="{{ catalog.filters.direction }}" maxlength="160"></p>
-      <div class="problem-catalog-years">
-        <p><label for="catalog-year-from">发表年份从</label>
-          <input id="catalog-year-from" name="year_from" type="number" min="1000" max="9999" value="{{ catalog.filters.year_from if catalog.filters.year_from is not none else '' }}"></p>
-        <p><label for="catalog-year-to">到</label>
-          <input id="catalog-year-to" name="year_to" type="number" min="1000" max="9999" value="{{ catalog.filters.year_to if catalog.filters.year_to is not none else '' }}"></p>
+  <form action="/problems" method="get" id="op-filter">
+    <input type="hidden" name="status" value="{{ catalog.status }}">
+    <nav class="op-tabs" aria-label="题目筛选">
+      {% for label, href, active in catalog.tabs %}
+      <a href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <div class="op-select">
+      <label for="catalog-field" class="ac-sr">研究方向</label>
+      <select id="catalog-field" name="field">
+        <option value="">全部领域</option>
+        {% for field_id, field_config in catalog.fields.items() %}
+        <option value="{{ field_id }}"{% if catalog.filters.field == field_id %} selected{% endif %}>{{ field_config.label }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit">筛选</button>
+    </div>
+    {% set f = catalog.filters %}
+    <details{% if f.q or f.paper or f.direction or f.year_from or f.year_to or f.field %} open{% endif %}>
+      <summary>更多筛选</summary>
+      <div class="op-advanced">
+        <label for="catalog-q">关键词<input id="catalog-q" name="q" value="{{ f.q }}" maxlength="160"></label>
+        <label for="catalog-paper">论文标题、arXiv 或 DOI<input id="catalog-paper" name="paper" value="{{ f.paper }}" maxlength="160"></label>
+        <label for="catalog-direction">方向名称或 MSC<input id="catalog-direction" name="direction" value="{{ f.direction }}" maxlength="160"></label>
+        <label for="catalog-subfield">子方向
+          <select id="catalog-subfield" name="subfield"{% if not f.field %} disabled{% endif %}>
+            <option value="">全部子方向</option>
+            {% for field_id, field_config in catalog.fields.items() %}
+            {% for subfield_id, subfield_config in field_config.subfields.items() %}
+            <option value="{{ subfield_id }}" data-field="{{ field_id }}"{% if f.subfield == subfield_id %} selected{% endif %}{% if f.field and field_id != f.field %} hidden disabled{% endif %}>{{ subfield_config[0] }}</option>
+            {% endfor %}
+            {% endfor %}
+          </select>
+        </label>
+        <div class="op-years">
+          <label for="catalog-year-from">发表年份从<input id="catalog-year-from" name="year_from" type="number" min="1000" max="9999" value="{{ f.year_from or '' }}"></label>
+          <label for="catalog-year-to">到<input id="catalog-year-to" name="year_to" type="number" min="1000" max="9999" value="{{ f.year_to or '' }}"></label>
+        </div>
+        <div class="op-buttons"><button type="submit">搜索问题</button><a href="/problems">清除筛选</a></div>
       </div>
-      <p class="problem-catalog-actions"><button type="submit">搜索问题</button> <a href="/problems">清除筛选</a></p>
-    </form>
-    <div class="problem-list-heading"><h2>找到 {{ catalog.total }} 道题</h2></div>
-    <ul class="problem-list">
-      {% for item in catalog["items"] %}
-      <li><div>
-        <span class="problem-list-id">{{ item.problemUid }}</span>
-        <a href="/problems/{{ item.problemUid | urlencode }}" data-problem-math>{{ item.title }}</a>
-        {% if item.paper_title or item.arxiv %}<div class="problem-muted">{{ item.paper_title or item.arxiv }}{% if item.year %} · {{ item.year }}{% endif %}</div>{% endif %}
-        {% if item.field_matches %}<div class="problem-muted">方向匹配：{% for match in item.field_matches %}MSC {{ match.code }}{% if match.label %} · {{ match.label }}{% endif %}{% if not loop.last %}；{% endif %}{% endfor %}</div>{% endif %}
+    </details>
+  </form>
+  <div class="op-row op-columns" aria-hidden="true"><span>编号</span><span>问题</span><span>审核状态</span><span>关联讨论</span><span>更新</span></div>
+  <ul class="op-results">
+    {% for item in catalog["items"] %}
+    <li class="op-row">
+      <span class="problem-list-id">{{ item.problemUid }}</span>
+      <a href="/problems/{{ item.problemUid | urlencode }}" data-problem-math>{{ item.title }}</a>
+      <span class="op-badge">{{ '人工已审' if item.review == 'reviewed' else '待核对' }}</span>
+      <span class="op-count"><span>关联讨论 </span>{{ item.discussions }}</span>
+      <span class="op-date"><span>更新 </span>{{ item.released or '—' }}</span>
+      {% if item.paper_title or item.arxiv or item.field_matches or item.topics %}
+      <div class="op-match">
+        {% if item.paper_title or item.arxiv %}<div class="op-paper">{{ item.paper_title or item.arxiv }}{% if item.year %} · {{ item.year }}{% endif %}</div>{% endif %}
+        {% if item.field_matches %}<div>方向匹配：{% for match in item.field_matches %}MSC {{ match.code }}{% if match.label %} · {{ match.label }}{% endif %}{% if not loop.last %}，{% endif %}{% endfor %}</div>{% endif %}
         {% for topic in item.topics %}
-        <div class="problem-muted" data-catalog-topic>
+        <div data-catalog-topic>
           主题依据：{{ topic.label }} · {{ topic.assignment.evidence }}
           <a href="https://arxiv.org/abs/{{ topic.assignment.arxiv | urlencode }}">出处</a>
         </div>
-        <div class="problem-muted" data-catalog-tags>标签：{{ topic.assignment.tags | join('、') }}</div>
+        <div data-catalog-tags>标签：{{ topic.assignment.tags | join('、') }}</div>
         {% endfor %}
-        {% if item.topics and item.original_msc %}<div class="problem-muted" data-catalog-msc>原 MSC：{{ item.original_msc | join('、') }}</div>{% endif %}
-      </div><span class="problem-list-status">{{ '人工已审' if item.review == 'reviewed' else '待核对' }}</span></li>
-      {% else %}
-      <li class="problem-muted">这一页没有符合条件的题目。</li>
+        {% if item.topics and item.original_msc %}<div data-catalog-msc>原 MSC：{{ item.original_msc | join('、') }}</div>{% endif %}
+      </div>
+      {% endif %}
+    </li>
+    {% else %}
+    <li class="op-empty">这一页没有符合条件的题目。 <a href="/problems">清除筛选</a></li>
+    {% endfor %}
+  </ul>
+  <div class="op-bottom">
+    <label class="ac-sr" for="catalog-size">每页题数</label>
+    <select name="size" id="catalog-size" form="op-filter">
+      {% for size in catalog.sizes %}<option value="{{ size }}"{% if size == catalog.size %} selected{% endif %}>{{ size }} 条/页</option>{% endfor %}
+    </select>
+    <noscript><button form="op-filter" type="submit">应用</button></noscript>
+    <nav aria-label="搜索结果分页">
+      {% if catalog.previous %}<a href="{{ catalog.previous }}" rel="prev" aria-label="上一页">‹</a>{% endif %}
+      {% for page, href, active in catalog.pages %}
+      <a href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ page }}</a>
       {% endfor %}
-    </ul>
-    {% if catalog.previous or catalog.next %}
-    <nav class="problem-list-more" aria-label="搜索结果分页">
-      {% if catalog.previous %}<a href="{{ catalog.previous }}">上一页</a>{% endif %}
-      {% if catalog.next %}<a href="{{ catalog.next }}">下一页</a>{% endif %}
+      {% if catalog.next %}<a href="{{ catalog.next }}" rel="next" aria-label="下一页">›</a>{% endif %}
     </nav>
-    {% endif %}
   </div>
   {% else %}
   <p class="problem-breadcrumb"><a href="/">首页</a><span aria-hidden="true"> / </span>{{ '内部研究索引' if internal else '开放问题' }}</p>

@@ -2,18 +2,37 @@
 {% block title %}{{ item.problemUid }} · 数学社区{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
-<link rel="stylesheet" href="/static/problem-page.css">
+{% if catalogInfo %}<link rel="stylesheet" href="/static/campus-problems.css?v=1">
+{% else %}<link rel="stylesheet" href="/static/problem-page.css">{% endif %}
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 <script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
 {% endblock %}
-{% block body_class %}read-page read-problem{% endblock %}
+{% block body_class %}{% if not catalogInfo %}read-page {% endif %}read-problem{% endblock %}
 {% block body %}
 {% set internal = request.app.state.internal_archive | default(false) %}
 {% set review_links = not (request.app.state.campus_trial_members | default(false)) or (viewer and 'archive_editor' in viewer.roles) %}
 {% set edition = item.trialEdition | default(none) %}
 {% set research = request.app.state.lookup_research_index(item.problemUid) if internal and not edition else none %}
 {% set editorial = request.app.state.lookup_editorial(item.problemUid, item.statement) if not edition and request.app.state.lookup_editorial is defined else none %}
-<article class="problem-page">
+<article class="{{ 'op op-detail' if catalogInfo else 'problem-page' }}">
+  {% if catalogInfo %}
+  <nav class="op-crumb" aria-label="面包屑"><a href="/">首页</a> / <a href="/problems">开放问题</a> / {{ item.problemUid }}</nav>
+  <header class="op-hero">
+    <div class="op-topline">
+      <span class="op-uid">{{ item.problemUid }}</span>
+      <a class="op-discuss" href="/internal/problems/{{ item.problemUid | urlencode }}/discuss" aria-label="围绕这个问题发起讨论">发起讨论</a>
+    </div>
+    <h1 data-problem-math>{{ item.title }}</h1>
+    <div class="op-meta">
+      <span class="op-badge">{{ '人工已审' if edition.review == 'reviewed' else '待核对 · 试读' }}</span>
+      {% if catalogInfo.directions %}{% set first = catalogInfo.directions[0] %}
+      <span class="op-badge">{{ first.branch_zh or first.name_zh or first.code }}</span>{% endif %}
+      <span>第 {{ edition.version }} 版{% if catalogInfo.date %} · 更新于 {{ catalogInfo.date }}{% endif %}</span>
+      <a href="/problems/{{ item.problemUid | urlencode }}/correction?version={{ edition.version }}">报告题目错误</a>
+    </div>
+  </header>
+  <div class="op-layout">
+  {% else %}
   <p class="problem-breadcrumb"><a href="/problems">{{ '内部研究索引' if internal else '开放问题' }}</a><span aria-hidden="true"> / </span><span>问题详情</span></p>
   <header class="problem-header">
     <div class="problem-eyebrow"><span class="problem-eyebrow-mark"></span> {{ 'RESEARCH INDEX' if internal else 'OPEN PROBLEMS' }} <span class="problem-eyebrow-slash">/</span> {{ '内部记录' if internal else '问题档案' }}</div>
@@ -34,6 +53,7 @@
     {% if item.discussions %}<a href="#problem-discussions"><span>↗</span>相关讨论</a>{% endif %}
   </nav>
   <div class="problem-layout">
+  {% endif %}
   <div class="problem-main">
   {% if item.scopeKind == "special_case" %}
   <p class="problem-notice">这是特例，不改变原题总体状态。</p>
@@ -72,18 +92,38 @@
     {% if not trialArchive.evidence %}<p>暂无原文证据记录。</p>{% endif %}
   </section>
   {% endif %}
+  {% set source_section %}
   <section class="problem-section" aria-labelledby="problem-sources"><div class="problem-section-heading"><div><span class="problem-section-index">参考</span><h2 id="problem-sources">来源</h2></div></div>
   <ul class="problem-sources">
     {% for source in item.sources %}
     {% set sourceLink = source.pageHref | default(source.safeHref) %}
     {% set sourceTitle = research.source_titles.get(source.id, source.title) if research else source.title %}
-    <li>{% if sourceLink %}<a href="{{ sourceLink }}" data-problem-math>{{ sourceTitle }}</a>{% else %}<span data-problem-math>{{ sourceTitle }}</span>{% endif %}，{{ source.locator }}{% if source.href and not source.safeHref %}；地址（不可直接打开）：{{ source.href }}{% endif %}</li>
+    <li>{% if sourceLink %}<a href="{{ sourceLink }}" data-problem-math>{{ sourceTitle }}</a>{% else %}<span data-problem-math>{{ sourceTitle }}</span>{% endif %}{% if catalogInfo %}{% if source.locator %}<div>{{ source.locator }}</div>{% endif %}{% else %}，{{ source.locator }}{% endif %}{% if source.href and not source.safeHref %}；地址（不可直接打开）：{{ source.href }}{% endif %}</li>
     {% endfor %}
   </ul>
   {% if not item.sources %}<p class="problem-muted">暂无来源记录。</p>{% endif %}
   </section>
+  {% endset %}
+  {% if catalogInfo %}
+  <section class="problem-section" aria-labelledby="problem-discussions">
+    <h2 id="problem-discussions">关联讨论</h2>
+    {% if originFloor %}
+    <p><a href="/discussions/{{ originFloor.topicId }}?postNumber={{ originFloor.postNumber }}#post-{{ originFloor.postNumber }}">返回讨论第 {{ originFloor.postNumber }} 楼</a></p>
+    {% endif %}
+    {% if catalogInfo.discussions %}
+    <div class="op-thread op-columns"><span>主题</span><span>楼层</span><span>最近活动</span></div>
+    {% for link in catalogInfo.discussions %}
+    <div class="op-thread">
+      <a href="/discussions/{{ link.topic_id }}{% if link.post_number %}?postNumber={{ link.post_number }}#post-{{ link.post_number }}{% endif %}">{{ link.title }}</a>
+      <span>{% if link.post_number %}第 {{ link.post_number }} 楼{% else %}主题{% endif %}</span>
+      <span>{{ link.activity_date or '—' }}</span>
+    </div>
+    {% endfor %}
+    {% else %}<p class="problem-muted">还没有关联讨论。</p>{% endif %}
+  </section>
+  {% else %}{{ source_section }}{% endif %}
   <section class="problem-section" aria-labelledby="problem-timeline"><div class="problem-section-heading"><div><span class="problem-section-index">记录</span><h2 id="problem-timeline">时间线</h2></div></div>
-  <p class="meta">事件记录的接纳状态不等于原题总体已核验；请同时查看范围和后续更正。</p>
+  {% if not catalogInfo or item.events %}<p class="meta">事件记录的接纳状态不等于原题总体已核验；请同时查看范围和后续更正。</p>{% endif %}
   <ol class="problem-timeline">
     {% for event in item.events %}
     <li id="event-{{ event.id }}">
@@ -102,8 +142,9 @@
       {% if event.supersededByIds %}<p>后续更正或撤回：{{ event.supersededByIds | join("、") }}</p>{% endif %}
     </li>
     {% endfor %}
+    {% if catalogInfo and catalogInfo.date %}<li class="op-released"><time>{{ catalogInfo.date }}</time>发布第 {{ edition.version }} 版试读稿</li>{% endif %}
   </ol>
-  {% if not item.events and not (research and research.events) %}<p class="problem-muted">暂无事件记录。</p>{% endif %}
+  {% if not item.events and not (research and research.events) and not (catalogInfo and catalogInfo.date) %}<p class="problem-muted">暂无事件记录。</p>{% endif %}
   {% if research and research.events %}
   <h3>原研究库索引事件（待核对）</h3>
   <p class="meta">这些是源库记录，不能直接视为人工核验或当前结论。</p>
@@ -111,6 +152,28 @@
   {% endif %}
   </section>
   </div>
+  {% if catalogInfo %}
+  <aside class="op-aside" aria-label="问题信息">
+    {{ source_section }}
+    <section>
+      <h2>编目信息</h2>
+      <p>{{ item.overallStatusLabel }}</p>
+      {% if catalogInfo.date %}<p>更新：{{ catalogInfo.date }}</p>{% endif %}
+      {% for direction in catalogInfo.directions %}
+      <p><a href="/problems?direction={{ direction.code | urlencode }}">MSC {{ direction.code }}</a> {{ direction.name_zh or direction.name_en or '' }}</p>
+      {% endfor %}
+    </section>
+    {% if catalogInfo.related %}
+    <section>
+      <h2>相关问题</h2>
+      <p>同一 MSC 分类</p>
+      {% for other in catalogInfo.related %}
+      <a class="op-related" href="/problems/{{ other.uid | urlencode }}"><span class="op-uid">{{ other.uid }}</span><span data-problem-math>{{ other.title }}</span></a>
+      {% endfor %}
+    </section>
+    {% endif %}
+  </aside>
+  {% else %}
   <aside class="problem-aside" aria-label="问题信息">
   <div class="problem-aside-kicker">ABOUT THIS PROBLEM</div>
   <div class="problem-aside-title">关于这道问题</div>
@@ -161,6 +224,7 @@
   {% endif %}
   </aside>
   </div>
+  {% endif %}
   </div>
 </article>
 {% endblock %}
