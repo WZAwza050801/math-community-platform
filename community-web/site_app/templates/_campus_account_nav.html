@@ -28,7 +28,9 @@
 {% from '_campus_account_identity.html' import role, avatar with context %}
 {% macro navitem(url, label, glyph, section='') -%}
 {% set path = url.split('?')[0] %}
-{% set active = (section and section == accountUI and current_path != '/account/messages') or (not section and (current_path == path or current_path.startswith(path ~ '/'))) %}
+{% set active = path == '/discussions' if campusEditor | default(false) else
+    (section and section == accountUI and current_path != '/account/messages') or
+    (not section and (current_path == path or current_path.startswith(path ~ '/'))) %}
 <a href="{{ url }}" title="{{ label }}" aria-label="{{ label }}" {% if active %}aria-current="page"{% endif %}>{{ icon(glyph) }}<span>{{ label }}</span>
   {% if url == '/account/messages' and viewer.unreadMessages %}<small class="ac-identity" data-dm-badge data-viewer-handle="{{ viewer.handle }}">{{ viewer.unreadMessages }}</small>{% elif section == 'notifications' %}<small data-account-unread class="ac-identity" {% if not viewer.unreadNotifications %}hidden{% endif %}>{{ viewer.unreadNotifications }}</small>{% elif campusUI.counts.get(url) %}<small class="ac-identity">{{ campusUI.counts[url] }}</small>{% endif %}
 </a>

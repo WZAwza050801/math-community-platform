@@ -5351,6 +5351,32 @@ def viewer_context(conn, request: Request):
     return viewer
 
 
+def _campus_reply_context(conn, user, context):
+    topic_id, number = context['topicId'], context['postNumber']
+    topic = _public_topic(conn, topic_id)
+    context['topicTitle'] = topic['title'] if topic else ''
+    context['replyClosed'] = not topic or topic['reply_locked_at'] is not None
+    if not number:
+        return
+    post = conn.execute("""
+        SELECT source_markdown, author_id FROM posts
+        WHERE topic_id=? AND post_number=? AND state='published'
+    """, (topic_id, number)).fetchone()
+    if not topic or not post or not context.get('quoteMeta'):
+        context.update(quoteMeta=None, excerpt='', replyClosed=True)
+        return
+    # An error response can contain a previously valid excerpt. Only redisplay text still visible.
+    if context.get('excerpt'):
+        reveal = visibility_policy(conn, user, topic_id, post['author_id'])
+        parts = visible_quote_segments(conn, post['source_markdown'], reveal, topic_id, number)
+        if not any(context['excerpt'] in part for part in parts):
+            context.update(excerpt='', quoteChanged=True)
+    count, mine = conn.execute("""
+        SELECT count(*), max(user_id=?) FROM likes WHERE topic_id=? AND post_number=?
+    """, (user['forum_user_id'], topic_id, number)).fetchone()
+    context.update(quoteLikes=count, quoteLiked=bool(mine))
+
+
 def _html(request: Request, name: str, context: dict, status: int = 200):
     context.setdefault("query", "")
     context.setdefault("scope", "all")
@@ -5391,7 +5417,13 @@ def _html(request: Request, name: str, context: dict, status: int = 200):
                 context["writeCsrf"] = user["csrf"]
                 if user["email_verified"]:
                     context["imageCsrf"] = user["csrf"]
-    response = _pages.TemplateResponse(request, name, context, status_code=status)
+                if getattr(request.app.state, 'trial_release_selection', None):
+                    context['campusEditor'] = True
+                    context['composing'] = name == 'compose.html'
+                    if not context['composing']:
+                        _campus_reply_context(conn, user, context)
+    template = 'campus_editor.html' if context.get('campusEditor') else name
+    response = _pages.TemplateResponse(request, template, context, status_code=status)
     if context.get('viewer'):
         response.headers['Cache-Control'] = 'private, no-store'
     if name in {"compose.html", "reply.html"}:
