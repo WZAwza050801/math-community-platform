@@ -102,7 +102,8 @@ def public_notices(conn: sqlite3.Connection, as_of: str) -> list[dict]:
 
 
 def news_list(conn: sqlite3.Connection, origin: str, *, cursor: str | None, limit: int,
-              period: str = "all", selected_date: str | None = None, kind: str = "all") -> dict:
+              period: str = "all", selected_date: str | None = None, kind: str = "all",
+              latest: bool = False, field: str = "", include_problems: bool = False) -> dict:
     if period not in NEWS_PERIODS:
         raise ApiError(422, "invalid_field", "请选择全部、今天、本周或本月。")
     if kind not in NEWS_KINDS:
@@ -128,24 +129,45 @@ def news_list(conn: sqlite3.Connection, origin: str, *, cursor: str | None, limi
         start, end = first.isoformat(), today.isoformat()
         signature = f"news:{period}:{start}"
     rows = _published_news(conn, start=start, end=end, kind=kind)
+    if latest:
+        rows.sort(key=lambda row: row['published_at'] or '', reverse=True)
+        signature += ':latest'
+    if field:
+        from site_app.campus_news import select_field
+        rows = select_field(conn, rows, field, include_problems)
+        signature += ':field:' + field
     if kind != "all":
         signature = f"{signature}:{kind}"
     keys = [f"news:{row['id']}" for row in rows]
     chosen, next_cursor = _page(conn, signature, keys, cursor, limit)
     by_key = dict(zip(keys, rows, strict=True))
-    items = [_news_item(by_key[key], origin) for key in chosen
-             if key in by_key and _news_public(conn, by_key[key]["id"])]
+    items = []
+    for key in chosen:
+        row = by_key.get(key)
+        if row is None or not _news_public(conn, row['id']):
+            continue
+        item = _news_item(row, origin)
+        if include_problems:
+            item['problemUids'] = _news_problems(conn, row)
+        items.append(item)
     return {"items": items, "nextCursor": next_cursor, "total": len(rows)}
 
 
-def news_detail(conn: sqlite3.Connection, origin: str, slug: str, *, include_research: bool = True) -> dict:
+def _news_problems(conn, row):
     from site_app.trial_editions import current, installed
 
+    uids = json.loads(row['problem_uids'])
+    if installed(conn):
+        return [uid for uid in uids if current(conn, uid)]
+    return [uid for uid in uids if conn.execute(
+        "SELECT 1 FROM problems WHERE problem_uid = ?", (uid,)).fetchone()]
+
+
+def news_detail(conn: sqlite3.Connection, origin: str, slug: str, *, include_research: bool = True) -> dict:
     row = conn.execute("SELECT * FROM news WHERE slug = ?", (slug,)).fetchone()
     if row is None or row["state"] != "published" or not row["source_name"] or not news_source_href(row["source_url"]):
         raise ApiError(404, "not_found", "这篇内容已经撤下或不存在。")
     item = _news_item(row, origin)
-    trial = include_research and installed(conn)
     item.update(
         {
             "body": row["body"],
@@ -158,10 +180,7 @@ def news_detail(conn: sqlite3.Connection, origin: str, slug: str, *, include_res
                 if row["updated_at"] and row["published_at"] and row["updated_at"] > row["published_at"]
                 else None
             ),
-            "problemUids": ([uid for uid in json.loads(row["problem_uids"])
-                             if (current(conn, uid) if trial else conn.execute(
-                                 "SELECT 1 FROM problems WHERE problem_uid = ?", (uid,)).fetchone())]
-                            if include_research else []),
+            "problemUids": _news_problems(conn, row) if include_research else [],
             "discussion": None,
         }
     )

@@ -498,6 +498,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/news", response_class=HTMLResponse)
     def page_news(request: Request, period: str = "all", cursor: str | None = None,
                   date: str | None = None, kind: str = "all"):
+        if getattr(request.app.state, 'trial_release_selection', None):
+            from site_app.campus_news import archive_links
+
+            period = request.query_params.get('period', 'latest')
+            field = request.query_params.get('field', '')
+            with _conn(request) as conn:
+                listing = news_list(conn, _origin(request), cursor=cursor, limit=6,
+                                    period='all' if period == 'latest' else period,
+                                    latest=period == 'latest' and not date, selected_date=date, kind=kind,
+                                    field=field, include_problems=may_read_candidates(conn, request))
+            return _page(request, 'campus_news_list.html', {
+                'listing': listing, 'period': period, 'selected_date': date, 'kind': kind,
+                'today': datetime.now(NEWS_TIMEZONE).date().isoformat(),
+                **archive_links(period, date, kind, field, cursor, listing['nextCursor']),
+            })
         with _conn(request) as conn:
             listing = news_list(conn, _origin(request), cursor=cursor, limit=20, period=period,
                                 selected_date=date, kind=kind)
@@ -516,6 +531,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def page_news_detail(slug: str, request: Request):
         with _conn(request) as conn:
             item = news_detail(conn, _origin(request), slug, include_research=may_read_candidates(conn, request))
+        if getattr(request.app.state, 'trial_release_selection', None):
+            from site_app.campus_news import article_context
+
+            return _page(request, 'campus_news_detail.html', article_context(item, request.query_params))
         return _page(request, "news_detail.html", {"item": item})
 
     @app.get("/communities", response_class=HTMLResponse)

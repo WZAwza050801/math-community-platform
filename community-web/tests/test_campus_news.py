@@ -1,0 +1,130 @@
+"""Campus news archive and article, with isolated released and unpublished data."""
+from contextlib import closing
+from datetime import datetime, timedelta
+from html import unescape
+import re
+
+import pytest
+
+from site_app.db import connect
+from site_app.news_feed import Paper
+from site_app.read_api import NEWS_TIMEZONE
+from test_campus_discussions import seed_threads
+from test_trial_corrections import editions
+
+
+def seed_news(out):
+    seed_threads(out)
+    today = datetime.now(NEWS_TIMEZONE).date()
+    titles = ['模形式与椭圆曲线的新进展', '素数分布的初等证明综述', '同调代数在表示论中的应用',
+              '计算数论中的格基约化', '随机矩阵与零点分布的关系', '范畴论视角下的代数几何',
+              '有界线性算子的谱', '傅里叶变换与卷积']
+    body = r"""论文比较了两类零点计数的估计方法，并列出它们各自需要的假设。
+
+## 要点
+
+- 分别考察区间两端的误差。
+- 记录使用筛法时的参数范围。
+- 保留尚未得到证明的猜想。
+
+对 $s>1$，先从下面的级数出发。
+
+$$
+\zeta(s)=\sum_{n=1}^{\infty}\frac{1}{n^s}
+$$
+
+完整推导和适用条件见原始来源。"""
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        for i, title in enumerate(titles):
+            on = today - timedelta(days=i // 2)
+            stamp = f'{on}T0{8-i%2}:00:00Z'
+            paper = Paper(f'2612.{10000+i}', title, ('合成作者',), 'NT' if i != 6 else 'AG', on)
+            key, slug, _, summary, text, _, _, edition, _ = paper.news_values(on, stamp)
+            if not i:
+                key = slug = 'synthetic-news'
+                summary = '这篇合成快讯介绍零点分布与误差估计的研究方法。'
+                text = body
+            db.execute("""INSERT INTO news(id,slug,title,summary,body,source_name,source_url,
+                edition_on,byline,published_at,state,problem_uids,topic_id,post_number)
+                VALUES(?,?,?,?,?,?,?,?,?,?,'published',?,?,?)""",
+                (key, slug, title if i else '关于零点分布与误差估计的新方法', summary, text,
+                 'arXiv' if i else '合成来源', 'https://example.invalid/paper', edition,
+                 '自动收录' if i else '编辑 林安', stamp, '["a","unreleased"]' if i in (0, 2, 4) else '[]',
+                 None if i else 601, None if i else 2))
+
+
+@pytest.fixture
+def reader(editions):
+    client, out = editions
+    seed_news(out)
+    client.cookies.set('session', 'member')
+    return client, out
+
+
+def test_archive_filters_snapshot_and_visibility(reader):
+    client, out = reader
+    page = client.get('/news')
+    assert page.status_code == 200 and 'no-store' in page.headers['cache-control']
+    assert 'campus-news.css' in page.text and 'href="/account/news"' in page.text
+    assert page.text.count('class="cn-title"') == 6 and 'href="/problems/a"' in page.text
+    assert 'unreleased' not in page.text
+    link = unescape(re.search(r'data-news-more href="([^"]+)"', page.text)[1])
+    assert client.get(link + '&field=math.NT').status_code == 409
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        db.execute("UPDATE news SET state='withdrawn' WHERE id='arxiv-2612.10006'")
+        db.execute("UPDATE news SET source_url='javascript:alert(1)' WHERE id='arxiv-2612.10001'")
+    second = client.get(link)
+    assert second.text.count('class="cn-title"') == 1 and '傅里叶变换' in second.text
+    assert '有界线性算子' not in second.text and '素数分布' not in client.get('/news').text
+    assert client.get('/news/arxiv-2612.10001').status_code == 404
+    assert client.get('/news?field=math.NT&kind=papers').text.count('class="cn-title"') == 5
+    assert '没有符合条件' in client.get('/news?field=math.AG').text
+    assert client.get('/news?period=week').status_code == 200
+    assert client.get('/news?kind=editor').text.count('class="cn-title"') == 1
+    for bad in ('date=bad', 'period=invalid', 'field=invalid', 'kind=bad'):
+        assert client.get('/news?' + bad).status_code == 422
+
+
+def test_article_safety_and_current_associations(reader):
+    client, out = reader
+    path = '/news/synthetic-news'
+    article = client.get(path + '?period=week&next=https://example.invalid/redirect')
+    assert article.status_code == 200 and 'no-store' in article.headers['cache-control']
+    assert 'href="/news?period=week"' in article.text and 'example.invalid/redirect' not in article.text
+    assert 'href="https://example.invalid/paper"' in article.text
+    assert 'href="/problems/a"' in article.text and 'unreleased' not in article.text
+    assert 'href="/discussions/601?postNumber=2#post-2"' in article.text
+    assert 'formula-inline' in article.text and '<h2>要点</h2>' in article.text
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        db.execute("UPDATE posts SET state='withdrawn' WHERE topic_id=601 AND post_number=2")
+        db.execute("UPDATE news SET body='<script>unsafe()</script>' WHERE id='synthetic-news'")
+        db.execute("UPDATE problems SET statement='unmatched' WHERE problem_uid='a'")
+    article = client.get(path)
+    assert '<script>unsafe()' not in article.text and '&lt;script&gt;' in article.text
+    assert '相关讨论' not in article.text and 'href="/problems/a"' not in article.text
+    assert 'href="/problems/a"' not in client.get('/news').text
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        db.execute("UPDATE news SET state='withdrawn'")
+    assert client.get(path).status_code == 404 and '还没有公开新闻' in client.get('/news').text
+    client.cookies.clear()
+    for url in ('/news', path):
+        assert client.get(url, follow_redirects=False).status_code == 303
+
+
+def test_order_date_and_linked_field_use_released_articles(reader):
+    client, out = reader
+    today = datetime.now(NEWS_TIMEZONE).date()
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        db.execute("UPDATE news SET edition_on='2020-01-01' WHERE slug='synthetic-news'")
+        db.execute('CREATE TABLE IF NOT EXISTS trial_catalog_directions(uid TEXT,code TEXT)')
+        db.execute("INSERT INTO trial_catalog_directions(uid,code) VALUES('a','42b20')")
+    assert '/news/synthetic-news' in client.get('/news').text
+    assert '/news/synthetic-news' not in client.get('/news?period=all').text
+    assert '关于零点分布' in client.get('/news?date=2020-01-01&kind=editor').text
+    assert '关于零点分布' not in client.get('/news?date=' + today.isoformat()).text
+    assert client.get('/news?field=harmonic-analysis').text.count('class="cn-title"') == 3
+    api = client.get('/api/v1/news').json()
+    assert len(api['items']) == 8 and all('problemUids' not in item for item in api['items'])
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        db.execute("UPDATE problems SET statement='unmatched' WHERE problem_uid='a'")
+    assert '没有符合条件' in client.get('/news?field=harmonic-analysis').text

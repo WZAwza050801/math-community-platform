@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}数学新闻 · Mathesis{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/campus-news.css?v=1">
+<script defer src="/static/campus-news.js?v=1"></script>
+{% endblock %}
+{% block body %}
+<article class="cn cn-list">
+  <nav class="cn-crumb" aria-label="面包屑"><a href="/">首页</a> / 数学新闻</nav>
+  <header>
+    <div>
+      <h1>数学新闻</h1>
+      <p>浏览编辑选编的数学资讯和 arXiv 预印本。</p>
+    </div>
+    <a class="cn-button cn-primary" href="/account/news">投稿</a>
+  </header>
+  <div class="cn-toolbar">
+    <nav class="cn-tabs" aria-label="新闻时间范围">
+      {% for key, label in tabs.items() %}
+      <a href="{{ tabLinks[key] }}"{% if not selected_date and period == key %} aria-current="page"{% endif %}
+         title="{{ '按本站发布时间排序' if key == 'latest' else '按北京时间归档' }}">{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <details class="cn-archive">
+      <summary aria-label="归档日期和稿件类型" title="归档日期和稿件类型">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>
+      </summary>
+      <form action="/news">
+        {% if field %}<input type="hidden" name="field" value="{{ field }}">{% endif %}
+        <label>时间范围<select name="period">
+          {% for key, label in periods.items() %}<option value="{{ key }}"{% if period == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></label>
+        <label>指定归档日期（优先，按北京时间）<input type="date" name="date" max="{{ today }}" value="{{ selected_date or '' }}"></label>
+        <label>稿件类型<select name="kind">
+          {% for key, label in kinds.items() %}<option value="{{ key }}"{% if kind == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></label>
+        <button type="submit" class="cn-button">查看归档</button>
+      </form>
+    </details>
+    <form class="cn-field" action="/news">
+      {% if selected_date %}<input type="hidden" name="date" value="{{ selected_date }}">
+      {% else %}<input type="hidden" name="period" value="{{ period }}">{% endif %}
+      {% if kind != 'all' %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+      <select aria-label="研究领域" name="field">
+        <option value="">全部领域</option>
+        {% for key, label in fields.items() %}<option value="{{ key }}"{% if field == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="cn-button">查看</button>
+    </form>
+  </div>
+  {% if selected_date or period not in tabs or kind != 'all' or field %}
+  <p class="cn-active">{{ selected_date or periods[period] }} · {{ kinds[kind] }} · {{ fields.get(field, '全部领域') }} · {{ listing.total }} 条　<a href="/news">清除筛选</a></p>
+  {% endif %}
+  <div class="cn-results" role="table" aria-label="数学新闻">
+    <div class="cn-columns" role="row">
+      {% for label in ['标题', '来源', '日期', '相关问题'] %}<span role="columnheader">{{ label }}</span>{% endfor %}
+    </div>
+    <div role="rowgroup" data-news-rows>
+      {% for item in listing['items'] %}
+      <div class="cn-row" role="row">
+        <div role="cell"><a class="cn-title" href="/news/{{ item.slug | urlencode }}{{ detailQuery }}">{{ item.title }}</a></div>
+        <div role="cell">{{ item.sourceName }}{% if item.automatic %}<span class="ac-sr"> · 自动收录预印本</span>{% endif %}</div>
+        <div role="cell">{% if item.archiveDate %}<a href="/news?date={{ item.archiveDate }}&amp;kind={{ kind }}&amp;field={{ field }}" title="查看 {{ item.archiveDate }} 的归档"><time datetime="{{ item.archiveDate }}">{{ item.archiveDate[5:] if item.archiveDate[:4] == today[:4] else item.archiveDate }}</time></a>{% else %}—{% endif %}</div>
+        <div role="cell" class="cn-refs">
+          {% for uid in item.problemUids %}<a href="/problems/{{ uid | urlencode }}">{{ uid }}</a>{% else %}—{% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% if not listing['items'] %}
+  <p class="cn-empty">
+    {% if selected_date or field or kind != 'all' or period not in ('latest', 'all') or request.query_params.get('cursor') %}
+    没有符合条件的新闻。<a href="/news">查看最新新闻</a>
+    {% else %}还没有公开新闻。欢迎<a href="/account/news">投稿</a>，分享数学进展。{% endif %}
+  </p>
+  {% endif %}
+  {% if next_url %}
+  <a class="cn-button cn-more" data-news-more href="{{ next_url }}" rel="next">加载更多</a>
+  <span class="cn-status" data-news-status role="status"></span>
+  {% endif %}
+</article>
+{% endblock %}
