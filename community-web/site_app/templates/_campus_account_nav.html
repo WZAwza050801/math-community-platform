@@ -39,8 +39,9 @@
 <header class="ac-mast" data-private-session-part>
   <a class="ac-brand" href="/"><img src="/static/mathesis-mark.svg" alt="" width="22" height="22">Mathesis</a>
   <button class="ac-mobile" type="button" aria-label="导航" aria-expanded="false" aria-controls="ac-side">{{ icon('menu') }}</button>
-  <form role="search" action="/search" id="ac-search">
-    {{ icon('search') }}<input name="q" type="search" value="{{ query if current_path == '/search' else '' }}" aria-label="搜索新闻、讨论、问题" placeholder="搜索新闻、讨论、问题" required>
+  <form role="search" action="/search" id="ac-search" aria-label="全站搜索">
+    <button type="submit" aria-label="提交全站搜索">{{ icon('search') }}</button>
+    <input name="q" type="search" value="{{ query if current_path == '/search' else '' }}" aria-label="搜索新闻、讨论、问题" placeholder="搜索新闻、讨论、问题" enterkeyhint="search" maxlength="200">
     <input type="hidden" name="scope" value="all">
   </form>
   <button class="ac-mobile" type="button" aria-label="搜索" aria-expanded="false" aria-controls="ac-search">{{ icon('search') }}</button>

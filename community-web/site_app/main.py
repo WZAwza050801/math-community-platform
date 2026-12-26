@@ -845,6 +845,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/search", response_class=HTMLResponse)
     def page_search(request: Request, q: str = "", scope: str = "all", community: str | None = None,
                     kind: str | None = None, cursor: str | None = None):
+        if getattr(request.app.state, 'trial_release_selection', None):
+            from site_app.campus_search import page_context
+
+            with _conn(request) as conn:
+                conn.execute('BEGIN IMMEDIATE')
+                context = page_context(conn, _origin(request), request.query_params,
+                                       include_research=may_read_candidates(conn, request),
+                                       communities=community_index(conn))
+            response = _page(request, 'campus_search.html', context)
+            if context['expired']:
+                response.status_code = 409
+            return response
+
         message = "请输入关键词。" if not q.strip() and "q" in request.query_params else ""
         expired = False
         result = None

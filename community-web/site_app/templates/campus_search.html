@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}搜索 · 数学社区{% endblock %}
+{% block body_class %}campus-search{% endblock %}
+{% block head %}
+{% include "_campus_discussion_assets.html" %}
+<link rel="stylesheet" href="/static/campus-search.css?v=1">
+{% endblock %}
+{% block body %}
+{% set searchPage = true %}
+{% set pageSizes = (10,20) %}
+<div class="ct ct-list cs">
+  <header class="ct-head">
+    <h1>搜索</h1>
+    <p>可以搜问题编号、新闻或讨论标题。</p>
+  </header>
+  <form id="ct-filter" action="/search" method="get" role="search" aria-label="站内搜索">
+    <input type="search" aria-label="搜索" name="q" value="{{ query }}" placeholder="输入问题编号或关键词" maxlength="200" enterkeyhint="search" required{% if message %} aria-describedby="search-error"{% endif %}>
+    <input type="hidden" name="scope" value="{{ scope }}">
+    <input type="hidden" name="sort" value="{{ sort }}">
+    <button type="submit" class="ct-primary">搜索</button>
+  </form>
+  <div class="discussion-controls">
+    <nav class="mode" aria-label="搜索范围">
+      {% for name,label in scopes.items() %}
+      <a href="{{ scopeLinks[name] }}"{% if scope == name %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    {% if scope != 'community' %}
+    <nav class="mode" aria-label="结果排序">
+      {% for name,label in sorts.items() %}
+      <a href="{{ sortLinks[name] }}"{% if sort == name %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <select name="period" form="ct-filter" aria-label="时间范围"{% if query %} data-ct-submit{% endif %}>
+      {% for name,label in periods.items() %}<option value="{{ name }}"{% if period == name %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% endif %}
+  </div>
+  {% if scope == 'discussion' %}
+  <div class="cs-topic">
+    <select name="community" form="ct-filter" aria-label="讨论专题"{% if query %} data-ct-submit{% endif %}>
+      <option value="">全部专题</option>
+      {% for group in communities.groups %}<optgroup label="{{ group.name }}">
+        {% for item in group.communities %}<option value="{{ item.slug }}"{% if community == item.slug %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+      </optgroup>{% endfor %}
+    </select>
+    <select name="kind" form="ct-filter" aria-label="主题类型"{% if query %} data-ct-submit{% endif %}>
+      {% for value,label in [('all','全部类型'),('discussion','交流'),('proof_attempt','证明尝试'),('new_question','新问题'),('unlabeled','未分类')] %}
+      <option value="{{ value }}"{% if kind == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  {% if expired %}
+  <p class="state error">搜索结果已更新，请<a href="{{ refreshHref }}">重新搜索</a>。</p>
+  {% elif message %}
+  <p class="state error" role="alert" id="search-error">{{ message }}</p>
+  {% elif result %}
+    {% if result['items'] %}
+    <ul class="cs-results" aria-label="搜索结果">
+      {% for item in result['items'] %}
+      <li>
+        <a href="{{ item.href }}" data-search-kind="{{ item.kind }}">
+          <div><span class="ct-tag">{{ scopes[item.kind] }}</span><strong>{% if item.kind == 'problem' %}{{ item.id }} {% endif %}{{ item.title }}</strong></div>
+          {% if item.snippet %}<p class="cs-snippet">{{ item.snippet }}</p>{% endif %}
+          <p class="cs-meta">
+            {% if item.kind == 'community' %}专题目录{% elif item.kind == 'problem' %}开放问题 · {{ item.caption }}{% else %}{{ item.caption }}{% endif %}
+            {% if item.date %} · {% if item.kind == 'discussion' %}<time datetime="{{ item.timestamp }}">{{ item.date }}</time>{% else %}{{ '版本入库 ' if item.kind == 'problem' else '' }}{{ item.date }}{% endif %}{% endif %}
+          </p>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="state empty">{% if nextHref %}本页内容已不可见，可继续查看下一页。{% elif pageLinks %}本页已没有可见内容。 <a href="{{ refreshHref }}">重新搜索</a>{% else %}没有找到与「{{ query }}」对应的内容。{% if scope != 'all' or period != 'all' %} <a href="/search?q={{ query | urlencode }}">搜索全部内容</a>{% endif %}{% endif %}</p>
+    {% endif %}
+    {% if result['items'] or pageLinks %}{% include "_campus_topic_pager.html" %}{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

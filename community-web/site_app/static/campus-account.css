@@ -44,6 +44,8 @@
   position: absolute; left: 28%; width: min(52%,520px); background: var(--panel);
   border: 1px solid var(--field); border-radius: 4px; padding: 0 9px;
 }
+#ac-search button { padding: 0; min-height: 30px; border: 0; background: none; color: inherit; }
+#ac-search button:hover { color: var(--accent); }
 #ac-search input { min-width: 0; flex: 1; background: none; color: var(--ink); font: inherit; border: 0; height: 30px; }
 .ac-layout .ac-mast .ac-mobile, .ac-anon { display: none; }
 .ac-layout :is(.ac-mast, #ac-side) svg { flex-shrink: 0; }

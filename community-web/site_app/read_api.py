@@ -559,6 +559,9 @@ def search(
     community: str | None = None,
     kind: str | None = None,
     include_research: bool = True,
+    sort: str = 'relevance',
+    period: str = 'all',
+    page_links: dict | None = None,
 ) -> dict:
     if scope not in {"all", "problem", "news", "discussion", "community"}:
         raise ApiError(422, "invalid_field", "搜索范围无效。", {"scope": "选择问题、讨论、新闻或全部。"})
@@ -580,7 +583,10 @@ def search(
         communities = conn.execute("SELECT * FROM communities WHERE visibility='public' ORDER BY name, slug").fetchall()
         matches = [row for row in communities if normalized in normalize_query(row['name'] + ' ' + row['slug'])]
         keys = [row['slug'] for row in matches]
-        chosen, next_cursor = _page(conn, f'search:community:{normalized}', keys, cursor, limit)
+        signature = f'search:community:{normalized}'
+        if page_links is not None:
+            signature = f'campus:{limit}:{signature}'
+        chosen, next_cursor = _page(conn, signature, keys, cursor, limit, page_links=page_links)
         by_slug = {row['slug']: row for row in matches}
         items = [{'kind': 'community', 'id': slug, 'title': by_slug[slug]['name'],
                   'snippet': by_slug[slug]['description'], 'publicUrl': f'{origin}/communities/{slug}'}
@@ -625,35 +631,51 @@ def search(
         for row in rows:
             if row not in matched and normalized == row["normalized_title"]:
                 matched.append(row)
+    if page_links is not None:
+        # Trial identifiers are not included in the full-text index.
+        found_keys = {row['doc_key'] for row in matched}
+        matched.extend(row for row in rows if row['kind'] == 'problem' and row['doc_key'] not in found_keys
+                       and (normalized in row['entity_id'].casefold() or _exact_id(conn, row, normalized)))
+    openings = {}
     # Old indexes may contain text which has since become reply-restricted.
     # Recheck discussion matches against the current public projection.
     def current_public_match(row):
         if row['kind'] != 'discussion':
             return True
         current = conn.execute(
-            "SELECT t.title,p.source_markdown FROM topics t JOIN communities c ON c.id=t.community_id LEFT JOIN posts p "
+            "SELECT t.title,t.published_at,c.name AS community_name,p.source_markdown,p.anonymous,u.nickname "
+            "FROM topics t JOIN communities c ON c.id=t.community_id LEFT JOIN posts p "
             "ON p.topic_id=t.id AND p.post_number=1 AND p.state='published' "
+            "LEFT JOIN users u ON u.forum_user_id=p.author_id "
             "WHERE t.id=? AND t.state='published' AND t.visibility='public' AND c.visibility='public'",
             (row['entity_id'],),
         ).fetchone()
         if current is None:
             return False
-        text = normalize_query(current['title'] + ' ' + visible_post_source(
-            conn, current['source_markdown'] or '', False, int(row['entity_id']), 1))
+        opening = visible_post_source(conn, current['source_markdown'] or '', False, int(row['entity_id']), 1)
+        if page_links is not None:
+            openings[row['doc_key']] = (current, opening)
+        text = normalize_query(current['title'] + ' ' + opening)
         return bool(normalized and normalized in text)
 
     matched = [row for row in matched if current_public_match(row)]
-    matched.sort(key=lambda row: row["entity_id"])
-    matched.sort(key=lambda row: row["published_at"], reverse=True)
-    matched.sort(key=lambda row: _search_rank(conn, row, normalized))
-    matched.sort(key=lambda row: KIND_ORDER[row["kind"]])
+    if page_links is not None:
+        from site_app.campus_search import order_results
+        matched, metadata = order_results(conn, matched, openings, normalized, sort, period)
+    else:
+        matched.sort(key=lambda row: row["entity_id"])
+        matched.sort(key=lambda row: row["published_at"], reverse=True)
+        matched.sort(key=lambda row: _search_rank(conn, row, normalized))
+        matched.sort(key=lambda row: KIND_ORDER[row["kind"]])
     keys = [row["doc_key"] for row in matched]
     signature = f"search:{scope}:{normalized}"
     if not include_research:
         signature += ':public'
     if community or kind:
         signature += f':community:{community or ""}:kind:{kind or ""}'
-    chosen, next_cursor = _page(conn, signature, keys, cursor, limit)
+    if page_links is not None:
+        signature = f'campus:{sort}:{period}:{limit}:{signature}'
+    chosen, next_cursor = _page(conn, signature, keys, cursor, limit, page_links=page_links)
     by_key = {row["doc_key"]: row for row in matched}
     items = []
     for key in chosen:
@@ -662,6 +684,8 @@ def search(
             continue
         item = _search_hit(conn, origin, row)
         if item is not None:
+            if page_links is not None:
+                item.update(metadata[key])
             items.append(item)
     return {"items": items, "nextCursor": next_cursor, "query": stripped, "scope": scope}
 
