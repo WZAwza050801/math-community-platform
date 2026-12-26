@@ -1,0 +1,77 @@
+/* P49 private notebook in the account shell. */
+body.campus-notes { --channel: #38a68c; --accent: #087b65; --tint: #e9f8f4; --nb-link: #1e63cc; --nb-wash: #f0f6ff; --nb-fill: #f7f7f9; }
+[data-color-scheme=dark] body.campus-notes { --accent: #7bdfc1; --tint: #173d37; --nb-link: #9bc5ff; --nb-wash: #213450; --nb-fill: #222733; }
+.nb header .pp-primary:hover { color: var(--panel); }
+.nb-controls { display: flex; align-items: center; gap: 14px; font-size: 14px; }
+.nb .nb-sheet button[data-edit] { padding: 0; }
+.nb-layout { display: grid; grid-template-columns: minmax(212px, 26.65%) minmax(0,1fr); gap: 16px; align-items: start; }
+.nb-layout :is(a,button) { color: var(--nb-link); }
+.nb-layout :is(section,nav,form,div) { min-width: 0; }
+.nb-layout :is(#notebook,#notelist) { scroll-margin-top: 72px; }
+.nb .nb-layout > section { padding: 20px 22px; }
+.nb .nb-list input, .nb .nb-sheet :is(select,input[type=text],textarea) {
+  width: 100%; max-width: 100%; font-size: 15px; border: 1px solid var(--field); border-radius: 4px;
+  background: var(--panel); color: var(--ink); padding: 8px 12px;
+}
+.nb-list nav { margin-top: 16px; max-height: 65vh; overflow-y: auto; }
+.nb-list nav a { display: grid; gap: 6px; padding: 15px 2px; color: var(--ink); border-bottom: 1px solid var(--line); }
+.nb-list nav a:last-child { border-bottom: 0; }
+.nb-list nav a[aria-current] { padding-inline: 16px; background: var(--nb-wash); border: 0; border-radius: 5px; }
+.nb-list nav a:focus-visible { outline-offset: -2px; }
+.nb-list strong { font-size: 15px; font-weight: 600; }
+.nb-list span, .nb-list p, .nb-status, .nb .nb-edit p, .nb-settings, .nb-foot { font-size: 13px; color: var(--muted); }
+.nb-privacy { background: var(--tint); color: var(--accent); border-radius: 4px; font-size: 12px; padding: 2px 9px; }
+.nb-sheet h2 { margin: 16px 0; }
+.nb-link { display: block; margin-bottom: 18px; font-size: 14px; }
+.nb-sheet label { display: block; font-size: 14px; margin-top: 14px; }
+.nb-sheet :is(input,select) { display: block; margin-top: 4px; }
+.nb-sheet textarea { resize: vertical; line-height: 1.8; font-family: inherit; }
+.nb-sheet button:not(.pp-button) { cursor: pointer; border: 0; background: none; font: inherit; padding: 4px 0; }
+.nb-sheet button:hover { text-decoration: underline; }
+.nb-tools {
+  display: flex; flex-wrap: wrap; align-items: center; padding: 5px;
+  border: 1px solid var(--line); border-radius: 5px; background: var(--nb-fill); margin: 18px 0;
+}
+.nb-tools button[data-format] { color: var(--ink); min-height: 36px; padding: 4px 12px; font: 16px/1.4 Georgia,serif; }
+.nb-tools button:hover { text-decoration: none; background: var(--nb-wash); }
+.nb-tools button[data-format=bold] { font-weight: bold; }
+.nb-tools button[data-format=italic] { font-style: italic; }
+.nb-tools [data-format=formula] { border-left: 1px solid var(--field); }
+.nb-preview { font-size: 16px; line-height: 1.9; }
+.nb-preview :is(h1,h2,h3,h4,h5,h6) { font-weight: 600; font-size: 19px; line-height: 1.6; margin: 20px 0 10px; }
+.nb-preview p { margin: 10px 0; font-size: inherit; line-height: inherit; }
+.nb-preview blockquote { margin: 16px 0; padding: 10px 16px; border-left: 3px solid #6996ea; background: var(--nb-wash); }
+.nb-preview blockquote p { margin: 0; }
+.nb-preview :is(ul,ol) { margin: 10px 0; padding-left: 22px; }
+.nb-preview .nb-task { list-style: none; margin-left: -22px; }
+.nb-preview :is(div.formula-scroll,pre), .nb-conflict pre { background: var(--nb-fill); border-radius: 4px; padding: 14px; margin: 14px 0; }
+.nb-preview :is(.formula-scroll,pre,table) { max-width: 100%; overflow: auto; }
+.nb-preview table { display: block; }
+.nb-preview .formula-inline { display: inline-block; vertical-align: middle; }
+.nb-preview .formula-source-toggle, .nb-preview .formula-scroll > .meta { display: none; }
+.nb-edit .pp-actions { margin-top: 16px; }
+.nb-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--line); }
+.nb-foot span { margin-right: auto; }
+.nb-settings { margin-top: 8px; }
+.nb-settings summary { cursor: pointer; }
+.nb-settings form > * { margin-top: 10px; }
+.nb-conflict pre { color: var(--ink); white-space: pre-wrap; }
+.nb-sheet [role=alert], .nb-sheet [value=delete], .nb-status[data-warning] { color: var(--stop); }
+.nb-back { display: none; }
+@media (max-width: 760px), (min-width: 901px) and (max-width: 1030px) {
+  .nb-layout { grid-template-columns: minmax(0,1fr); }
+  .nb .nb-layout > section { padding: 19px 16px; }
+  .nb-list nav { max-height: 440px; }
+  .nb-back { display: inline-block; font-size: 13px; margin-top: 14px; }
+  .nb .nb-list input, .nb .nb-sheet :is(select,input[type=text],textarea) { font-size: 16px; }
+}
+@media (max-width: 480px) {
+  .nb header { padding: 18px 16px; gap: 6px; }
+  .nb header .pp-primary { padding: 5px 10px; }
+  .nb-tools button[data-format] { padding-inline: 2px; flex-basis: 16%; }
+  .nb-tools button[data-format=formula] { flex-basis: 30%; }
+  .nb-tools button:nth-child(n+6) { flex-basis: 22%; }
+}
+@media (max-width: 365px) {
+  .nb h1 em { display: none; }
+}

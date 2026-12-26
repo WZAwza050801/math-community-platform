@@ -29,6 +29,7 @@
       <span class="op-badge">{{ first.branch_zh or first.name_zh or first.code }}</span>{% endif %}
       <span>第 {{ edition.version }} 版{% if catalogInfo.date %} · 更新于 {{ catalogInfo.date }}{% endif %}</span>
       <a href="/problems/{{ item.problemUid | urlencode }}/correction?version={{ edition.version }}">报告题目错误</a>
+      <a href="/account/notes?uid={{ item.problemUid | urlencode }}">添加笔记</a>
     </div>
   </header>
   <div class="op-layout">
