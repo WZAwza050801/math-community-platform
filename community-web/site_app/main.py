@@ -553,13 +553,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 if matches:
                     groups.append({'name': group['name'], 'communities': matches})
             index = {'groups': groups}
-        return _page(request, "communities.html", {"index": index, 'directoryQuery': q})
+        template = 'campus_communities.html' if getattr(request.app.state, 'trial_release_selection', None) else 'communities.html'
+        return _page(request, template, {"index": index, 'directoryQuery': q})
 
     @app.get("/communities/{slug}", response_class=HTMLResponse)
     def page_community(slug: str, request: Request, sort: str = "activity", kind: str = 'all', cursor: str | None = None,
                        researchContributionKind: str = 'all'):
         from site_app.research_contributions import RESEARCH_CONTRIBUTIONS
         from site_app.writes import _optional_user
+
+        if getattr(request.app.state, 'trial_release_selection', None):
+            from site_app.campus_communities import community_context
+
+            with _conn(request) as conn:
+                # Pin the member, moderation state and any pagination snapshot to one transaction.
+                conn.execute('BEGIN IMMEDIATE')
+                context = community_context(conn, _optional_user(conn, request), slug,
+                                            sort=sort, kind=kind, contribution=researchContributionKind,
+                                            cursor=cursor, status=request.query_params.get('status', 'all'),
+                                            size=request.query_params.get('size', '10'))
+            response = _page(request, 'campus_community.html', context)
+            if context['expired']:
+                response.status_code = 409
+            return response
 
         selected_kind = None if kind == 'all' else kind
         expired = False

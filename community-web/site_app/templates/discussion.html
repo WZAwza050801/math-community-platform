@@ -242,7 +242,7 @@
           {% if viewer %}
           <details class="floor-disclosure floor-safety">
             <summary>举报或屏蔽</summary>
-            <div class="floor-disclosure-body">
+            <div class="floor-disclosure-body"{% if campusUI %} id="safety-{{ post.postNumber }}"{% endif %}>
               {% if reportCsrfSupported | default(false) and reportCsrf | default('') %}
               <form class="stack floor-report-form" method="post" action="/discussions/{{ item.topic.id }}/report">
                 <input type="hidden" name="reportCsrf" value="{{ reportCsrf }}">

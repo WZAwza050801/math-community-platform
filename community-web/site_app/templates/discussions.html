@@ -84,19 +84,7 @@
       {% set stamp = topic.lastPublicActivityAt or topic.publishedAt %}
       {% if stamp %}<time datetime="{{ stamp }}" title="{{ stamp }}">{{ stamp[:10] }}</time>{% else %}<span>时间待核对</span>{% endif %}
       {% if view == 'card' and topic.thumbnail is defined %}<img class="discussion-thumbnail" src="{{ topic.thumbnail.thumbnailPath }}" alt="图片暂不可用" loading="lazy" decoding="async">{% endif %}
-      <div class="ct-tools">
-        <button type="button" data-ct-copy aria-label="复制讨论链接" title="复制讨论链接" hidden>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13 11V4H4v9h7"/><rect x="11" y="11" width="9" height="9"/></svg>
-        </button>
-        <span role="status"></span>
-        <details class="ct-menu"><summary aria-label="讨论操作">···</summary>
-          <div>
-            <a href="/discussions/{{ topic.id }}?window=1&amp;order=newest">查看最新楼层</a>
-            <a href="/discussions/{{ topic.id }}">阅读全文</a>
-            <a href="/discussions?sort={{ sort }}&amp;community={{ topic.communitySlug | urlencode }}&amp;view={{ view }}&amp;size={{ pageSize }}{% if media %}&amp;media=1{% endif %}">同专题讨论</a>
-          </div>
-        </details>
-      </div>
+      {% include "_campus_topic_actions.html" %}
     </div>
     {% else %}
     <div class="topic-row">
@@ -113,23 +101,7 @@
   </div>
   {% endif %}
   {% if campusUI %}
-  <div class="ct-bottom">
-    <label class="ac-sr" for="ct-size">每页主题数</label>
-    <select id="ct-size" name="size" form="ct-filter">
-      {% for number in (10,20,50) %}<option value="{{ number }}"{% if number == pageSize %} selected{% endif %}>{{ number }} 条/页</option>{% endfor %}
-    </select>
-    <noscript><button form="ct-filter">应用</button></noscript>
-    {% if pageLinks %}
-    <nav aria-label="讨论分页">
-      {% if pageLinks.previous %}<a href="{{ pageLinks.previous }}" aria-label="上一页" rel="prev">‹</a>{% endif %}
-      {% for number, href in pageLinks.pages %}
-      {% if not loop.first and number - loop.previtem[0] > 1 %}<span>…</span>{% endif %}
-      <a href="{{ href }}"{% if number == pageLinks.current %} aria-current="page"{% endif %}>{{ number }}</a>
-      {% endfor %}
-      {% if nextHref %}<a href="{{ nextHref }}" aria-label="下一页" rel="next" data-discussions-next>›</a>{% endif %}
-    </nav>
-    {% endif %}
-  </div>
+  {% include "_campus_topic_pager.html" %}
   {% else %}
   {% if nextHref %}<p><a href="{{ nextHref }}" data-discussions-next data-list-more>下一页</a> <span role="status" aria-live="polite" data-list-status></span></p><script defer src="/static/list-more.js?v=l184-bd"></script>{% elif listing['items'] %}<p class="meta">没有更多了。</p>{% endif %}
   </div>

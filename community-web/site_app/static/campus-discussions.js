@@ -2,8 +2,9 @@
   const root = document.querySelector('.ct');
   if (!root) return;
 
-  const size = root.querySelector('#ct-size');
-  if (size) size.addEventListener('change', () => size.form.requestSubmit());
+  for (const control of root.querySelectorAll('#ct-size, [data-ct-submit]')) {
+    control.addEventListener('change', () => control.form.requestSubmit());
+  }
 
   // Keep inline notation readable. Tap or tab to a rendered formula for source and copy controls.
   document.addEventListener('DOMContentLoaded', () => {

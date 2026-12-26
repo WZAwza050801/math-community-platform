@@ -1,0 +1,53 @@
+/* P10 directory and P11 topic list use the campus discussion channel. */
+.cc .ct-head p { max-width: 64ch; font-size: 15px; line-height: 1.75; }
+.cc .ct-head { margin-bottom: 20px; }
+.cc .cc-count, .cc .cc-actions { grid-area: 1 / 2; }
+.cc-count {
+  padding: 0 7px; border-radius: 4px; font-size: 12px; line-height: 20px;
+  background: color-mix(in srgb,var(--ink) 13%,transparent); color: var(--ink);
+}
+.cc-cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,200px),1fr)); gap: 12px; }
+.cc .cc-card {
+  display: flex; flex-direction: column; align-items: start; padding: 16px;
+  font-size: 13px; line-height: 1.6; color: var(--muted); background: var(--panel);
+  border-radius: 8px; text-decoration: none;
+}
+.cc .cc-card:is(:hover,:focus-visible) { background: var(--soft); }
+.cc .cc-card h2 { color: inherit; font-size: 13px; line-height: 1.6; font-weight: 600; margin-bottom: 8px; }
+.cc .cc-card:is(:hover,:focus-visible) h2 { color: var(--accent); }
+.cc-card p { flex: 1; }
+.cc-card > span { margin-top: 10px; }
+.cc-card strong { font: 400 20px/1.1 "Instrument Serif",serif; color: var(--ink); }
+.cc-directory, .cc-actions, .cc-filter > div {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+}
+.cc-directory, .cc-group > summary, .cc-filter { color: var(--muted); font-size: 13px; }
+.cc-directory { margin: 24px 0 16px; justify-content: space-between; }
+.cc-directory p { border-left: 2px solid var(--field); padding: 2px 0 2px 14px; }
+.cc-directory input { width: 158px; }
+.cc-group + .cc-group { margin-top: 18px; }
+.cc-group > summary, .cc-filter > summary { width: fit-content; }
+.cc .discussion-controls { justify-content: space-between; margin: 0 0 10px; }
+.cc .discussion-controls #ct-filter { flex: 0 1 auto; }
+.cc .discussion-controls select { font-size: 13px; }
+.cc-filter { margin-bottom: 10px; }
+.cc-filter > div { margin: 10px 0 16px; }
+.cc-filter p { flex-basis: 100%; }
+.cc-subject { min-width: 0; padding-right: 14px; }
+.cc-subject .ct-tag { display: inline-block; vertical-align: 1px; margin-block: 2px; }
+.cc-subject .cc-amber { border-left: 3px solid #c88612; }
+.cc-subject .cc-teal { border-left: 3px solid #178781; }
+.cc-subject .cc-indigo { border-left: 3px solid #7578c8; }
+.cc .ct-tools > a { white-space: nowrap; }
+@media (min-width: 1111px) {
+  .cc .ct-row { grid-template-columns: minmax(0,1fr) 15% 15% 20% 76px; }
+}
+@media (max-width: 680px), (min-width: 901px) and (max-width: 1020px) {
+  .cc .ct-row:not(.ct-columns) { grid-template-columns: minmax(0,1fr); }
+  .cc .ct-head { grid-template-columns: minmax(0,1fr); }
+  .cc .ct-head > :is(.cc-count,.cc-actions) { grid-area: auto; justify-self: start; margin-top: 4px; }
+  .cc-actions { flex-direction: row-reverse; justify-content: flex-end; }
+  .cc .ct-tools { grid-area: auto; }
+  .cc .discussion-controls { gap: 6px; }
+  .cc-directory { margin-bottom: 0; }
+}

@@ -1,0 +1,17 @@
+<div class="ct-bottom">
+  <label class="ac-sr" for="ct-size">每页主题数</label>
+  <select id="ct-size" name="size" form="ct-filter">
+    {% for number in pageSizes | default((10,20,50)) %}<option value="{{ number }}"{% if number == pageSize %} selected{% endif %}>{{ number }} 条/页</option>{% endfor %}
+  </select>
+  <noscript><button form="ct-filter">应用</button></noscript>
+  {% if pageLinks %}
+  <nav aria-label="讨论分页">
+    {% if pageLinks.previous %}<a href="{{ pageLinks.previous }}" aria-label="上一页" rel="prev">‹</a>{% endif %}
+    {% for number, href in pageLinks.pages %}
+    {% if not loop.first and number - loop.previtem[0] > 1 %}<span>…</span>{% endif %}
+    <a href="{{ href }}"{% if number == pageLinks.current %} aria-current="page"{% endif %}>{{ number }}</a>
+    {% endfor %}
+    {% if nextHref %}<a href="{{ nextHref }}" aria-label="下一页" rel="next" {% if communityPage | default(false) %}data-community-next{% else %}data-discussions-next{% endif %}>›</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
