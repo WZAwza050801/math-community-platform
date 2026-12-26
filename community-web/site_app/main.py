@@ -588,8 +588,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/discussions", response_class=HTMLResponse)
     def page_discussions(request: Request, sort: str = "new", community: str | None = None, cursor: str | None = None,
-                         view: str = 'list', media: int = 0):
-        if view not in {'list', 'card'} or media not in (0, 1):
+                         view: str = 'list', media: int = 0, size: int | None = None):
+        campus = bool(getattr(request.app.state, 'trial_release_selection', None))
+        limit = (10 if size is None else size) if campus else 20
+        page_links = {}
+        if view not in {'list', 'card'} or media not in (0, 1) or limit not in (10, 20, 50):
             raise ApiError(422, 'invalid_field', '讨论列表视图或筛选无效。')
         community = community or None
         expired = False
@@ -598,17 +601,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 # The cursor may be saved in this transaction, so reserve the writer before reading.
                 conn.execute('BEGIN IMMEDIATE')
             try:
-                listing = discussion_list(conn, _origin(request), sort=sort, community=community, cursor=cursor, limit=20,
-                                          forum_ok=_forum_ok(request), media_only=bool(media), include_thumbnails=view == 'card')
+                listing = discussion_list(conn, _origin(request), sort=sort, community=community, cursor=cursor, limit=limit,
+                                          forum_ok=_forum_ok(request), media_only=bool(media), include_thumbnails=view == 'card',
+                                          page_links=page_links if campus else None)
             except ApiError as exc:
                 if exc.code != 'snapshot_expired':
                     raise
                 expired = True
                 listing = {'items': [], 'nextCursor': None, 'topicsState': 'expired'}
             communities = community_index(conn)
+            if campus:
+                totals = _floor_totals(conn, [topic['id'] for topic in listing['items']])
+                for topic in listing['items']:
+                    topic['floorCount'] = totals.get(topic['id'], 0)
         params = {'sort': sort, **({'community': community} if community else {}),
                   **({'media': '1'} if media else {}), 'view': view}
-        next_href = '/discussions?' + urlencode({**params, 'cursor': listing['nextCursor']}) if listing['nextCursor'] else None
+        if campus and limit != 10:
+            params['size'] = limit
+
+        def page_href(token):
+            return '/discussions?' + urlencode({**params, 'cursor': token}) if token else None
+
+        next_href = page_href(listing['nextCursor'])
+        if page_links:
+            page_links['previous'] = page_href(page_links['previous'])
+            page_links['pages'] = [(number, page_href(token)) for number, token in page_links['pages']]
         refresh_href = '/discussions?' + urlencode(params)
         view_params = {**params, **({'cursor': cursor} if cursor else {})}
         list_href = '/discussions?' + urlencode({**view_params, 'view': 'list'})
@@ -617,6 +634,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         activity_href = '/discussions?' + urlencode({**params, 'sort': 'activity'})
         response = _page(request, "discussions.html", {"listing": listing, "sort": sort, 'community': community,
                                                         'communities': communities, 'nextHref': next_href,
+                                                        'pageLinks': page_links, 'pageSize': limit,
                                                         'refreshHref': refresh_href, 'view': view, 'media': bool(media),
                                                         'listHref': list_href, 'cardHref': card_href,
                                                         'newestHref': newest_href, 'activityHref': activity_href})
@@ -647,18 +665,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             conn.execute('BEGIN')
             user = _optional_user(conn, request)
             include_research = may_read_candidates(conn, request)
+            campus = bool(getattr(request.app.state, 'trial_release_selection', None))
+            view_check = request.headers.get('X-Discussion-View-Check') == '1'
+            floor_pages = []
             if window or postNumber is not None or after is not None or before is not None or order != 'oldest' or author != 'all':
                 item = discussion_window(conn, _origin(request), topic_id, post_number=postNumber, after=after,
                                          before=before, order=order, author=author, forum_ok=_forum_ok(request), viewer=user,
-                                         include_research=include_research)
+                                         include_research=include_research,
+                                         page_links=floor_pages if campus and not view_check else None)
             else:
                 item = discussion_detail(conn, _origin(request), topic_id, post_number=None, forum_ok=_forum_ok(request),
                                          viewer=user, include_research=include_research)
-            if request.headers.get('X-Discussion-View-Check') == '1':
+            if view_check:
                 active_user = user if user is not None and not user['closed'] else None
                 return JSONResponse({'signature': _discussion_view_signature(item, user),
                                      'viewer': active_user['handle'] if active_user else None},
                                     headers={'Cache-Control': 'private, no-store', 'Vary': 'X-Discussion-View-Check'})
+            floor_count = _floor_totals(conn, [topic_id]).get(topic_id, 0) if campus else None
             guard_required = (_discussion_needs_guard(item, user) or
                               (research_guard_enabled(request) and bool(item.get('problemUids')) and user is not None))
             guard_signature = _discussion_view_signature(item, user) if guard_required else ''
@@ -729,7 +752,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                                         'bookmarkAvailable': True, 'bookmarkState': bookmark_state, 'replyLocked': reply_locked,
                                                         'recommendations': recommendations, 'nextRecommendHref': next_recommend_href,
                                                         'hotReplies': hotReplies,
-                                                        'guardSignature': guard_signature,
+                                                        'guardSignature': guard_signature, 'floorCount': floor_count,
+                                                        'floorPages': floor_pages,
                                                         'guardViewer': user['handle'] if guard_signature else '',
                                                         'moderationVersion': current_topic['version'],
                                                         'moderationCsrf': user['csrf'] if user is not None else '',
@@ -858,6 +882,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     from site_app.contact import install as install_contact
     install_contact(app)
     return app
+
+
+def _floor_totals(conn, topic_ids):
+    if not topic_ids:
+        return {}
+    placeholders = ','.join('?' for _ in topic_ids)
+    return dict(conn.execute(f"""SELECT p.topic_id, count(*) FROM posts p
+        JOIN users u ON u.forum_user_id=p.author_id
+        WHERE p.state='published' AND p.topic_id IN ({placeholders}) GROUP BY p.topic_id""", topic_ids))
 
 
 def _visible_floor(conn, topic_id: int, post_number: int) -> bool:

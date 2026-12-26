@@ -262,6 +262,7 @@ def discussion_list(
     forum_ok: bool,
     media_only: bool = False,
     include_thumbnails: bool = False,
+    page_links: dict | None = None,
 ) -> dict:
     if not forum_ok:
         return {"items": [], "nextCursor": None, "topicsState": "unavailable", "sort": sort}
@@ -280,7 +281,7 @@ def discussion_list(
     topics = _sort_topics(topics, sort)
     keys = [f"discussion:{topic['id']}" for topic in topics]
     signature = f"discussions:{community or ''}:{sort}" + (':media:1' if media_only else '')
-    chosen, next_cursor = _page(conn, signature, keys, cursor, limit)
+    chosen, next_cursor = _page(conn, signature, keys, cursor, limit, page_links=page_links)
     by_id = {topic["id"]: topic for topic in topics}
     chosen_ids = [int(key.split(':', 1)[1]) for key in chosen]
     current = {}
@@ -845,7 +846,12 @@ def _search_hit(conn: sqlite3.Connection, origin: str, row: sqlite3.Row) -> dict
     }
 
 
-def _page(conn, signature: str, ordered_ids: list[str], cursor: str | None, limit: int) -> tuple[list[str], str | None]:
+def page_indexes(current: int, last: int) -> list[int]:
+    return sorted({0, last, *range(max(0, current - 2), min(last, current + 2) + 1)})
+
+
+def _page(conn, signature: str, ordered_ids: list[str], cursor: str | None, limit: int,
+          *, page_links: dict | None = None) -> tuple[list[str], str | None]:
     limit = _limit(limit)
     digest = hashlib.sha256((signature + json.dumps(ordered_ids, ensure_ascii=False)).encode()).hexdigest()[:24]
     if cursor:
@@ -876,11 +882,19 @@ def _page(conn, signature: str, ordered_ids: list[str], cursor: str | None, limi
         offset = 0
     chosen = ids[offset:offset + limit]
     next_offset = offset + len(chosen)
-    next_cursor = None
-    if next_offset < len(ids):
-        raw = json.dumps({"snapshot": digest if not cursor else payload["snapshot"], "offset": next_offset, "signature": signature})
-        next_cursor = base64.urlsafe_b64encode(raw.encode()).decode()
-    return chosen, next_cursor
+
+    def cursor_at(start):
+        raw = json.dumps({"snapshot": digest if not cursor else payload["snapshot"], "offset": start, "signature": signature})
+        return base64.urlsafe_b64encode(raw.encode()).decode()
+
+    if page_links is not None and len(ids) > limit:
+        # Keep numbered links on this snapshot, even when returning to its first page.
+        last = (len(ids) - 1) // limit
+        current = min(offset // limit, last)
+        indexes = page_indexes(current, last)
+        page_links.update(current=current + 1, previous=cursor_at((current - 1) * limit) if current else None,
+                          pages=[(i + 1, cursor_at(i * limit)) for i in indexes])
+    return chosen, cursor_at(next_offset) if next_offset < len(ids) else None
 
 
 def _limit(limit: int) -> int:

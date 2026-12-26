@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% block title %}最新讨论 · 数学社区{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/discussion-list.css?v=l184-card">{% endblock %}
-{% block body_class %}read-page read-discussions{% endblock %}
+{% block head %}
+{% if campusUI %}{% include "_campus_discussion_assets.html" %}
+{% else %}<link rel="stylesheet" href="/static/discussion-list.css?v=l184-card">{% endif %}
+{% endblock %}
+{% block body_class %}{% if not campusUI %}read-page {% endif %}read-discussions{% endblock %}
 {% block body %}
 {% set view = view | default('list') %}
 {% set media = media | default(false) %}
@@ -13,6 +16,23 @@
 {% set activityHref = activityHref | default('/discussions?sort=activity') %}
 {% set listHref = listHref | default('/discussions?view=list') %}
 {% set cardHref = cardHref | default('/discussions?view=card') %}
+{% if campusUI %}
+{% set choices = communities.groups | map(attribute='communities') | sum(start=[]) %}
+{% set destination = community or (choices[0].slug if choices | length == 1 else none) %}
+<div class="ct ct-list">
+  <nav class="ct-crumb" aria-label="面包屑"><a href="/">首页</a> / 最新讨论</nav>
+  <header class="ct-head">
+    <h1>讨论</h1>
+    <p>全站公开讨论。楼层可以引用、赞同和更正。</p>
+    {% if destination %}
+    <a class="ct-primary" href="/communities/{{ destination | urlencode }}/compose">发表主题</a>
+    {% elif choices %}
+    <details class="ct-menu"><summary class="ct-primary">发表主题</summary><div>
+      {% for choice in choices %}<a href="/communities/{{ choice.slug | urlencode }}/compose">{{ choice.name }}</a>{% endfor %}
+    </div></details>
+    {% endif %}
+  </header>
+{% else %}
 <div class="wrap reading">
   <p class="crumb"><a href="/">首页</a> / 最新讨论</p>
   <header class="read-head">
@@ -21,15 +41,16 @@
   </header>
   <div class="read-columns">
   <div class="read-content">
+  {% endif %}
   <div class="discussion-controls">
   <nav class="mode" aria-label="讨论排序">
     <a href="{{ newestHref }}" {% if sort == "new" %}aria-current="page"{% endif %}>最新</a>
     <a href="{{ activityHref }}" {% if sort == "activity" %}aria-current="page"{% endif %}>最近活动</a>
   </nav>
-  <form method="get" action="/discussions">
+  <form method="get" action="/discussions"{% if campusUI %} id="ct-filter"{% endif %}>
     <input type="hidden" name="sort" value="{{ sort }}">
     <input type="hidden" name="view" value="{{ view }}">
-    <label>专题 <select name="community">
+    <label>{% if campusUI %}<span class="ac-sr">专题</span>{% else %}专题 {% endif %}<select name="community">
       <option value="">全部专题</option>
       {% for group in communities.groups %}<optgroup label="{{ group.name }}">
         {% for item in group.communities %}<option value="{{ item.slug }}" {% if community == item.slug %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
@@ -48,10 +69,36 @@
   {% elif listing.topicsState != "ok" %}
   <p class="state error">讨论暂时不能核对。<a href="">重试</a></p>
   {% elif not listing["items"] %}
-  <p class="state empty">{% if nextHref %}本段内容已不可见，可以继续查看下一页。{% else %}没有公开讨论。{% endif %}</p>
+  <p class="state empty">{% if nextHref %}本段内容已不可见，可以继续查看下一页。{% elif campusUI and (media or community) %}没有符合筛选条件的讨论。 <a href="/discussions">查看全部讨论</a>{% elif campusUI %}还没有公开讨论。{% if choices %}点击“发表主题”开始第一场讨论。{% endif %}{% else %}没有公开讨论。{% endif %}</p>
   {% else %}
-  <div class="topic-table {% if view == 'card' %}is-card{% endif %}" data-list-content>
+  <div class="{{ 'ct-table' if campusUI else 'topic-table' }} {% if view == 'card' %}is-card{% endif %}" data-list-content>
+    {% if campusUI and view == 'list' %}
+    <div class="ct-row ct-columns" aria-hidden="true"><span>主题</span><span>专题</span><span>楼层</span><span>最近活动</span></div>
+    {% endif %}
     {% for topic in listing["items"] %}
+    {% if campusUI %}
+    <div class="ct-row">
+      <a class="ct-title" href="/discussions/{{ topic.id }}?window=1">{{ topic.title }}</a>
+      <a class="ct-community" href="/communities/{{ topic.communitySlug | urlencode }}">{{ topic.communityName }}</a>
+      <span>{{ topic.floorCount }}<span class="ct-unit"> 楼</span></span>
+      {% set stamp = topic.lastPublicActivityAt or topic.publishedAt %}
+      {% if stamp %}<time datetime="{{ stamp }}" title="{{ stamp }}">{{ stamp[:10] }}</time>{% else %}<span>时间待核对</span>{% endif %}
+      {% if view == 'card' and topic.thumbnail is defined %}<img class="discussion-thumbnail" src="{{ topic.thumbnail.thumbnailPath }}" alt="图片暂不可用" loading="lazy" decoding="async">{% endif %}
+      <div class="ct-tools">
+        <button type="button" data-ct-copy aria-label="复制讨论链接" title="复制讨论链接" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13 11V4H4v9h7"/><rect x="11" y="11" width="9" height="9"/></svg>
+        </button>
+        <span role="status"></span>
+        <details class="ct-menu"><summary aria-label="讨论操作">···</summary>
+          <div>
+            <a href="/discussions/{{ topic.id }}?window=1&amp;order=newest">查看最新楼层</a>
+            <a href="/discussions/{{ topic.id }}">阅读全文</a>
+            <a href="/discussions?sort={{ sort }}&amp;community={{ topic.communitySlug | urlencode }}&amp;view={{ view }}&amp;size={{ pageSize }}{% if media %}&amp;media=1{% endif %}">同专题讨论</a>
+          </div>
+        </details>
+      </div>
+    </div>
+    {% else %}
     <div class="topic-row">
       <div class="discussion-list-title">
         <a class="title-link" href="/discussions/{{ topic.id }}?window=1">{{ topic.title }}</a>
@@ -61,9 +108,29 @@
       {% if view == 'card' and topic.thumbnail is defined %}<img class="discussion-thumbnail" src="{{ topic.thumbnail.thumbnailPath }}" alt="图片暂不可用" loading="lazy" decoding="async">{% endif %}
       <a class="side" href="/communities/{{ topic.communitySlug }}">{{ topic.communityName }}</a>
     </div>
+    {% endif %}
     {% endfor %}
   </div>
   {% endif %}
+  {% if campusUI %}
+  <div class="ct-bottom">
+    <label class="ac-sr" for="ct-size">每页主题数</label>
+    <select id="ct-size" name="size" form="ct-filter">
+      {% for number in (10,20,50) %}<option value="{{ number }}"{% if number == pageSize %} selected{% endif %}>{{ number }} 条/页</option>{% endfor %}
+    </select>
+    <noscript><button form="ct-filter">应用</button></noscript>
+    {% if pageLinks %}
+    <nav aria-label="讨论分页">
+      {% if pageLinks.previous %}<a href="{{ pageLinks.previous }}" aria-label="上一页" rel="prev">‹</a>{% endif %}
+      {% for number, href in pageLinks.pages %}
+      {% if not loop.first and number - loop.previtem[0] > 1 %}<span>…</span>{% endif %}
+      <a href="{{ href }}"{% if number == pageLinks.current %} aria-current="page"{% endif %}>{{ number }}</a>
+      {% endfor %}
+      {% if nextHref %}<a href="{{ nextHref }}" aria-label="下一页" rel="next" data-discussions-next>›</a>{% endif %}
+    </nav>
+    {% endif %}
+  </div>
+  {% else %}
   {% if nextHref %}<p><a href="{{ nextHref }}" data-discussions-next data-list-more>下一页</a> <span role="status" aria-live="polite" data-list-status></span></p><script defer src="/static/list-more.js?v=l184-bd"></script>{% elif listing['items'] %}<p class="meta">没有更多了。</p>{% endif %}
   </div>
   <aside class="read-aside">
@@ -72,5 +139,6 @@
     <a href="/communities">选择专题</a>
   </aside>
   </div>
+  {% endif %}
 </div>
 {% endblock %}

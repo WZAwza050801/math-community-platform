@@ -7,11 +7,12 @@ from urllib.parse import urlencode
 
 from site_app.errors import ApiError
 from site_app.floor_links import floor_path
-from site_app.read_api import _post_payload, _public_topic, _topic_problems, _topic_summary
+from site_app.read_api import _post_payload, _public_topic, _topic_problems, _topic_summary, page_indexes
 
 
 def discussion_window(conn, origin, topic_id, *, post_number=None, after=None, before=None,
-                      order='oldest', author='all', limit=20, forum_ok=True, viewer=None, include_research=True):
+                      order='oldest', author='all', limit=20, forum_ok=True, viewer=None, include_research=True,
+                      page_links=None):
     if not forum_ok:
         raise ApiError(503, 'forum_unavailable', '讨论暂时不能核对，请稍后再试。')
     if (not 1 <= topic_id <= 9223372036854775807 or order not in {'oldest', 'newest'} or not 1 <= limit <= 50 or
@@ -91,6 +92,22 @@ def discussion_window(conn, origin, topic_id, *, post_number=None, after=None, b
     following = href(after=rows[-1]['post_number']) if rows and exists(rows[-1]['post_number'], forward_op) else None
     latest = conn.execute('SELECT MAX(p.post_number) FROM posts p JOIN users u ON u.forum_user_id=p.author_id WHERE ' + where,
                           parameters).fetchone()[0]
+
+    if page_links is not None and rows and (previous or following):
+        # Page boundaries are visible floors in the chosen order, not consecutive floor numbers.
+        source = ' FROM posts p JOIN users u ON u.forum_user_id=p.author_id WHERE ' + where
+        total, start = conn.execute(
+            f'SELECT count(*), sum(p.post_number {backward_op} ?)' + source,
+            [rows[0]['post_number'], *parameters]).fetchone()
+        indexes = page_indexes(start // limit, (total - 1) // limit)
+        for index in indexes:
+            if index == 0:
+                url = href()
+            else:
+                bound = conn.execute('SELECT p.post_number' + source + f' ORDER BY p.post_number {direction} LIMIT 1 OFFSET ?',
+                                     [*parameters, index * limit - 1]).fetchone()[0]
+                url = href(after=bound)
+            page_links.append((index + 1, url, start == index * limit))
 
     attachments = {}
     if rows:
