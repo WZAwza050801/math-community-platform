@@ -1,0 +1,22 @@
+<div class="ac-row">
+  <div>主题<small>跟随系统 / 浅色 / 深色</small></div>
+  <select data-appearance-mode data-segment aria-label="主题" disabled>
+    <option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option>
+  </select>
+</div>
+<div class="ac-row">
+  <div>首页动效<small>动态场景遵循设备的减少动态效果设置。</small></div>
+  <select data-scene-mode data-segment aria-label="首页动效" disabled>
+    <option value="fixed">固定场景</option><option value="rotate">轮换</option><option value="static">静止</option>
+  </select>
+</div>
+<label class="ac-row"><span>折叠侧栏<small>宽屏下只显示图标，记住上次选择。</small></span><input class="ac-switch" type="checkbox" data-fold-setting disabled></label>
+<p class="meta" data-appearance-status role="status">启用浏览器脚本后可修改外观。</p>
+<h2>阅读偏好</h2>
+{% include "_appearance_prefs.html" %}
+<h2>主题预览</h2>
+<div class="ac-preview">
+  {% for label, kind, description in [('浅色','light','纸白 · 墨色'), ('深色','dark','深色背景 · 浅色正文'), ('深色 · 面板','surface','深色卡片 · 细分隔线')] %}
+  <div class="{{ kind }}"><small>{{ label }}</small><h3>紧性假设</h3><p>{{ description }}</p><a href="/problems">浏览问题</a></div>
+  {% endfor %}
+</div>

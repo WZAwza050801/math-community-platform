@@ -66,7 +66,9 @@ if trial_archive_path := os.environ.get('PROBLEM_TRIAL_ARCHIVE'):
     install_trial_research_archive(app, TrialResearchArchive(trial_archive_path))
 if release_selection:
     from site_app.trial_corrections import install as install_trial_corrections
+    from site_app.campus_account import install as install_campus_account
     install_trial_corrections(app)
+    install_campus_account(app)
 if inventory_path := os.environ.get('PROBLEM_INVENTORY_DB'):
     from site_app.research_inventory import install as install_inventory
     install_inventory(app, inventory_path)

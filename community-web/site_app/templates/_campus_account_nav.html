@@ -1,0 +1,64 @@
+{% macro icon(key) -%}
+{% set paths = {
+ 'news':'M3 3h18v18H3z M7 8h10 M7 12h10 M7 16h5',
+ 'layers':'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',
+ 'help':'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4 3q-1 .5-1 2 M12 17v.3',
+ 'chat':'M3 4h18v13h-9l-5 4v-4H3z',
+ 'home':'M2 11l10-9 10 9 M5 10v11h14V10',
+ 'file':'M6 2h9l4 4v16H6z M14 2v6h5 M9 12h7 M9 16h7',
+ 'pen':'M3 17L17 3l4 4L7 21H3z M15 5l4 4',
+ 'flag':'M5 22V2 M5 4h13l-2 4 2 4H5',
+ 'scale':'M12 2v18 M6 21h12 M2 7h20 M5 7l-4 7h8z M19 7l-4 7h8z',
+ 'person':'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 21c3-9 15-9 18 0',
+ 'bell':'M4 18h16l-2-4V9a6 6 0 0 0-12 0v5z M10 21q2 2 4 0',
+ 'lock':'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3',
+ 'sun':'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M12 1v3 M12 20v3 M1 12h3 M20 12h3 M4 4l2 2 M18 18l2 2 M4 20l2-2 M18 6l2-2',
+ 'collapse':'M3 4h18v16H3z M10 4v16',
+ 'menu':'M4 5h16 M4 12h16 M4 19h16',
+ 'search':'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6'
+} %}
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="{{ paths[key] }}"/></svg>
+{%- endmacro %}
+{% from '_campus_account_identity.html' import role, avatar with context %}
+{% macro navitem(url, label, glyph, section='') -%}
+<a href="{{ url }}" title="{{ label }}" aria-label="{{ label }}" {% if section == accountUI %}aria-current="page"{% endif %}>{{ icon(glyph) }}<span>{{ label }}</span>
+  {% if section == 'notifications' %}<small data-account-unread class="ac-identity" {% if not viewer.unreadNotifications %}hidden{% endif %}>{{ viewer.unreadNotifications }}</small>{% endif %}
+</a>
+{%- endmacro %}
+<header class="ac-mast" data-private-session-part>
+  <a class="ac-brand" href="/"><img src="/static/mathesis-mark.svg" alt="" width="22" height="22">Mathesis</a>
+  <button class="ac-mobile" type="button" aria-label="导航" aria-expanded="false" aria-controls="ac-side">{{ icon('menu') }}</button>
+  <form role="search" action="/search" id="ac-search">
+    {{ icon('search') }}<input name="q" type="search" aria-label="搜索新闻、讨论、问题" placeholder="搜索新闻、讨论、问题" required>
+    <input type="hidden" name="scope" value="all">
+  </form>
+  <button class="ac-mobile" type="button" aria-label="搜索" aria-expanded="false" aria-controls="ac-search">{{ icon('search') }}</button>
+  <a class="ac-mobile" aria-label="个人中心" href="/account"><span class="ac-identity">{{ avatar() }}</span><span class="ac-anon">{{ icon('person') }}</span></a>
+</header>
+<aside id="ac-side" data-private-session-part>
+  <div class="ac-collapse"><span>导航</span><button type="button" data-fold aria-label="折叠侧栏" aria-pressed="false">{{ icon('collapse') }}</button></div>
+  <nav aria-label="个人中心">
+    <p>内容</p>
+    {{ navitem('/news','数学新闻','news') }}
+    {{ navitem('/communities','专题','layers') }}
+    {{ navitem('/problems','开放问题','help') }}
+    {{ navitem('/discussions?sort=new','最新讨论','chat') }}
+    <p>我的</p>
+    {{ navitem('/account','总览','home','overview') }}
+    {{ navitem('/account/posts','我的帖子','file','posts') }}
+    {{ navitem('/account/corrections','我的更正','pen','corrections') }}
+    {{ navitem('/account/reports','我的举报','flag','reports') }}
+    {{ navitem('/account/reputation','风评与申诉','scale','reputation') }}
+    <p>设置</p>
+    {{ navitem('/account/profile','资料','person','profile') }}
+    {{ navitem('/account/notifications','消息','bell','notifications') }}
+    {{ navitem('/account/security','隐私与安全','lock','security') }}
+    {{ navitem('/account/appearance','外观','sun','appearance') }}
+  </nav>
+  <div class="ac-notice"><span class="ac-tag">内测试读稿</span>题目尚未经领域专家审定。请核对题页版本和审核状态，发现错误可在题页报告或<a href="/contact">联系站务</a>。</div>
+  <div class="ac-user ac-identity">
+    <small>身份 · {{ role }}</small>
+    <a href="/account/profile">{{ avatar() }}<span><b>{{ viewer.nickname }}</b><small>@{{ viewer.handle }}</small></span></a>
+    <a class="ac-bell" href="/account/notifications" aria-label="站内通知">{{ icon('bell') }}<small data-account-unread {% if not viewer.unreadNotifications %}hidden{% endif %}>{{ viewer.unreadNotifications }}</small><span class="ac-sr" data-unread-badge data-viewer-handle="{{ viewer.handle }}" aria-live="polite">通知</span></a>
+  </div>
+</aside>

@@ -8,8 +8,17 @@
 {% set private_draft_recovery = true %}{% set private_draft_kind = '主题修订' %}
 {% include "_private_session_status.html" %}
 <article class="wrap reading" data-private-owner="{{ postsOwner | default(viewer.handle if viewer else '') }}" data-private-label="{{ private_label }}" data-private-initial-anchor="my-replies">
+  {% if accountUI %}
+  <p class="crumb"><a href="/account">我的</a> / 我的帖子</p>
+  <div class="ac-heading">
+    <div><h1 tabindex="-1">我的帖子</h1><p>查看主题和回复。被退回的稿件可以修改后重新提交。</p></div>
+    <a class="ac-btn" href="/account/news">新闻投稿</a>
+  </div>
+  {% include "_campus_record_filters.html" %}
+  {% else %}
   <p class="crumb"><a href="/account">我的</a></p>
   <h1 tabindex="-1">我的发表</h1>
+  {% endif %}
   {% if message %}<p>{{ message }}</p>{% endif %}
   <h2>主题</h2>
   <ul>

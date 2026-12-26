@@ -56,13 +56,13 @@ INTENT = re.compile(r"^[A-Za-z0-9_-]{8,80}$")
 ALLOWED_DOMAINS = ("@campus.example", "@outside.example")
 SUPPORT_EMAIL = "support@campus.example"
 CLOSURE_CONFIRMATION = "注销社区账号"
-CLOSURE_EFFECT = (
+CLOSURE_NOTICE = (
     "这将注销整个社区账号。网页、小程序和 App 上的登录会一起失效。"
     "当前站内头像将被清除；简介、研究方向、站内角色和校园认证标记、本人收藏、主动关注、通知、赞同和主动屏蔽也会清除。"
     "所有状态的帖子、楼层、附件、修订和署名仍保留；邮箱、密码摘要、身份审计、治理记录及研究审校意见暂时保留，浏览器本地草稿和历史备份不会自动清除。"
     "这不是只退出这一台设备，也不是只解除微信绑定。"
-    f"演示环境不会向外发送邮件。支持联系 {SUPPORT_EMAIL}。"
 )
+CLOSURE_EFFECT = CLOSURE_NOTICE + f"演示环境不会向外发送邮件。支持联系 {SUPPORT_EMAIL}。"
 
 
 def install(app: FastAPI) -> None:
@@ -1235,6 +1235,9 @@ def install(app: FastAPI) -> None:
 
     @app.get("/account")
     def account_page(request: Request):
+        if getattr(request.app.state, 'trial_release_selection', None):
+            return _html(request, 'campus_account.html', {})
+
         from site_app.publication_notifications import LEGACY_QUOTE_BODY, VISIBLE_NOTIFICATION_SQL
 
         with _db(request) as conn:
@@ -5368,6 +5371,9 @@ def _html(request: Request, name: str, context: dict, status: int = 200):
         context['researchContributionKind'] = selected if selected in kinds else ''
     with _db(request) as conn:
         context["viewer"] = viewer_context(conn, request)
+        if getattr(request.app.state, 'trial_release_selection', None) and request.url.path.startswith('/account'):
+            from site_app.campus_account import prepare_account
+            name = prepare_account(conn, request, name, context)
         if name in {"compose.html", "reply.html"}:
             user = _optional_user(conn, request)
             if user is not None:

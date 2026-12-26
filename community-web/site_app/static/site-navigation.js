@@ -35,6 +35,10 @@ document.querySelectorAll('[data-sections-menu]').forEach(menu => {
       if (!Number.isSafeInteger(value.count) || value.count < 0) return;
       badge.textContent = value.count ? '通知（' + value.count + '）' : '通知';
       badge.hidden = false;
+      document.querySelectorAll('[data-account-unread]').forEach(node => {
+        node.textContent = String(value.count);
+        node.hidden = node.tagName === 'SMALL' && !value.count;
+      });
     } catch (_) {}
   }
   window.addEventListener('storage', event => { if (event.key === 'community-notification-change') void refresh(); });

@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% set titles = {'overview':'总览', 'profile':'资料', 'security':'隐私与安全', 'appearance':'外观'} %}
+{% block title %}{{ titles[accountUI] }} · Mathesis{% endblock %}
+{% block head %}
+  {% include "_private_session_head.html" %}
+  {% if accountUI == 'overview' %}<script defer src="/static/recent-reading.js"></script>{% endif %}
+{% endblock %}
+{% block body %}
+{% from "_campus_account_identity.html" import role, avatar with context %}
+{% set private_label = '个人中心' if accountUI == 'overview' else titles[accountUI] %}
+{% set private_reopen = request.url.path %}
+{% include "_private_session_status.html" %}
+<article data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <p class="crumb"><a href="/account">我的</a> / {% if accountUI != 'overview' %}设置 / {% endif %}{{ titles[accountUI] }}</p>
+  {% if accountUI == 'overview' %}
+  <div class="ac-heading">
+    <div><h1 tabindex="-1">{{ viewer.nickname }}</h1>
+      <p class="ac-badges"><span class="ac-tag">{{ role }}</span><span class="ac-tag">邮箱已验证</span> <a href="/users/{{ viewer.handle | urlencode }}">@{{ viewer.handle }}</a></p>
+    </div>
+    <a class="ac-btn solid" href="/communities">发表主题</a>
+  </div>
+  <h2>我的概览</h2>
+  {% set total = stats.topics + stats.replies %}
+  <div class="ac-stats">
+    {% for label, count, url, action in [
+      ('未读通知', viewer.unreadNotifications, 'notifications', '查看消息'),
+      ('我的帖子', total, 'posts', '查看全部'),
+      ('待处理更正', stats.pending, 'corrections', '查看更正'),
+      ('风评', stats.net, 'reputation', '查看记录')] %}
+    <a href="/account/{{ url }}"><span>{{ label }}</span><strong{% if url == 'notifications' %} data-account-unread{% endif %}>{{ count }}</strong>{{ action }}</a>
+    {% endfor %}
+  </div>
+  <h2>快捷入口</h2>
+  <nav class="ac-list" aria-label="快捷入口">
+    <a href="/account/posts">我的帖子<small>{{ stats.topics }} 个主题 · {{ stats.replies }} 条回复</small></a>
+    <a href="/account/corrections">我的更正<small>楼层更正 · {{ stats.pending }} 条待处理</small></a>
+    <a href="/account/problem-corrections">我的题卡纠错<small>{{ stats.cases }} 条待处理</small></a>
+    <a href="/account/reports">我的举报<small>查看处理回执</small></a>
+    <a href="/account/reputation">风评与申诉<small>{{ stats.net }} 分 · 查看记录</small></a>
+    <a href="/account/messages">私信<small>{{ viewer.unreadMessages }} 条未读</small></a>
+  </nav>
+  <details class="ac-more">
+    <summary>收藏、笔记与更多</summary>
+    <nav class="ac-links" aria-label="更多功能">
+      {% for url, label in [('bookmarks','我的收藏'),('notes','研究笔记'),('following','关注动态'),('followers','公开粉丝'),
+                            ('news','投稿新闻'),('annual-review','年度回顾'),('contact','我的反馈'),
+                            ('moderation-actions','我的处理记录'),('message-reports','我举报的私信'),('export','导出本人数据')] %}
+      <a href="/account/{{ url }}">{{ label }}</a>
+      {% endfor %}
+      <a href="/mathlib-graph">可视化图</a><a href="/help">使用帮助</a><a href="/contact">联系站务</a>
+    </nav>
+    <section data-recent-reading data-owner="{{ viewer.handle }}" aria-labelledby="recent-reading-title">
+      <h3 id="recent-reading-title">最近阅读</h3>
+      <p class="meta">记录只保存在当前标签页，可随时清空。</p>
+      <p class="meta" data-recent-status role="status" tabindex="-1"></p>
+      <ul data-recent-list></ul>
+      <button type="button" data-recent-retry hidden>重试最近阅读</button>
+      <button type="button" data-recent-clear hidden>清空最近阅读</button>
+    </section>
+  </details>
+  {% if 'staff' in viewer.roles or 'news_editor' in viewer.roles or 'archive_editor' in viewer.roles or 'archive_publisher' in viewer.roles %}
+  <h2>编辑与站务</h2>
+  <nav class="ac-links" aria-label="编辑与站务">
+    {% if 'staff' in viewer.roles %}
+    <a href="/staff/workbench">站务工作台</a><a href="/staff/traffic">访问统计</a>
+    <a href="/staff/topics">审核</a><a href="/staff/moderation">举报与申诉</a>
+    {% endif %}
+    {% if 'news_editor' in viewer.roles %}<a href="/staff/news">新闻编辑</a>{% endif %}
+    {% if 'archive_editor' in viewer.roles %}<a href="/staff/problems">档案编辑</a>{% endif %}
+    {% if 'archive_editor' in viewer.roles or 'archive_publisher' in viewer.roles %}<a href="/staff/problem-corrections">题卡纠错队列</a>{% endif %}
+  </nav>
+  {% endif %}
+  <h2>账号与安全</h2>
+  <nav class="ac-links" aria-label="账号设置">
+    <a href="/account/profile">资料设置</a><a href="/account/notifications">消息</a>
+    <a href="/account/security">隐私与安全</a><a href="/account/appearance">外观</a>
+  </nav>
+  {% elif accountUI == 'profile' %}
+  <div class="ac-heading">
+    <div><h1 tabindex="-1">资料</h1><p>公开资料显示头像、昵称、简介、研究方向和可选的校内标识。待审主题不会出现在公开页。</p></div>
+    <a class="ac-btn" href="/users/{{ viewer.handle | urlencode }}">查看公开主页</a>
+  </div>
+  <div class="ac-row">
+    <div>头像<small>在公开主页显示</small></div>
+    <div class="ac-tools">{{ avatar() }}<a class="ac-btn" href="/account/avatar">{{ '更换或移除头像' if hasAvatar else '上传头像' }}</a></div>
+  </div>
+  {% if message %}<p class="state error" role="alert">{{ message }}</p>{% endif %}
+  <form class="ac-profile" method="post" action="/account/profile">
+    <input type="hidden" name="profileCsrf" value="{{ csrf }}">
+    <label>昵称<input name="nickname" value="{{ profile.nickname }}" autocomplete="nickname" required></label>
+    <label>简介<textarea name="bio">{{ profile.bio }}</textarea></label>
+    <label>研究方向（用逗号分隔）<input name="researchAreas" value="{{ profile.researchAreas }}"></label>
+    {% if profile.campusEligible %}
+      <label><input type="checkbox" name="campusBadgeVisible" value="on" {% if profile.campusBadgeVisible %}checked{% endif %}> 在公开资料显示校内标识</label>
+    {% else %}
+      <p class="meta">当前邮箱不属于校内域名，不能显示校内标识。</p>
+    {% endif %}
+    <div class="ac-row"><div>邮箱<small>{{ ownEmail }}（已验证，仅本人可见）</small></div></div>
+    <div class="ac-tools"><button type="submit">保存</button><small>保存后将打开更新的公开主页。</small></div>
+  </form>
+  {% elif accountUI == 'security' %}
+  <h1 tabindex="-1">隐私与安全</h1>
+  <p class="ac-description">管理登录、密码、隐私设置和账号数据。</p>
+  <h2>登录设备</h2>
+  {% else %}
+  <h1 tabindex="-1">外观</h1>
+  <p class="ac-description">主题、首页动效和阅读偏好保存在这台设备的浏览器里。</p>
+  {% include "_campus_appearance.html" %}
+  {% endif %}
+  {% if accountUI in ['overview', 'security'] %}
+  <div class="ac-row">
+    <div>当前登录设备<small>本机浏览器 · @{{ viewer.handle }}</small></div>
+    <form method="post" action="/logout"><button class="ac-btn" type="submit">退出这一台设备</button></form>
+  </div>
+  {% if accountUI == 'security' %}
+  <h2>密码</h2>
+  <div class="ac-row"><div>重置密码<small>使用注册邮箱接收验证码。</small></div>
+    {% if recoveryAvailable %}<a class="ac-btn" href="/recovery">重置密码</a>{% else %}<a class="ac-btn" href="/contact">联系站务</a>{% endif %}
+  </div>
+  <h2>隐私与屏蔽</h2>
+  <label class="ac-row">在页头和侧栏隐藏身份与未读数<input class="ac-switch" type="checkbox" data-appearance-privacy disabled></label>
+  <p class="meta" data-appearance-status role="status"></p>
+  <div class="ac-row"><div>屏蔽管理<small>调整个人动态中显示的用户。</small></div><a class="ac-btn" href="/account/blocks">管理屏蔽</a></div>
+  <h2>数据与注销</h2>
+  <div class="ac-row"><div>导出我的数据<small>查看可导出的内容和下载方式。</small></div><a class="ac-btn" href="/account/export">导出数据</a></div>
+  {% endif %}
+  <div class="ac-row"><div>注销社区账号<small>注销后公开内容和署名仍保留，账号无法恢复。</small></div><a class="ac-btn danger" href="/account/closure">注销社区账号</a></div>
+  {% endif %}
+</article>
+{% endblock %}

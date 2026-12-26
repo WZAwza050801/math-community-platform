@@ -1,0 +1,5 @@
+<nav class="notification-filters" aria-label="按处理状态筛选">
+  {% for value, label in choices %}
+  <a href="?state={{ value }}" {% if value == selected %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>

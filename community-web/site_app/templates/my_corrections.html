@@ -5,7 +5,16 @@
 {% set private_label = '我的楼层更正' %}{% set private_reopen = '/account/corrections' %}
 {% include "_private_session_status.html" %}
 <article class="wrap reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  {% if accountUI %}
+  <p class="crumb"><a href="/account">我的</a> / 我的更正</p>
+  <div class="ac-heading">
+    <div><h1 tabindex="-1">我的更正</h1><p>站务通过楼层更正申请后，原楼层的内容会更新。</p></div>
+    <a class="ac-btn" href="/account/problem-corrections">查看题卡纠错</a>
+  </div>
+  {% include "_campus_record_filters.html" %}
+  {% else %}
   <h1 tabindex="-1">我的楼层更正</h1>
+  {% endif %}
   {% for item in items %}
   <section>
     <h2>讨论 {{ item.topicId }} · 第 {{ item.postNumber }} 楼</h2>
