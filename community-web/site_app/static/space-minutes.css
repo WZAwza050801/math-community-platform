@@ -1,0 +1,22 @@
+.ib:has(.mn) .ib-head { flex-wrap: wrap; }
+.ib:has(.mn) .ib-head > div { flex: 1 1 220px; min-width: 0; }
+.mn .rs-warn[hidden], .mn [hidden] { display: none; }
+.mn, .mn .rs-grid, .mn :is(form, section, h2, p, .rs-question, nav) { min-width: 0; overflow-wrap: anywhere; }
+.mn .rs-jump { margin-top: 16px; }
+.mn :is(.rs-warn, .rs-tools) { margin-top: 14px; }
+.mn .rs-warn, .mn #paper { scroll-margin-top: 80px; }
+.mn .mn-heading { margin-bottom: 8px; }
+.mn .sn-paper > p, .mn form > p:not(.rs-warn) { line-height: 1.8; color: var(--muted); }
+.mn .sn-reader aside nav { max-height: 60vh; overflow-y: auto; }
+.mn .sn-footer small { line-height: 1.8; }
+.mn .rs-note :is(pre, .formula-scroll) { max-width: 100%; overflow: auto; }
+.mn .rs-note blockquote { background: var(--ib-faint); border-left: 3px solid var(--ib-link); }
+.mn details { margin-top: 10px; }
+.mn details div { white-space: pre-wrap; font-size: 14px; line-height: 1.8; }
+.mn .rs-note .formula-inline { background: none; padding: 0; border: 0; }
+.mn .rs-note .formula-inline :is(.formula-source-toggle, .meta) { display: none; }
+.mn .mi-host .cm-panels-bottom { position: static; }
+@media (max-width: 760px), (min-width: 901px) and (max-width: 1030px) {
+  .mn .sn-reader aside { order: 1; }
+  .mn .sn-reader aside nav { max-height: 300px; }
+}

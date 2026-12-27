@@ -552,8 +552,9 @@ def init_db(path: Path) -> None:
         from site_app.space_realtime import SCHEMA as realtime_schema
         from site_app.space_files import SCHEMA as files_schema
         from site_app.space_schedule import SCHEMA as schedule_schema
+        from site_app.space_minutes import SCHEMA as minutes_schema
         conn.executescript(friend_schema + live_schema + room_schema + sharing_schema + realtime_schema
-                           + files_schema + schedule_schema)
+                           + files_schema + schedule_schema + minutes_schema)
         _upgrade_attachment_tables(conn)
         if not conn.in_transaction:
             conn.execute('BEGIN IMMEDIATE')

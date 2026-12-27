@@ -133,6 +133,12 @@ def change(conn, room, actor, panel, data):
                            (rid, panel, str(data.get('item', '')))).fetchone()
         if not old:
             missing()
+        if task:
+            linked = conn.execute('SELECT meeting FROM meeting_tasks WHERE room=? AND item=?',
+                                  (rid,old['id'])).fetchone()
+            if linked:
+                from site_app.space_schedule import lookup
+                lookup(conn,rid,actor,linked['meeting'])
         if str(old['version']) != str(data.get('version')):
             raise ApiError(409, 'work_changed', '该条目已更新，请刷新后对照最新内容。')
         manager = actor in (room['owner'], old['author'])
@@ -251,16 +257,20 @@ def proof_list(rows, scope):
     return dict(steps=visible, scope=scope, counts=counts, total=len(rows))
 
 
-def page_data(conn, room, actor, panel, item=None, scope='all'):
+def page_data(conn, room, actor, panel, item=None, scope='all', meeting_id=None):
     from site_app.campus_spaces import missing
 
     rid = room['id']
     members = people(conn, rid, actor) if panel == 'tasks' else {}
-    rows = conn.execute("""SELECT w.*,u.closed,u.nickname AS creator,a.handle,a.nickname AS assigned
-        FROM room_work w JOIN users u ON u.forum_user_id=w.author
+    from site_app.space_schedule import VISIBLE
+    rows = conn.execute("""SELECT w.*,u.closed,u.nickname AS creator,a.handle,a.nickname AS assigned,
+        t.meeting AS meeting_id FROM room_work w JOIN users u ON u.forum_user_id=w.author
         LEFT JOIN users a ON a.forum_user_id=w.assignee
-        WHERE w.room=? AND w.panel=? AND (? IS NULL OR w.id=?) ORDER BY w.id""",
-        (rid, panel, item, item)).fetchall()
+        LEFT JOIN meeting_tasks t ON t.item=w.id AND t.room=w.room
+        WHERE w.room=:room AND w.panel=:panel AND (:item IS NULL OR w.id=:item)
+        AND (:meeting IS NULL OR t.meeting=:meeting)
+        AND (t.meeting IS NULL OR t.meeting IN (SELECT m.id""" + VISIBLE + ")) ORDER BY w.id",
+        dict(room=rid,actor=actor,panel=panel,item=item,meeting=meeting_id)).fetchall()
     base = dict(people=list(members.values()), actor=actor, event=EVENT,
                 states=TASK if panel == 'tasks' else PROOF, stamp=work_version(conn, rid, panel))
     if panel == 'tasks' and item is None:

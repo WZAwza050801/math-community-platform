@@ -187,6 +187,9 @@ def listing(conn, rid, actor, clock, scope, month, day, page):
 
 
 def install(app):
+    from site_app import space_minutes
+    space_minutes.install(app)
+
     @app.get(SCHEDULE)
     @app.get(DETAIL)
     def schedule(request: Request, rid: str, scope: str = 'upcoming',
@@ -211,15 +214,20 @@ def install(app):
         return render(request,data,template='space_schedule.html')
 
     @app.get(DETAIL+'/check')
-    def check(request: Request, rid: str, mid: str):
+    def check(request: Request, rid: str, mid: str, panel: str = ''):
         with _db(request) as conn:
             conn.execute('BEGIN')
             user = member(conn,request)
             actor = user['forum_user_id']
             room_for(conn,actor,rid)
             row = lookup(conn,rid,actor,mid)
-        return JSONResponse(dict(handle=user['handle'],revision=row['revision'],
-                                 state=describe(row,now())['state']),headers=HEADERS)
+            result = dict(handle=user['handle'],revision=row['revision'],state=describe(row,now())['state'])
+            if panel == 'tasks':
+                from site_app.space_workroom import work_version
+                result['stamp'] = work_version(conn,rid,'tasks')+':'+str(row['revision'])
+            if panel == 'minutes':
+                result['minutes'] = space_minutes.latest(conn,mid)
+        return JSONResponse(result,headers=HEADERS)
 
     @app.post(SCHEDULE)
     @app.post(DETAIL)

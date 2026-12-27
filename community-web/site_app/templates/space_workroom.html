@@ -9,6 +9,13 @@
   {% set english = 'Live' %}
 {% endif %}
 {% set private_reopen = url ~ '/' ~ panel if panel != 'board' else root %}
+{% if meeting_scope %}
+  {% set meeting_url = url ~ '/schedule/' ~ meeting_scope.id %}
+  {% set private_check = meeting_url ~ '/check' %}
+  {% set private_reopen = meeting_url ~ '/todos' %}
+  {% set private_label = '会议待办' %}
+  {% set english = 'Action items' %}
+{% endif %}
 {% set private_draft_kind = '协作文字' %}
 {% set private_draft_recovery = true %}
 {% block head %}{{ super() }}
@@ -23,11 +30,15 @@
 {% if panel == 'board' %}<script defer src="/static/space-drawing.js?v=1"></script>{% endif %}
 <script defer src="/static/space-workroom.js?v=live2"></script>
 {% endblock %}
-{% block description %}<a href="{{ url }}">{{ room.title }}</a>　/　{{ '组内可见' if panel != 'board' else '仅空间成员可见' }}{% endblock %}
+{% block description %}
+  <a href="{{ url }}">{{ room.title }}</a>　/　{% if meeting_scope %}<a href="{{ meeting_url }}">{{ meeting_scope.title }}</a>
+  {% else %}{{ '组内可见' if panel != 'board' else '仅空间成员可见' }}{% endif %}
+{% endblock %}
 {% block action %}
 {% if panel == 'proof' and detail %}<a class="ac-btn" href="{{ url }}/proof">返回证明步骤</a>
 {% elif panel == 'proof' %}<a class="ac-btn solid" href="#create-work">添加步骤</a>
 {% elif detail %}<a class="ac-btn" href="{{ url }}/tasks">返回任务列表</a>
+{% elif meeting_scope %}<a class="ac-btn" href="{{ meeting_url }}/minutes">会议纪要</a>
 {% elif task %}<a class="ac-btn solid" href="#create-work">新建任务</a>
 {% elif collaborate %}<a class="ac-btn" href="{{ url }}/board">返回数学白板</a>
 {% else %}<a class="ac-btn solid" href="{{ url }}/board/collaborate">多人协作</a>{% endif %}
@@ -55,7 +66,7 @@
   </label>
   {% endif %}
   <div class="rs-between"><small>可用 @用户名 提及成员</small>
-    <button class="ac-btn solid" name="action" value="{{ 'edit' if row else 'create' }}">{{ '保存修订' if row else ('创建任务' if task else '添加步骤') }}</button>
+    <button class="ac-btn solid" name="action" value="{{ 'edit' if row else 'create' }}">{{ '保存修订' if row else ('添加待办' if meeting_scope else '创建任务' if task else '添加步骤') }}</button>
   </div>
 </form>
 {% endmacro %}
@@ -64,11 +75,17 @@
 <div class="wk" data-work="{{ panel }}" data-url="{{ url }}" data-stamp="{{ stamp|default(0) }}">
   {% if panel == 'board' %}{% include "_space_board.html" %}{% endif %}
   <nav class="rs-jump" aria-label="研究协作">
+    {% if meeting_scope %}
+    <a href="{{ meeting_url }}">会议详情</a><a href="{{ meeting_url }}/minutes">会议纪要</a>
+    <a href="{{ meeting_url }}/todos" aria-current="page">会议待办</a>
+    <a href="{{ url }}/tasks">全部空间任务</a><a href="{{ url }}/schedule">日程安排</a>
+    {% else %}
     {% if panel == 'board' %}<a href="{{ url }}">返回空间</a>{% endif %}
     <a href="{{ url }}/note">共享笔记</a>
     <a href="{{ url }}/chat">群聊</a><a href="{{ url }}/document/read">实时文档</a>
     {% for key,label in panels.items() if panel != 'board' or key != 'board' %}<a href="{{ url }}/{{ key }}" {% if key==panel %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
     <a href="{{ url }}/activity">讨论与进展</a>
+    {% endif %}
     {% if panel != 'board' %}<small role="status" data-status></small>{% endif %}
   </nav>
   {% if panel != 'board' %}

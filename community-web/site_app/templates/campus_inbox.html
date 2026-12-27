@@ -19,7 +19,7 @@
 {% block body %}
 {% include "_private_session_status.html" %}
 <article class="ib" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}"
-         {% if room %}data-private-session-check="{{ url }}/check"{% endif %}
+         {% if room %}data-private-session-check="{{ private_check|default(url ~ '/check') }}"{% endif %}
          data-private-initial-anchor="{{ anchor }}"{% if conversation %} data-dm-conversation="{{ conversation.id }}"{% endif %}>
   <header class="ib-head">
     <div>

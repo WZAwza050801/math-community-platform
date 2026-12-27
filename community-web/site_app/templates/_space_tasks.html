@@ -1,4 +1,4 @@
-{% set tasks = url ~ '/tasks' %}
+{% set tasks = meeting_url ~ '/todos' if meeting_scope else url ~ '/tasks' %}
 
 {% macro tag(row) %}
 <span class="rs-tag {{ 'blue' if row.state == 'doing' else 'waiting' if row.state == 'todo' }}">{{ states[row.state] }}</span>
@@ -23,7 +23,7 @@
 <div class="st" data-items>
   {% if not detail %}
   <div class="st-counts" aria-label="任务概览">
-    {% for key, caption in [('open','组员可直接认领'), ('mine','还有 ' ~ outstanding ~ ' 项未完成'), ('doing','全组共 ' ~ counts.all ~ ' 项任务'), ('done','完成率 ' ~ rate ~ '%')] %}
+    {% for key, caption in [('open','组员可直接认领'), ('mine','还有 ' ~ outstanding ~ ' 项未完成'), ('doing',('本次会议 ' if meeting_scope else '全组共 ') ~ counts.all ~ ' 项任务'), ('done','完成率 ' ~ rate ~ '%')] %}
     <a class="ib-box" href="{{ tasks }}?scope={{ key }}" {% if scope == key %}aria-current="page"{% endif %}>
       <span>{{ filters[key] }}</span><strong>{{ counts[key] }}</strong><small>{{ caption }}</small>
     </a>
@@ -39,7 +39,7 @@
         </nav>
         {% for row in rows %}
         <article class="wk-item st-row" id="item-{{ row.id }}" data-state="{{ row.state }}">
-          <a class="st-open" href="{{ tasks }}/{{ row.id }}">
+          <a class="st-open" href="{{ url }}/tasks/{{ row.id }}">
             <span class="st-id">{{ '%02d'|format(row.id) }}</span>
             <span class="st-copy">
               <strong data-problem-math>{{ row.body }}</strong>
@@ -51,6 +51,8 @@
         {% else %}
         <div class="st-empty">
           {% if counts.all %}<h2>此分类暂无任务</h2><a href="{{ tasks }}">查看全部任务 →</a>
+          {% elif meeting_scope %}<h2>暂无会议待办</h2>
+            {% if not meeting_scope.cancelled %}<a href="#create-work">添加第一项待办 →</a>{% endif %}
           {% else %}<h2>尚无任务</h2><p>从一条待验证的引理或一份待读的文献开始。</p><a href="#create-work">创建第一项任务 →</a>{% endif %}
         </div>
         {% endfor %}
@@ -58,11 +60,16 @@
     </div>
     <aside>
       <section class="ib-box" id="create-work">
-        <h2>新建任务</h2>
+        {% if meeting_scope and meeting_scope.cancelled %}
+        <h2>会议已取消</h2><p>已有待办可继续处理，不能再添加待办。</p>
+        {% else %}
+        <h2>{{ '新建待办' if meeting_scope else '新建任务' }}</h2>
         {{ entry() }}
+        {% if meeting_scope %}<p>待办同步到空间任务，指派后会发出站内通知。</p>{% endif %}
+        {% endif %}
       </section>
       <section class="ib-box wk-stats">
-        <div class="rs-between"><h2>小组进度</h2><small>已完成 {{ counts.done }} / {{ counts.all }}</small></div>
+        <div class="rs-between"><h2>{{ '会议进度' if meeting_scope else '小组进度' }}</h2><small>已完成 {{ counts.done }} / {{ counts.all }}</small></div>
         <progress max="{{ [counts.all,1]|max }}" value="{{ counts.done }}" aria-label="总体进度"></progress>
         <p>未指派的任务可由组员认领。任务创建人和空间创建人可以改派，负责人也能更新进度。</p>
         <a class="ib-more" href="{{ url }}/members">查看空间成员 →</a>
@@ -117,6 +124,10 @@
       </section>
       <section class="ib-box st-links">
         <h2>关联研究</h2>
+        {% if detail.meeting_id %}
+        <a href="{{ url }}/schedule/{{ detail.meeting_id }}/todos">返回会议待办 →</a>
+        <a href="{{ url }}/schedule/{{ detail.meeting_id }}/minutes">查看会议纪要 →</a>
+        {% endif %}
         <a href="/problems/{{ room.uid|urlencode }}">题目 {{ room.uid.removeprefix('op-2026-') }} ↗</a>
         <a href="{{ url }}">{{ room.title }} →</a>
         <a href="{{ url }}/note">查看共享笔记 →</a>

@@ -305,7 +305,8 @@
           return;
         }
       } catch {
-        error.textContent = '未收到发布确认。正文已保留在本页，请先到讨论与进展核对后再试。';
+        error.textContent = room.hasAttribute('data-minutes') ? '保存未确认，文字已保留。请在新标签页核对会议纪要。' :
+          '未收到发布确认。正文已保留在本页，请先到讨论与进展核对后再试。';
       } finally {
         if (!saved) {
           publishing = false;
@@ -381,6 +382,11 @@
       if (data.handle !== page.dataset.privateOwner) {
         page.hidden = true;
         location.replace('/account/spaces');
+      } else if (room.hasAttribute('data-minutes')) {
+        if (String(data.minutes) !== room.dataset.minutes || String(data.revision) !== room.dataset.meetingVersion) {
+          if (!editor && !room.hasAttribute('data-history')) location.reload();
+          else room.querySelector('[data-minutes-change]').hidden = false;
+        }
       } else if ((room.hasAttribute('data-revision') && String(data.revision) !== room.dataset.revision) ||
                  (room.hasAttribute('data-latest') && String(data.latest) !== room.dataset.latest) ||
                  (activity && String(data.total) !== room.dataset.total)) {

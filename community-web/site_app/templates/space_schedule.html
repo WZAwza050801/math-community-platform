@@ -117,7 +117,8 @@
     {% endfor %}
   </form>
   {% else %}<p class="pp-mark">会议{{ meeting.state }}，不再接受参会回复。</p>{% endif %}
-  <div class="ev-links"><a href="{{ url }}/files">会议资料 →</a><a href="{{ url }}/document/read">实时文档 →</a><a href="{{ url }}/chat">空间群聊 →</a></div>
+  <div class="ev-links"><a href="{{ current }}/minutes">会议纪要 →</a><a href="{{ current }}/todos">会议待办 →</a>
+    <a href="{{ url }}/files">会议资料 →</a><a href="{{ url }}/document/read">实时文档 →</a><a href="{{ url }}/chat">空间群聊 →</a></div>
 </section>
 {% if manage and meeting.active %}
 <section class="sc-manage">
