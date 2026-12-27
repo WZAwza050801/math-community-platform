@@ -41,7 +41,13 @@ def shape(data):
     value = data.get('text', '') if label else ''
     if label and (not isinstance(value, str) or not 1 <= len(value.strip()) <= 300):
         invalid()
-    return json.dumps(dict(tool=tool, color=color, points=points, text=value), separators=(',', ':'))
+    drawing = dict(tool=tool, color=color, points=points, text=value)
+    width = data.get('width', 4)
+    if type(width) is not int or width not in (2, 4, 7):
+        invalid()
+    if not label and width != 4:
+        drawing['width'] = width
+    return json.dumps(drawing, separators=(',', ':'))
 
 
 def latest(conn, rid):
@@ -90,6 +96,9 @@ def modify(conn, room, actor, data):
 def install(app):
     from site_app.campus_spaces import ROOT, member, room_for
 
+    from site_app import space_live_board
+
+    hub = space_live_board.install(app)
     path = ROOT + '/{rid}/board/state'
 
     @app.get(path)
@@ -124,6 +133,9 @@ def install(app):
                 actor = user['forum_user_id']
                 room = room_for(conn, actor, rid)
                 _require_posting_allowed(conn, user)
-                return modify(conn, room, actor, data)
-            ident = _run(conn, work)
+                return actor, modify(conn, room, actor, data)
+            actor, ident = _run(conn, work)
+        if data.get('action') == 'add':
+            hub.drop(rid, actor, data['key'])
+        hub.wake(rid)
         return JSONResponse(dict(id=ident), headers=HEADERS)

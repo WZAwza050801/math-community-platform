@@ -1,15 +1,25 @@
 <section class="ib-box wk-board" data-board>
   {{ token() }}
+  <div class="wk-board-head">
+    <div><span data-live-status role="status">连接中</span> <small data-writers></small></div>
+    <button class="ac-btn" type="button" aria-pressed="false" data-focus>专注书写</button>
+  </div>
   <div class="wk-tools" role="group" aria-label="绘图工具">
     {% for tool,label in [('pen','画笔'),('line','直线'),('oval','椭圆'),('math','公式'),('text','文字'),('erase','橡皮'),('pan','移动')] %}
     <button type="button" data-tool="{{ tool }}" aria-pressed="{{ 'true' if tool == 'pen' else 'false' }}">{{ label }}</button>
     {% endfor %}
+  </div>
+  <div class="wk-tools wk-settings" role="group" aria-label="书写设置">
     <span class="wk-palette" role="group" aria-label="颜色">
     {% for code,label in [('ink','墨黑'),('green','松绿'),('blue','靛蓝'),('red','朱红')] %}
       <button type="button" data-color="{{ code }}" aria-label="{{ label }}" aria-pressed="{{ 'true' if code == 'ink' else 'false' }}"></button>
     {% endfor %}
     </span>
-    <button type="button" data-undo disabled>撤销我的一笔</button>
+    <select data-thickness aria-label="笔画粗细">
+      <option value="2">细笔</option><option value="4" selected>中笔</option><option value="7">粗笔</option>
+    </select>
+    <button type="button" data-only-pen aria-pressed="false">仅笔书写</button>
+    <button type="button" data-undo disabled aria-label="撤销我的一笔">撤销</button>
     <button type="button" data-zoom aria-pressed="false">放大</button>
   </div>
   <div class="wk-label" hidden>
@@ -17,7 +27,7 @@
     <div data-sample aria-live="polite"></div>
   </div>
   <div class="rs-between wk-guide">
-    <small data-guide>在网格上拖动画笔，松开后组内同步。</small>
+    <small data-guide>单指书写，双指缩放或移动。</small>
     <small data-count></small>
     <button class="ac-btn" type="button" data-retry hidden>重试同步</button>
   </div>
@@ -29,9 +39,9 @@
         </pattern>
       </defs>
       <rect width="1200" height="750" fill="url(#dots)"/>
-      <g data-layer></g><g data-preview></g>
+      <g data-layer></g><g data-live-strokes></g><g data-preview></g>
     </svg>
   </div>
-  <p>只可撤销自己的笔迹，空间创建人可用橡皮整理全板。公式使用 LaTeX 输入，无需美元符号。</p>
+  <p>书写时组员可见，松笔后保存。只可撤销自己的笔迹，空间创建人可用橡皮整理全板。公式使用 LaTeX 输入，无需美元符号。</p>
   <noscript>共享白板需要启用浏览器脚本。</noscript>
 </section>

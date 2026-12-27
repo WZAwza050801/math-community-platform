@@ -9,11 +9,11 @@
 {% set task = panel == 'tasks' %}
 {% block head %}{{ super() }}
 <link rel="stylesheet" href="/static/campus-spaces.css?v=sync1">
-<link rel="stylesheet" href="/static/space-workroom.css?v=1">
+<link rel="stylesheet" href="/static/space-workroom.css?v=ink1">
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 {% if panel != 'board' %}<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>{% endif %}
-<script defer src="/static/space-workroom.js?v=1"></script>
+<script defer src="/static/space-workroom.js?v=ink1"></script>
 {% endblock %}
 {% block description %}<a href="{{ url }}">{{ room.title }}</a>　/　仅空间成员可见{% endblock %}
 {% block action %}<a class="ac-btn" href="{{ url }}">返回空间</a>{% endblock %}

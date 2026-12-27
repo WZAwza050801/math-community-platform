@@ -131,7 +131,7 @@
     const retry = board.querySelector('[data-retry]');
     const colors = {ink:'#1f2940', blue:'#255ac4', green:'#087a63', red:'#c24035'};
     const tips = {
-      pen:'在网格上拖动画笔，松开后组内同步。', line:'从起点拖到终点。', oval:'沿外接矩形的对角线拖动。',
+      pen:'单指书写，双指缩放或移动。', line:'从起点拖到终点。', oval:'沿外接矩形的对角线拖动。',
       pan:'放大后拖动查看画布，选择画笔可继续绘制。', erase:'点选要擦除的整笔或标注。', math:'输入公式后，轻点白板放置。', text:'输入文字后，轻点白板放置。'
     };
     let tool = 'pen', color = 'ink', active = null, seq = 0, syncing = false, writing = false;
@@ -163,6 +163,15 @@
       Object.entries(attrs).forEach(([name,value]) => el.setAttribute(name, String(value)));
       return el;
     }
+    function strokePath(points) {
+      const [x, y] = points[0];
+      let path = 'M' + x + ' ' + y;
+      for (let i = 1; i < points.length - 1; i++) {
+        const [u,v] = points[i], [a,b] = points[i+1];
+        path += ' Q' + u + ' ' + v + ' ' + (u+a)/2 + ' ' + (v+b)/2;
+      }
+      return path + ' L' + points[points.length-1].join(' ');
+    }
     function render(mark) {
       const [x,y] = mark.points[0];
       const [endX,endY] = mark.points[mark.points.length-1];
@@ -184,10 +193,10 @@
         box.append(label);
         g.append(box);
       } else {
-        const common = {stroke:ink, fill:'none', 'stroke-width':4, 'stroke-linecap':'round','stroke-linejoin':'round'};
+        const common = {stroke:ink, fill:'none', 'stroke-width':mark.width || 4, 'stroke-linecap':'round','stroke-linejoin':'round'};
         const shape = mark.tool === 'oval' ?
           element('ellipse', {...common,cx:(x+endX)/2,cy:(y+endY)/2,rx:Math.abs(x-endX)/2,ry:Math.abs(y-endY)/2}) :
-          element('polyline', {...common,points:mark.points.length === 1 ? [x,y,x,y] : mark.points.flat()});
+          element('path', {...common, d:strokePath(mark.points)});
         const hit = shape.cloneNode();
         hit.setAttribute('stroke-width', 18);
         hit.setAttribute('stroke', 'transparent');
@@ -210,8 +219,13 @@
       undo.disabled = queue.length > 0 || !layer.querySelector('[data-mine="true"]');
       board.querySelector('[data-count]').textContent = layer.childElementCount + ' 个图形';
     }
+    let refreshAgain = false;
     async function pull() {
-      if (syncing || page.hidden || document.hidden) return;
+      if (page.hidden || document.hidden) return;
+      if (syncing) {
+        refreshAgain = true;
+        return;
+      }
       syncing = true;
       try {
         const data = await (await request(endpoint+'?since='+seq)).json();
@@ -232,6 +246,10 @@
         status.textContent = '连接中断，正在重试';
       } finally {
         syncing = false;
+        if (refreshAgain) {
+          refreshAgain = false;
+          pull();
+        }
       }
     }
     async function send() {
@@ -246,7 +264,7 @@
           await request(endpoint, {method:'POST',headers:{'Content-Type':'application/json'},
             body: JSON.stringify({csrf,...current.data})});
         } catch (exc) {
-          if (!exc.status || exc.status >= 500) {
+          if (!exc.status || exc.status === 429 || exc.status >= 500) {
             status.textContent = '还有 ' + queue.length + ' 笔未确认';
             retry.hidden = false;
             writing = false;
@@ -275,12 +293,143 @@
       push({action:'erase',id:Number(g.dataset.mark)});
     }
     undo.addEventListener('click', () => erase([...layer.querySelectorAll('[data-mine="true"]')].pop()));
-    board.querySelector('[data-zoom]').addEventListener('click', e => {
-      const wide = board.querySelector('.wk-paper').classList.toggle('wk-wide');
-      e.currentTarget.setAttribute('aria-pressed', wide);
-      e.currentTarget.textContent = wide ? '适应屏幕' : '放大';
-      if (wide) board.querySelector('[data-tool=pan]').click();
-      else if (tool === 'pan') board.querySelector('[data-tool=pen]').click();
+    // A preview is transient. Only send() above can commit a finished mark.
+    const liveLayer = svg.querySelector('[data-live-strokes]');
+    const writers = board.querySelector('[data-writers]');
+    const indicator = board.querySelector('[data-live-status]');
+    let stream, lastPacket = 0, lastPush = 0, fallback = false;
+    function applyLive(data) {
+      verify(data.handle);
+      if (document.hidden || page.hidden) return;
+      lastPacket = Date.now();
+      const nodes = data.strokes.map(mark => {
+        const g = render(mark);
+        const [x,y] = mark.points[mark.points.length - 1];
+        g.dataset.writer = mark.handle;
+        g.append(element('circle', {cx:x, cy:y, r:8, fill:colors[mark.color], stroke:'white', 'stroke-width':2}));
+        return g;
+      });
+      liveLayer.replaceChildren(...nodes);
+      writers.textContent = data.strokes.length ?
+        data.strokes.map(a => '@' + a.handle).join('、') + ' 正在书写' : '';
+      if (data.seq !== seq) pull();
+    }
+    function clearLive() {
+      liveLayer.replaceChildren();
+      writers.textContent = '';
+    }
+    function connect() {
+      if (document.hidden || stream || !window.EventSource) return;
+      stream = new EventSource(url+'/live');
+      stream.onmessage = event => {
+        lastPush = Date.now();
+        indicator.textContent = '实时同步';
+        indicator.dataset.ready = 'true';
+        applyLive(JSON.parse(event.data));
+      };
+      stream.addEventListener('revoked', () => {
+        stream.close();
+        clearLive();
+        revoke();
+      });
+      stream.onerror = () => {
+        indicator.textContent = '重连中';
+        indicator.dataset.ready = 'false';
+      };
+    }
+    async function recover() {
+      if (page.hidden || document.hidden || fallback) return;
+      const age = Date.now() - lastPacket;
+      if (age > 3800) clearLive();
+      if (Date.now() - lastPush < 2400) return;
+      if (stream && stream.readyState === EventSource.CLOSED) {
+        stream.close();
+        stream = null;
+        connect();
+      }
+      const previous = lastPacket;
+      fallback = true;
+      try {
+        const data = await (await request(url + '/live?once=1')).json();
+        if (previous === lastPacket) {
+          applyLive(data);
+          indicator.dataset.ready = 'false';
+          indicator.textContent = '备用同步';
+        }
+      } catch {
+        indicator.dataset.ready = 'false';
+        indicator.textContent = '等待网络';
+      } finally {
+        fallback = false;
+      }
+    }
+
+    let nextInk = 0, inFlight = false, inkTimer = 0;
+    async function broadcast() {
+      clearTimeout(inkTimer);
+      if (!active || active.tap || inFlight || document.hidden || page.hidden) return;
+      const wait = nextInk - performance.now();
+      if (wait > 0) {
+        inkTimer = setTimeout(broadcast, wait + 1);
+        return;
+      }
+      const stroke = active;
+      if (stroke.data.tool !== 'pen' && stroke.data.points.length < 2) return;
+      inFlight = true;
+      stroke.sent = true;
+      stroke.dirty = false;
+      nextInk = performance.now() + 100;
+      try {
+        await request(url+'/live', {method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({...stroke.data, csrf, action:'preview'}), signal: AbortSignal.timeout(2300)});
+      } catch {
+        indicator.textContent = '预览暂停';
+        indicator.dataset.ready = 'false';
+      } finally {
+        inFlight = false;
+        if (stroke.cancelled) cancelInk(stroke);
+        if (active && !active.tap) inkTimer = setTimeout(broadcast, active.dirty ? 0 : 1100);
+      }
+    }
+    function cancelInk(stroke) {
+      if (!stroke.sent) return;
+      request(url+'/live', {method:'POST', keepalive:true, headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({csrf, action:'cancel', key:stroke.data.key})}).catch(() => {});
+    }
+
+    const paper = svg.parentElement;
+    const zoomButton = board.querySelector('[data-zoom]');
+    const focusButton = board.querySelector('[data-focus]');
+    const onlyPen = board.querySelector('[data-only-pen]');
+    const thickness = board.querySelector('[data-thickness]');
+    let scale = 1;
+    function zoom(value, x, y, originX, originY) {
+      scale = Math.max(1, Math.min(6, value));
+      paper.classList.toggle('wk-wide', scale > 1);
+      svg.style.width = (100 * scale) + '%';
+      paper.scrollLeft = originX * svg.clientWidth - x;
+      paper.scrollTop = originY * svg.clientHeight - y;
+      zoomButton.textContent = scale > 1 ? '适应屏幕' : '放大';
+      zoomButton.setAttribute('aria-pressed', String(scale > 1));
+    }
+    function centeredZoom(value) {
+      zoom(value, paper.clientWidth/2, paper.clientHeight/2, .5, .5);
+    }
+    zoomButton.addEventListener('click', () => centeredZoom(scale > 1 ? 1 : 2.5));
+    function toggleFocus() {
+      const on = board.classList.toggle('wk-focused');
+      focusButton.textContent = on ? '退出专注' : '专注书写';
+      focusButton.setAttribute('aria-pressed', String(on));
+      requestAnimationFrame(() => centeredZoom(on ? Math.max(1, paper.clientHeight * 1.6 / paper.clientWidth) : 1));
+    }
+    focusButton.addEventListener('click', toggleFocus);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && board.classList.contains('wk-focused')) toggleFocus();
+    });
+    onlyPen.addEventListener('click', () => {
+      const enabled = onlyPen.getAttribute('aria-pressed') !== 'true';
+      onlyPen.setAttribute('aria-pressed', String(enabled));
+      guide.textContent = enabled ? '仅触控笔落墨，手指可移动和缩放。' : tips[tool];
     });
     for (const key of ['color','tool']) {
       const buttons = board.querySelectorAll('[data-'+key+']');
@@ -306,74 +455,151 @@
       const {x,y} = new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
       return [Math.round(Math.max(0,Math.min(1200,x))),Math.round(Math.max(0,Math.min(750,y)))];
     }
+    const touches = new Map();
+    let gesture = null, frame = 0;
+    function cancelActive() {
+      if (!active) return;
+      const stroke = active;
+      active = null;
+      stroke.cancelled = true;
+      stroke.node.remove();
+      cancelAnimationFrame(frame);
+      frame = 0;
+      clearTimeout(inkTimer);
+      if (!inFlight) cancelInk(stroke);
+    }
+    function fingers() {
+      const [a, b=a] = touches.values();
+      const rect = paper.getBoundingClientRect();
+      return {x:(a.x+b.x)/2-rect.left, y:(a.y+b.y)/2-rect.top,
+              distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+    }
+    function beginPan() {
+      const p = fingers();
+      gesture = {scale, distance:p.distance, x:(p.x+paper.scrollLeft)/svg.clientWidth,
+                 y:(p.y+paper.scrollTop)/svg.clientHeight};
+    }
+    function samplePoint(e) {
+      const p = coordinates(e);
+      const {tool,points} = active.data;
+      if (tool === 'pen') {
+        const last = points[points.length-1];
+        if (last[0] === p[0] && last[1] === p[1]) return;
+        if (points.length >= 512) active.data.points = points.filter((_,i) => i%2 === 0);
+        active.data.points.push(p);
+      } else {
+        points[1] = p;
+      }
+      active.dirty = true;
+    }
+    function paint() {
+      frame = 0;
+      if (!active) return;
+      const fresh = render(active.data);
+      active.node.replaceWith(fresh);
+      active.node = fresh;
+      broadcast();
+    }
     svg.addEventListener('pointerdown', e => {
-      if (active || !e.isPrimary || e.button !== 0 || page.hidden) return;
-      warn('');
-      if (tool === 'pan') {
-        if (e.pointerType === 'mouse') {
-          const paper = svg.parentElement;
-          const left = paper.scrollLeft, top = paper.scrollTop;
-          svg.setPointerCapture(e.pointerId);
-          const pan = ev => {
-            paper.scrollLeft = left + e.clientX - ev.clientX;
-            paper.scrollTop = top + e.clientY - ev.clientY;
-          };
-          svg.addEventListener('pointermove', pan);
-          svg.addEventListener('lostpointercapture', () => svg.removeEventListener('pointermove',pan), {once:true});
+      if (e.button !== 0 || page.hidden || active?.type === 'pen') return;
+      const finger = e.pointerType === 'touch';
+      if (finger || tool === 'pan') {
+        svg.setPointerCapture(e.pointerId);
+        touches.set(e.pointerId, {x:e.clientX, y:e.clientY});
+        if (tool === 'pan' || touches.size > 1 || gesture ||
+            (finger && onlyPen.getAttribute('aria-pressed') === 'true')) {
+          cancelActive();
+          beginPan();
+          return;
         }
-        return;
       }
-      if (tool === 'erase') {
-        erase(e.target.closest('[data-mark]'));
-        return;
+      if (e.pointerType === 'pen') {
+        // A palm may already be resting on the screen as the stylus lands.
+        if (active?.type === 'touch') cancelActive();
+        touches.clear();
+        gesture = null;
       }
+      if (active || gesture || !e.isPrimary) return;
+      warn('');
+      svg.setPointerCapture(e.pointerId);
+      const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), v => v.toString(16).padStart(2,'0')).join('');
+      const data = {action:'add', key, tool, color, points:[coordinates(e)], width:Number(thickness.value)};
       const label = tool === 'math' || tool === 'text';
       if (label && (!field.value.trim() || !sample())) {
         warn('先填写有效的标注，再轻点白板。');
         field.focus();
         return;
       }
-      const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), v => v.toString(16).padStart(2,'0')).join('');
-      const data = {action:'add', key, tool, color, points:[coordinates(e)], text:label ? field.value.trim() : ''};
-      const node = render(data);
+      if (label) data.text = field.value.trim();
+      const tap = label || tool === 'erase';
+      const node = tap ? element('g', {}) : render(data);
       preview.append(node);
-      fitLabel(node);
-      if (label) {
-        push(data,node);
+      active = {pointer:e.pointerId,type:e.pointerType,data,node,dirty:true,tap,
+                target:e.target.closest('[data-mark]')};
+      if (!tap) broadcast();
+    });
+    svg.addEventListener('pointermove', e => {
+      if (touches.has(e.pointerId)) {
+        touches.set(e.pointerId, {x:e.clientX, y:e.clientY});
+        if (gesture) {
+          const p = fingers();
+          zoom(gesture.scale*p.distance/gesture.distance,p.x,p.y,gesture.x,gesture.y);
+          return;
+        }
+      }
+      if (active?.pointer !== e.pointerId || active.tap) return;
+      for (const point of e.getCoalescedEvents?.() || []) samplePoint(point);
+      samplePoint(e);
+      if (!frame) frame = requestAnimationFrame(paint);
+    });
+    function finish(e) {
+      if (touches.delete(e.pointerId) && gesture) {
+        if (touches.size) beginPan();
+        else gesture = null;
+      }
+      if (active?.pointer !== e.pointerId) return;
+      if (e.type !== 'pointerup') {
+        cancelActive();
         return;
       }
-      svg.setPointerCapture(e.pointerId);
-      active = {pointer:e.pointerId, data,node};
-    });
-    function move(e) {
-      if (active?.pointer !== e.pointerId) return;
-      const {data, node} = active;
-      const point = coordinates(e);
-      if (data.tool === 'pen') {
-        if (data.points.length >= 512) data.points = data.points.filter((_,i) => i%2 === 0);
-        data.points.push(point);
-      } else data.points[1] = point;
-      const fresh = render(data);
-      node.replaceWith(fresh);
-      active.node = fresh;
+      const stroke = active;
+      cancelAnimationFrame(frame);
+      frame = 0;
+      clearTimeout(inkTimer);
+      if (!stroke.tap) samplePoint(e);
+      active = null;
+      if (stroke.data.tool === 'erase') {
+        stroke.node.remove();
+        erase(stroke.target);
+        return;
+      }
+      const final = render(stroke.data);
+      stroke.node.replaceWith(final);
+      fitLabel(final);
+      push(stroke.data,final);
     }
-    svg.addEventListener('pointermove', move);
-    svg.addEventListener('pointerup', e => {
-      if (active?.pointer !== e.pointerId) return;
-      move(e);
-      const {data,node} = active;
-      active = null;
-      push(data,node);
-    });
-    svg.addEventListener('lostpointercapture', e => {
-      if (active?.pointer !== e.pointerId) return;
-      active.node.remove();
-      active = null;
-    });
+    for (const name of ['pointerup','pointercancel','lostpointercapture']) svg.addEventListener(name, finish);
+    svg.addEventListener('contextmenu', e => e.preventDefault());
+    function pause() {
+      cancelActive();
+      touches.clear();
+      gesture = null;
+      stream?.close();
+      stream = null;
+      lastPush = 0;
+      clearLive();
+    }
+    function resume() {
+      connect();
+      pull();
+    }
+    document.addEventListener('visibilitychange', () => document.hidden ? pause() : resume());
+    window.addEventListener('pagehide', pause);
+    window.addEventListener('pageshow', resume);
     window.addEventListener('beforeunload', e => {
       if (queue.length && !page.hidden) { e.preventDefault(); e.returnValue = true; }
     });
-    setInterval(pull, 1800);
-    pull();
+    setInterval(recover, 700);
+    resume();
   }
 })();
