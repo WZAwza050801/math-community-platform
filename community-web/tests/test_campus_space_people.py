@@ -67,7 +67,10 @@ def test_invitation_notice_and_consent(editions):
     assert '内部笔记' not in invite.text and '内部讨论' not in invite.text
     notices = visit(c, 'peer', '/account/notifications').text
     assert notices.count('查看空间邀请') == 1
-    endpoint = re.search('action="(/account/notifications/[^"]+/read)"', notices)[1]
+    # A friendship notice can appear first when both notifications share a timestamp.
+    invite_form = next(form for form in re.findall(r'<form\b.*?</form>', notices, re.S)
+                       if '查看空间邀请' in form)
+    endpoint = re.search('action="(/account/notifications/[^"]+/read)"', invite_form)[1]
     assert post(c, 'peer', 'read', path=endpoint).headers['location'] == INVITES
     assert post(c, 'peer', 'decline', path=room, panel='received').headers['location'] == INVITES
     assert room not in visit(c, 'member', sent).text
