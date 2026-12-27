@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ private_label }} · Mathesis{% endblock %}
 {% block head %}
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="{{ 'same-origin' if private_label == '通知中心' else 'no-referrer' }}">
 <link rel="stylesheet" href="/static/campus-inbox.css?v=1">
 <script defer src="/static/campus-inbox.js?v=3"></script>
 {% include "_private_session_head.html" %}

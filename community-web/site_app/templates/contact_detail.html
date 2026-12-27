@@ -1,13 +1,11 @@
-{% extends "base.html" %}
-{% block title %}反馈详情 · 数学社区{% endblock %}
-{% block head %}{% include "_private_session_head.html" %}{% endblock %}
+{% extends "contact_mine.html" %}
+{% block title %}反馈详情 · Mathesis{% endblock %}
 {% block body %}
 {% set private_label = '反馈详情' %}{% set private_reopen = '/account/contact' %}
 {% include "_private_session_status.html" %}
-<article class="wrap reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
-  <h1>反馈详情</h1><p>{{ categories.get(item.category, '其他') }} · {{ item.created_at }}</p><p style="white-space: pre-wrap">{{ item.body }}</p>
-  <h2>站务回复</h2>{% if item.reply %}<p style="white-space: pre-wrap">{{ item.reply }}</p>{% else %}<p>处理中。</p>{% endif %}
-  {% if correction %}<p>已转交审校 · <a href="/account/problem-corrections/{{ correction.id }}">查看题卡纠错进度</a></p>{% endif %}
-  <a href="/account/contact">返回我的反馈</a>
+<article class="fb fb-compose" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <nav aria-label="面包屑"><a href="/account/contact">我的反馈</a> / 反馈详情</nav>
+  {% include "_contact_case.html" %}
+  <div class="fb-title"><a href="/account/contact">返回我的反馈</a><a href="/contact">提交新反馈 →</a></div>
 </article>
 {% endblock %}

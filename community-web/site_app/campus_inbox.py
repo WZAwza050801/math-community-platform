@@ -48,6 +48,11 @@ def shared_link(body):
 
 def problem_notice(conn, request, row):
     event, _, rest = (row['event_key'] or '').partition(':')
+    if event == 'contact-reply' and re.fullmatch('ct-[a-f0-9]{24}', rest):
+        if conn.execute("SELECT 1 FROM contact_cases WHERE id=? AND user_id=? AND state='replied'",
+                        (rest, row['user_id'])).fetchone():
+            return dict(pageHref='/account/contact/'+rest, pageLabel='查看站务回复')
+        return {}
     if event in ('space-mention', 'space-assign', 'space-review'):
         from site_app.space_workroom import notice
         return notice(conn, request, row)
@@ -99,6 +104,8 @@ def notification_details(conn, request, row):
             data.update(sender=post['sender'], pageLabel=post['title'], body=actions.get(row['body'], row['body']))
     elif (row['event_key'] or '').startswith(('room:', 'spacejoin:', 'joined:', 'space-mention:', 'space-assign:', 'space-review:')):
         data.update(sender='研究空间', **problem_notice(conn, request, row))
+    elif (row['event_key'] or '').startswith('contact-reply:'):
+        data.update(**problem_notice(conn, request, row))
     elif (row['event_key'] or '').startswith('friend:'):
         data.update(sender='好友助手', **problem_notice(conn, request, row))
     elif kind == 'review':

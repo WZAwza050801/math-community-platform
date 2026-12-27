@@ -50,7 +50,7 @@
       </section>
       <section>
         <h2>审阅说明</h2>
-        <p><a href="/contact">反馈这道题的问题</a>，请附上题号和所在章节。</p>
+        <p><a href="/contact?problem={{ draft.uid | urlencode }}">反馈这道题的问题</a>，已自动附上题号。</p>
         <p>仅供校内核对。研究状态和数学结论以原文及专家复核为准。</p>
         {% if draft.kind == 'candidate' %}
         <p>外部候选题{% if not admitted %}，尚未并入正式题库{% endif %}。</p>

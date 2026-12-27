@@ -10,7 +10,7 @@ def _queues(conn):
         ('帖子举报', '/staff/moderation', "reports WHERE state='open'"),
         ('私信举报', '/staff/message-reports', "dm_reports WHERE state='open'"),
         ('申诉', '/staff/moderation', "appeals WHERE state='open'"),
-        ('用户反馈', '/staff/contact', "contact_cases WHERE state IN ('open','sending','delivery_unknown')"),
+        ('用户反馈', '/staff/contact', "contact_cases WHERE state IN ('open','handling','sending','delivery_unknown')"),
         ('题卡纠错', '/staff/problem-corrections',
          "trial_corrections WHERE state IN ('received','reviewing','awaiting_release')"),
     )

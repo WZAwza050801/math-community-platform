@@ -60,6 +60,8 @@
     {% if request.app.state.public_catalog_port | default(none) %}{{ navitem('/published-problems','已批准问题','file') }}{% endif %}
     <p>我的</p>
     {{ navitem('/account/notifications','通知中心','bell','notifications') }}
+    {{ navitem('/contact','提交反馈','pen') }}
+    {{ navitem('/account/contact','我的反馈','file') }}
     {{ navitem('/account/messages','站内信','chat') }}
     {{ navitem('/users/' ~ (viewer.handle | urlencode),'我的主页','person') }}
     {{ navitem('/account/friends','我的好友','layers') }}

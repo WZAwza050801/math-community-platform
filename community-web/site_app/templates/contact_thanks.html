@@ -1,3 +1,13 @@
-{% extends "base.html" %}
-{% block title %}反馈已提交 · 数学社区{% endblock %}
-{% block body %}<article class="wrap reading"><h1>反馈已提交</h1><p>站务会查看你的反馈。登录用户可在「我的反馈」查看回复；访客如果填写了邮箱，站务可以通过邮件回复。</p><p><a href="/contact">返回联系我们</a></p></article>{% endblock %}
+{% extends "_contact_guest.html" %}
+{% block title %}反馈已提交 · Mathesis{% endblock %}
+{% block body %}
+<article class="fb fb-compose">
+  <div class="fb-card">
+    <span class="fb-tag">提交成功</span>
+    <h1>反馈已提交</h1>
+    {% if receipt %}<p>请保存反馈编号 <code>{{ receipt }}</code></p>{% endif %}
+    <p>站务会查看你的反馈。如果你填写了联系邮箱，请留意邮件。</p>
+    <div class="fb-title"><a class="fb-primary" href="/">返回首页</a><a href="/contact">继续反馈</a></div>
+  </div>
+</article>
+{% endblock %}
