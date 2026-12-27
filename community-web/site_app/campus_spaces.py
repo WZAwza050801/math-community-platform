@@ -293,7 +293,8 @@ def render(request, data, status=200, template='campus_spaces.html'):
 
 
 def install(app):
-    from site_app import space_files, space_realtime
+    from site_app import space_files, space_realtime, space_schedule
+    space_schedule.install(app)
     space_files.install(app)
     space_realtime.install(app)
     space_collaboration.install(app)
