@@ -14,6 +14,7 @@ from site_app.writes import (_body, _check_staff_csrf, _db, _html, _now, _privat
                              _require_posting_allowed, _require_user, _require_verified, _run)
 
 ROOT = '/account/spaces'
+INVITATIONS = ROOT + '/invitations'
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS research_rooms (
   id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(forum_user_id) ON DELETE CASCADE,
@@ -97,12 +98,13 @@ def update(conn, request, user, rid, data):
     room = room_for(conn, actor, rid, invitation=inviting)
     owner = room['owner']
     dest = ROOT + '/' + rid
-    if action in ('invite','remove','dissolve') and actor != owner:
+    panel = data.get('panel')
+    if action in ('invite', 'withdraw', 'remove', 'dissolve') and actor != owner:
         raise ApiError(403, 'forbidden', '仅创建人可管理成员和空间。')
     if inviting:
         if action == 'decline':
             conn.execute('DELETE FROM research_people WHERE room=? AND actor=?', (rid, actor))
-            return ROOT
+            return INVITATIONS if panel == 'received' else ROOT
         if not friends(conn, owner, actor):
             missing()
         conn.execute('UPDATE research_people SET joined=1 WHERE room=? AND actor=?', (rid, actor))
@@ -112,15 +114,27 @@ def update(conn, request, user, rid, data):
     elif action == 'dissolve':
         conn.execute('DELETE FROM research_rooms WHERE id=?', (rid,))
         return ROOT
-    elif action in ('invite','remove'):
-        peer = contact(conn, actor, data.get('handle',''))
-        if action == 'remove':
-            conn.execute('DELETE FROM research_people WHERE room=? AND actor=?', (rid,peer))
-        else:
+    elif action in ('invite', 'withdraw', 'remove'):
+        peer = contact(conn, actor, data.get('handle', ''))
+        if action == 'invite':
             if not friends(conn, actor, peer):
-                raise ApiError(403,'forbidden','只能邀请已确认的好友。')
-            if conn.execute('INSERT OR IGNORE INTO research_people VALUES(?,?,0)', (rid,peer)).rowcount:
+                raise ApiError(403, 'forbidden', '只能邀请已确认的好友。')
+            if conn.execute('INSERT OR IGNORE INTO research_people VALUES(?,?,0)', (rid, peer)).rowcount:
                 notify(conn, peer, 'room', '你收到了一份研究空间邀请。')
+        else:
+            # An invitation may have been accepted since the owner loaded the form.
+            changed = conn.execute('DELETE FROM research_people WHERE room=? AND actor=? AND joined=?',
+                                   (rid, peer, int(action == 'remove')))
+            if not changed.rowcount:
+                raise ApiError(409, 'membership_changed', '成员状态已变化，请刷新后确认。')
+        if panel == 'sent':
+            return INVITATIONS + '?scope=sent'
+        if panel == 'members':
+            return dest + '/members'
+        if panel == 'pending':
+            return dest + '/members?scope=pending'
+        if panel == 'invite':
+            return dest + '/invite'
     elif action in KINDS:
         _require_posting_allowed(conn, user)
         body = text(data, 'body', 16000 if action == 'note' else 3000)
@@ -153,15 +167,41 @@ def latest_visible(conn, rid, actor):
     return conn.execute('SELECT max(e.id)' + VISIBLE, (rid, actor, actor)).fetchone()[0] or 0
 
 
+def roster(conn, room, actor):
+    owner = room['owner'] == actor
+    members = conn.execute("""SELECT u.handle,u.nickname,p.joined,p.actor FROM research_people p JOIN users u
+        ON p.actor=u.forum_user_id WHERE p.room=? AND (p.joined=1 OR ?)
+        ORDER BY p.actor=? DESC,p.joined DESC,u.nickname,u.handle""",
+        (room['id'], owner, room['owner'])).fetchall()
+    included = {m['handle'] for m in members}
+    choices = [r for r in directory(conn, actor) if r['accepted'] and r['handle'] not in included] if owner else []
+    return dict(room=room, owner=owner, members=members, choices=choices, edition=current(conn, room['uid']))
+
+
+def invitations(conn, actor, scope):
+    if scope not in ('received', 'sent'):
+        raise ApiError(422, 'invalid_field', '请选择邀请方向。')
+    # Before acceptance, expose only the invitation and the released question.
+    pending = conn.execute("""SELECT r.id,r.title,r.uid,r.owner=? AS sent,u.handle,u.nickname
+        FROM research_people p JOIN research_rooms r ON r.id=p.room
+        JOIN users u ON u.forum_user_id=CASE WHEN r.owner=? THEN p.actor ELSE r.owner END
+        WHERE p.joined=0 AND (p.actor=? OR r.owner=?) ORDER BY r.title,r.id,u.handle""", (actor,) * 4)
+    groups = {'received': [], 'sent': []}
+    titles = {}
+    for row in pending:
+        uid = row['uid']
+        if uid not in titles:
+            edition = current(conn, uid)
+            titles[uid] = edition['title'] if edition else None
+        if titles[uid] is not None:
+            key = 'sent' if row['sent'] else 'received'
+            groups[key].append(dict(row, question=titles[uid]))
+    return dict(rows=groups[scope], received=len(groups['received']), sent=len(groups['sent']), panel=scope)
+
+
 def detail(conn, request, user, rid, before, kind='all'):
     actor = user['forum_user_id']
     room = room_for(conn, actor, rid)
-    owner = room['owner'] == actor
-    members = conn.execute("""SELECT u.handle,u.nickname,p.joined,p.actor FROM research_people p JOIN users u
-        ON p.actor=u.forum_user_id WHERE p.room=? AND (p.joined=1 OR ?) ORDER BY p.joined DESC,u.handle""",
-        (rid,owner)).fetchall()
-    included = {m['handle'] for m in members}
-    choices = [r for r in directory(conn, actor) if r['accepted'] and r['handle'] not in included] if owner else []
     if (kind != 'all' and kind not in KINDS) or before < 0:
         raise ApiError(422, 'invalid_field', '请检查空间记录筛选条件。')
     events = conn.execute("""SELECT e.*,CASE WHEN u.closed THEN '已注销用户' ELSE u.nickname END AS author_name"""
@@ -169,7 +209,7 @@ def detail(conn, request, user, rid, before, kind='all'):
                           (rid, actor, actor, min(before or 2**63-1, 2**63-1), kind, kind)).fetchall()
     archive = getattr(request.app.state, 'trial_research_archive', None)
     papers = {p['ref']:p['title'] for p in archive.papers(request)} if archive else {}
-    return dict(room=room, owner=owner, members=members, choices=choices, edition=current(conn,room['uid']),
+    return dict(**roster(conn, room, actor),
                 events=events[:50], older=events[49]['id'] if len(events)>50 else None,
                 latest=latest_visible(conn, rid, actor), kind=kind, before=before, rendered=preview(room['note']),
                 kinds=KINDS, local_time=local_time, papers=papers, csrf=user['csrf'])
@@ -206,8 +246,23 @@ def overview(conn, actor, uid, scope):
                 selected=uid if uid in questions else '', unavailable=bool(uid and uid not in questions))
 
 
-def render(request, data, status=200):
-    response = _html(request, 'campus_spaces.html', data, status)
+def people_page(request, rid, panel):
+    with _db(request) as conn:
+        conn.execute('BEGIN')
+        user = member(conn, request)
+        actor = user['forum_user_id']
+        room = room_for(conn, actor, rid)
+        if panel != 'members' and room['owner'] != actor:
+            raise ApiError(403, 'forbidden', '仅创建人可管理空间邀请。')
+        data = roster(conn, room, actor)
+    rows = data['choices'] if panel == 'invite' else [
+        r for r in data['members'] if bool(r['joined']) == (panel == 'members')]
+    return render(request, dict(**data, panel=panel, rows=rows, csrf=user['csrf']),
+                  template='campus_space_people.html')
+
+
+def render(request, data, status=200, template='campus_spaces.html'):
+    response = _html(request, template, data, status)
     response.headers['Cache-Control'] = 'private, no-store'
     return response
 
@@ -220,6 +275,24 @@ def install(app):
             user = member(conn, request)
             data = overview(conn, user['forum_user_id'], uid, scope)
         return render(request, dict(**data, csrf=user['csrf']))
+
+    @app.get(INVITATIONS)
+    def invitation_list(request: Request, scope: str = 'received'):
+        with _db(request) as conn:
+            conn.execute('BEGIN')
+            user = member(conn, request)
+            data = invitations(conn, user['forum_user_id'], scope)
+        return render(request, dict(**data, csrf=user['csrf']), template='campus_space_people.html')
+
+    @app.get(ROOT+'/{rid}/members')
+    def members(request: Request, rid: str, scope: str = 'members'):
+        if scope not in ('members', 'pending'):
+            raise ApiError(422, 'invalid_field', '请选择成员范围。')
+        return people_page(request, rid, scope)
+
+    @app.get(ROOT+'/{rid}/invite')
+    def invite(request: Request, rid: str):
+        return people_page(request, rid, 'invite')
 
     @app.get(ROOT+'/{rid}')
     def inside(request: Request, rid: str, before: int = 0, kind: str = 'all'):

@@ -13,11 +13,11 @@
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 <script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
 {% if room %}<script defer src="/static/math-render.js"></script>{% endif %}
-<script defer src="/static/campus-spaces.js?v=2"></script>
+<script defer src="/static/campus-spaces.js?v=3"></script>
 {% endblock %}
 {% block description %}
 {% if room %}研究空间　/　{{ '我创建的' if owner else '我加入的' }}　/　{{ members|selectattr('joined')|list|length }} 位成员
-{% else %}已加入 {{ counts.owned + counts.joined }} 个空间，{{ counts.invited }} 份邀请待处理。{% endif %}
+{% else %}已加入 {{ counts.owned + counts.joined }} 个空间　·　<a href="{{ root }}/invitations">空间邀请（{{ counts.invited }}）</a>{% endif %}
 {% endblock %}
 {% block action %}
 {% if room %}<a class="ac-btn" href="{{ root }}">全部空间</a>
@@ -90,6 +90,8 @@
     </section>
     <section class="ib-box">
       <h2>空间与邀请</h2>
+      <a class="ib-more" href="{{ root }}/invitations">收到的邀请 · {{ counts.invited }} →</a>
+      <a class="ib-more" href="{{ root }}/invitations?scope=sent">已发出的邀请 →</a>
       <p>创建人可以邀请好友。接受邀请后，成员可查看历史记录、编辑共享笔记和参与讨论。</p>
       <a class="ib-more" href="/account/friends">我的好友 →</a>
     </section>
@@ -170,7 +172,9 @@
       <a class="ib-more" href="/problems/{{ room.uid|urlencode }}">进入题目档案 →</a>
     </section>
     <section class="ib-box" id="members">
-      <h2>空间成员</h2>
+      <div class="rs-between"><h2>空间成员</h2>
+        <a href="{{ url }}/members">{{ '管理成员' if owner else '全部成员' }} →</a>
+      </div>
       {% for m in members %}
       <div class="rs-member">
         <a href="/users/{{ m.handle|urlencode }}"><span class="ib-face" aria-hidden="true">{{ m.nickname[:1] }}</span>
@@ -179,13 +183,14 @@
         {% if owner and m.actor != room.owner %}
         <details><summary>{{ '移出' if m.joined else '撤回' }}</summary>
           <form method="post" action="{{ url }}">{{ token() }}<input type="hidden" name="handle" value="{{ m.handle }}">
-            <button class="ac-btn" name="action" value="remove">确认</button>
+            <button class="ac-btn" name="action" value="{{ 'remove' if m.joined else 'withdraw' }}">确认</button>
           </form>
         </details>
         {% endif %}
       </div>
       {% endfor %}
       {% if owner %}
+        <a class="ib-more" href="{{ url }}/invite">查找好友并邀请 →</a>
         {% if choices %}<form method="post" action="{{ url }}">
           {{ token() }}
           <label>邀请好友<select name="handle">{% for r in choices %}<option value="{{ r.handle }}">{{ r.alias or r.nickname }} · @{{ r.handle }}</option>{% endfor %}</select></label>

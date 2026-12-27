@@ -1,0 +1,167 @@
+{% extends "campus_inbox.html" %}
+{% set root = '/account/spaces' %}
+{% set inbox = root ~ '/invitations' %}
+{% set url = root ~ '/' ~ room.id if room else inbox %}
+{% set private_label = ('邀请好友' if panel == 'invite' else '成员管理' if owner else '空间成员') if room else '空间邀请' %}
+{% set english = 'Invite' if panel == 'invite' else 'Members' if room else 'Invitations' %}
+{% set private_reopen = url ~ '/members' if room else inbox %}
+{% set anchor = 'people' %}
+{% set search_text = '查找空间、题目或用户名' if not room else '查找昵称、用户名、备注或分组' if panel == 'invite' else '查找昵称或用户名' %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/campus-friends.css?v=1">
+<link rel="stylesheet" href="/static/campus-spaces.css?v=1">
+<link rel="stylesheet" href="/static/campus-space-people.css?v=1">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+{% if room %}<script defer src="/static/campus-spaces.js?v=3"></script>{% endif %}
+{% endblock %}
+{% block description %}
+{% if room %}<a href="{{ url }}">{{ room.title }}</a>
+{% else %}待处理 {{ received }} 份 · 待确认 {{ sent }} 份{% endif %}
+{% endblock %}
+{% block action %}
+{% if room %}<a class="ac-btn" href="{{ url }}">返回空间</a>
+{% else %}<a class="ac-btn" href="{{ root }}">全部空间</a>{% endif %}
+{% endblock %}
+
+{% macro fields(r) %}
+  {{ token() }}<input type="hidden" name="panel" value="{{ panel }}">
+  {% if panel != 'received' %}<input type="hidden" name="handle" value="{{ r.handle }}">{% endif %}
+{% endmacro %}
+
+{% macro person(r) %}
+<a class="fr-person" data-peer-name href="/users/{{ r.handle|urlencode }}">
+  <span class="ib-face" aria-hidden="true">{{ (r.alias or r.nickname)[:1] }}</span>
+  <span><strong>{{ r.alias or r.nickname }}</strong>
+    <small>{% if r.alias %}{{ r.nickname }} · {% endif %}@{{ r.handle }}</small>
+    {% if r.circle %}<small class="fr-group">{{ r.circle }}</small>{% endif %}
+  </span>
+</a>
+{% endmacro %}
+
+{% block inbox %}
+<div class="rs-grid fr sp" {% if room %}data-roster{% endif %}>
+  <section class="ib-box fr-main" id="people" aria-label="{{ private_label }}">
+    <nav class="ib-tabs" aria-label="{{ '空间成员与邀请' if room else '邀请方向' }}">
+      {% if room %}
+      <a href="{{ url }}/members" {% if panel == 'members' %}aria-current="page"{% endif %}>空间成员 {{ members|selectattr('joined')|list|length }}</a>
+      {% if owner %}
+      <a href="{{ url }}/members?scope=pending" {% if panel == 'pending' %}aria-current="page"{% endif %}>待接受 {{ members|rejectattr('joined')|list|length }}</a>
+      <a href="{{ url }}/invite" {% if panel == 'invite' %}aria-current="page"{% endif %}>邀请好友</a>
+      {% endif %}
+      {% else %}
+      <a href="{{ inbox }}" {% if panel == 'received' %}aria-current="page"{% endif %}>收到的邀请 {{ received }}</a>
+      <a href="{{ inbox }}?scope=sent" {% if panel == 'sent' %}aria-current="page"{% endif %}>已发出的邀请 {{ sent }}</a>
+      {% endif %}
+    </nav>
+    {% if rows %}
+    <div class="fr-filters">
+      <label data-search-label hidden><span class="ac-sr">{{ search_text }}</span>
+        <input type="search" autocomplete="off" data-search placeholder="{{ search_text }}">
+      </label>
+    </div>
+    {% endif %}
+    <ul>
+      {% for r in rows %}
+      <li class="fr-row" data-peer="{{ r.handle }}">
+        {% if room %}
+          {{ person(r) }}
+          {% if panel == 'members' %}
+            {% if r.handle == viewer.handle %}<small>我</small>{% endif %}
+            <span class="rs-tag{% if r.actor != room.owner %} blue{% endif %}">{{ '创建人' if r.actor == room.owner else '成员' }}</span>
+            {% if owner and r.actor != room.owner %}
+            <details class="fr-manage">
+              <summary>移出成员</summary>
+              <p>移出后，{{ r.nickname }} 将无法访问此空间，已发布的内容会保留。</p>
+              <form method="post" action="{{ url }}">{{ fields(r) }}
+                <button class="ac-btn danger" name="action" value="remove">确认移出</button>
+              </form>
+            </details>
+            {% endif %}
+          {% elif panel == 'pending' %}
+            <span class="rs-tag waiting">待接受</span>
+            <form method="post" action="{{ url }}">{{ fields(r) }}
+              <button class="ac-btn" name="action" value="withdraw">撤回邀请</button>
+            </form>
+          {% else %}
+            <form method="post" action="{{ url }}">{{ fields(r) }}
+              <button class="ac-btn solid" name="action" value="invite">发送邀请</button>
+            </form>
+          {% endif %}
+        {% else %}
+          <span class="ib-face" aria-hidden="true">{{ r.nickname[:1] }}</span>
+          <div class="sp-request" data-peer-name>
+            {% if r.sent %}<a class="sp-title" href="{{ root }}/{{ r.id }}/members?scope=pending">{{ r.title }}</a>
+            {% else %}<strong class="sp-title">{{ r.title }}</strong>{% endif %}
+            <p>{{ '已邀请' if r.sent else '来自' }} <a href="/users/{{ r.handle|urlencode }}">{{ r.nickname }} · @{{ r.handle }}</a></p>
+            <a class="rs-question" href="/problems/{{ r.uid|urlencode }}"><span>{{ r.uid.removeprefix('op-2026-') }}</span><span data-problem-math>{{ r.question }}</span></a>
+          </div>
+          <form class="fr-actions" method="post" action="{{ root }}/{{ r.id }}" aria-label="处理 {{ r.title }} 的邀请">
+            {{ fields(r) }}
+            {% if r.sent %}
+            <small>待确认</small><button class="ac-btn" name="action" value="withdraw">撤回邀请</button>
+            {% else %}
+            <button class="ac-btn" name="action" value="decline">婉拒</button>
+            <button class="ac-btn solid" name="action" value="join">接受邀请</button>
+            {% endif %}
+          </form>
+        {% endif %}
+      </li>
+      {% else %}
+      <li class="ib-empty">
+        {% if panel == 'invite' %}暂无可邀请的好友。<a href="/account/friends/requests#add-friend">添加好友 →</a>
+        {% elif panel == 'pending' %}暂无待接受的邀请。<a href="{{ url }}/invite">邀请好友 →</a>
+        {% elif panel == 'sent' %}没有等待确认的邀请。<a href="{{ root }}?scope=owned">查看我创建的空间 →</a>
+        {% else %}暂无待处理的空间邀请。<a href="{{ root }}">查看研究空间 →</a>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="ib-empty" role="status" data-no-match hidden>当前列表没有匹配的结果。</p>
+  </section>
+  <aside>
+    {% if room %}
+    <section class="ib-box rs-source">
+      <h2>关联问题</h2>
+      <span class="rs-tag blue">{{ room.uid.removeprefix('op-2026-') }}</span>
+      <strong data-problem-math>{{ edition.title }}</strong>
+      <a class="ib-more" href="/problems/{{ room.uid|urlencode }}">进入题目档案 →</a>
+    </section>
+    <section class="ib-box fr-links">
+      {% if owner %}
+      <h2>邀请与管理</h2>
+      <p>只有创建人可以邀请已确认的好友。对方接受后即可查看历史记录、编辑共享笔记和参与讨论。</p>
+      {% if panel == 'invite' %}
+      <p>已加入或正在等待确认的好友会从此列表隐藏。好友备注和分组仅自己可见。</p>
+      <a href="{{ url }}/members?scope=pending">查看待接受的邀请 →</a>
+      {% else %}<a href="{{ url }}/invite">邀请好友 →</a>{% endif %}
+      <a href="/account/friends">我的好友 →</a>
+      {% else %}
+      <h2>我的成员身份</h2>
+      <p>你可以编辑共享笔记和参与讨论。邀请和移出成员由空间创建人管理。</p>
+      <details>
+        <summary>退出空间</summary>
+        <p>退出后将无法访问此空间，已有贡献会保留。</p>
+        <form method="post" action="{{ url }}">{{ token() }}
+          <button class="ac-btn danger" name="action" value="leave">确认退出</button>
+        </form>
+      </details>
+      {% endif %}
+      <a href="{{ inbox }}">全部空间邀请 →</a>
+    </section>
+    {% else %}
+    <section class="ib-box fr-links">
+      <h2>邀请好友</h2>
+      <p>进入自己创建的空间，点击「管理成员」邀请好友。</p>
+      <a href="{{ root }}?scope=owned">我创建的空间 →</a>
+      <a href="{{ root }}#new-space">新建研究空间 →</a>
+    </section>
+    <section class="ib-box fr-links">
+      <h2>加入空间</h2>
+      <p>接受邀请后，组内成员可以看到你的昵称和用户名。你可以查看历史讨论、共享笔记和论文。</p>
+      <a href="{{ root }}?scope=joined">我加入的空间 →</a>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

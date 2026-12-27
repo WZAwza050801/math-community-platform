@@ -1,5 +1,5 @@
 (() => {
-  const room = document.querySelector('[data-room]');
+  const room = document.querySelector('[data-room], [data-roster]');
   if (!room) {
     const picker = document.querySelector('#new-space select[name=uid]');
     if (picker) {
@@ -29,40 +29,44 @@
     return;
   }
   const page = room.closest('[data-private-owner]');
-  const kind = page.querySelector('[data-entry-kind]');
-  const paper = page.querySelector('[data-entry-paper]');
-  if (paper) {
-    const sync = () => { paper.hidden = kind.value !== 'paper'; };
-    kind.addEventListener('change', sync);
-    sync();
-  }
-  const editor = page.querySelector('[data-note-editor]');
-  const tools = editor.querySelector('.rs-tools');
-  const body = editor.elements.body;
-  const formats = {
-    bold: ['**', '加粗文字', '**'], italic: ['*', '斜体文字', '*'], heading: ['## ', '小标题', ''],
-    formula: ['$$', 'x^2', '$$'], quote: ['> ', '引用文字', ''], code: ['`', '代码', '`']
-  };
-  tools.hidden = false;
-  tools.addEventListener('click', event => {
-    const format = formats[event.target.closest('button')?.dataset.format];
-    if (!format) return;
-    const start = body.selectionStart;
-    const end = body.selectionEnd;
-    let [prefix, example, suffix] = format;
-    if (prefix === '$$') {
-      if (start && body.value[start - 1] !== '\n') prefix = '\n\n' + prefix;
-      if (end < body.value.length && body.value[end] !== '\n') suffix += '\n\n';
-    } else if (!suffix && start && body.value[start - 1] !== '\n') {
-      prefix = '\n' + prefix;
+  if (room.hasAttribute('data-room')) setupEditor();
+
+  function setupEditor() {
+    const kind = page.querySelector('[data-entry-kind]');
+    const paper = page.querySelector('[data-entry-paper]');
+    if (paper) {
+      const sync = () => { paper.hidden = kind.value !== 'paper'; };
+      kind.addEventListener('change', sync);
+      sync();
     }
-    const value = body.value.slice(start, end) || example;
-    if (body.value.length - (end - start) + prefix.length + value.length + suffix.length > body.maxLength) return;
-    body.setRangeText(prefix + value + suffix, start, end);
-    body.focus();
-    body.setSelectionRange(start + prefix.length, start + prefix.length + value.length);
-    body.dispatchEvent(new Event('input', {bubbles: true}));
-  });
+    const editor = page.querySelector('[data-note-editor]');
+    const tools = editor.querySelector('.rs-tools');
+    const body = editor.elements.body;
+    const formats = {
+      bold: ['**', '加粗文字', '**'], italic: ['*', '斜体文字', '*'], heading: ['## ', '小标题', ''],
+      formula: ['$$', 'x^2', '$$'], quote: ['> ', '引用文字', ''], code: ['`', '代码', '`']
+    };
+    tools.hidden = false;
+    tools.addEventListener('click', event => {
+      const format = formats[event.target.closest('button')?.dataset.format];
+      if (!format) return;
+      const start = body.selectionStart;
+      const end = body.selectionEnd;
+      let [prefix, example, suffix] = format;
+      if (prefix === '$$') {
+        if (start && body.value[start - 1] !== '\n') prefix = '\n\n' + prefix;
+        if (end < body.value.length && body.value[end] !== '\n') suffix += '\n\n';
+      } else if (!suffix && start && body.value[start - 1] !== '\n') {
+        prefix = '\n' + prefix;
+      }
+      const value = body.value.slice(start, end) || example;
+      if (body.value.length - (end - start) + prefix.length + value.length + suffix.length > body.maxLength) return;
+      body.setRangeText(prefix + value + suffix, start, end);
+      body.focus();
+      body.setSelectionRange(start + prefix.length, start + prefix.length + value.length);
+      body.dispatchEvent(new Event('input', {bubbles: true}));
+    });
+  }
 
   let pending = false;
   async function check() {
@@ -80,7 +84,8 @@
       if (data.handle !== page.dataset.privateOwner) {
         page.hidden = true;
         location.replace('/account/spaces');
-      } else if (String(data.revision) !== room.dataset.revision || String(data.latest) !== room.dataset.latest) {
+      } else if (room.hasAttribute('data-room') &&
+                 (String(data.revision) !== room.dataset.revision || String(data.latest) !== room.dataset.latest)) {
         room.querySelector('[data-room-update]').hidden = false;
       }
     } catch { /* The existing private-session guard checks again on focus. */ }

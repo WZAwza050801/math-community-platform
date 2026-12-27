@@ -39,7 +39,7 @@ def question_card(conn, uid):
 def problem_notice(conn, request, row):
     event, _, rest = (row['event_key'] or '').partition(':')
     if event == 'room':
-        return dict(pageHref='/account/spaces', pageLabel='查看研究邀请')
+        return dict(pageHref='/account/spaces/invitations', pageLabel='查看空间邀请')
     if event == 'friend':
         if rest.startswith('request:') or row['body'] == '你收到了一条好友申请。':
             return dict(pageHref='/account/friends/requests', pageLabel='处理好友申请')
