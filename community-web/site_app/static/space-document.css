@@ -1,0 +1,66 @@
+/* Real-time reading uses the notebook layout. Composition follows the math editor. */
+body.campus-inbox:has(.sd .sn-editor) { --channel: #736bdb; --accent: #5147bd; --tint: #efedff; }
+[data-color-scheme=dark] body.campus-inbox:has(.sd .sn-editor) { --accent: #c4bcff; --tint: #353157; }
+.ib:has(.sd) .ib-head { flex-wrap: wrap; }
+.ib:has(.sd) .ib-head > div:first-child { flex: 1 1 240px; min-width: 0; }
+.ib:has(.sd) a:not(:hover,:focus-visible) { text-decoration: none; }
+.sd :is(.ib-box, .sn-columns > *, [data-editor]) { min-width: 0; }
+.sd :is(.ac-btn, .rs-tools button) { cursor: pointer; }
+.sd .rs-grid [hidden] { display: none !important; }
+.sd .sd-links { display: flex; gap: 8px 18px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line); margin-top: 16px; }
+.sd .rs-grid .sd-presence { margin: 14px 0 0; }
+.sd .sd-presence strong { font-size: 15px; font-weight: 500; }
+.sd .sd-meta { gap: 8px 14px; }
+.sd aside .ib-box h2, .sd .sn-columns .rs-between h2 { margin: 0; font-weight: 600; }
+.sd .sd-warning { border-left: 3px solid var(--ib-peer); color: var(--ink); margin-top: 14px; padding: 10px 14px; background: var(--ib-faint); }
+.sd .sd-warning pre { overflow: auto; max-height: 220px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sd .sd-warning summary { color: var(--ib-peer); padding: 3px 0; }
+.sd .sd-warning input { accent-color: var(--accent); }
+.sd .rs-note { overflow-wrap: anywhere; }
+.sd .rs-note :is(h1,h2,h3,h4) { scroll-margin-top: 74px; }
+.sd .rs-note .formula-scroll:not(.formula-inline) { background: var(--ib-faint); }
+.sd .rs-note .katex-display { padding: 12px; }
+.sd .rs-note .katex { font-size: 1.08em; }
+.sd .rs-note :is(.formula-inline, .formula-display, pre, img) { max-width: 100%; }
+.sd .sn-editor .rs-note :is(.formula-source-toggle,.formula-copy) { display: none; }
+.sd .rs-note .formula-inline { padding: 0; border: 0; background: none; }
+.sd .rs-note .formula-inline[tabindex] { cursor: pointer; }
+.sd .rs-note .formula-inline[tabindex]:not(:focus-within) > :is(.formula-source-toggle,.formula-src,.meta) { display: none; }
+.ib .sd button:disabled { cursor: default; opacity: .55; }
+.sd .sn-editor .rs-note { margin: 0; border: 0; line-height: 1.85; }
+.sd .sn-editor .rs-note p { color: var(--ink); }
+.sd [data-sections] { margin-top: 12px; max-height: 42vh; overflow-y: auto; }
+.sd [data-sections] a { display: block; padding: 11px 12px; color: var(--ink); font-size: 14px; }
+.sd [data-sections] a[aria-current] { background: var(--ib-blue); border-radius: 5px; color: var(--ib-link); }
+.sd [data-editors] li { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.sd [data-editors] small { display: block; }
+.sd [data-saved]:not(:empty) { color: var(--accent); }
+.sd .sd-compose .rs-tools button { min-height: 36px; padding-inline: 10px; }
+.sd .rs-tools button:first-child { font: bold 17px Georgia, serif; }
+.sd .rs-tools button:nth-child(2) { font: italic 17px Georgia, serif; }
+.sd .rs-tools button:nth-child(4) { border-left: 1px solid var(--line); }
+.sd .rs-tools [data-undo] { margin-left: auto; }
+.sd .rs-tools :is([data-undo],[data-redo]) { color: var(--muted); font-size: 13px; }
+.sd .sd-link-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin-bottom: 16px; }
+.sd .sd-link-form label { flex: 1 1 146px; min-width: 0; margin: 0; }
+.sd .sd-link-form p { flex-basis: 100%; }
+.sd .sd-link-form input { display: block; margin-top: 5px; }
+.sd .sd-link-form button { min-height: 41px; }
+.sd .cm-editor { height: clamp(300px,39vh,580px); border: 1px solid var(--field); border-radius: 5px; font-size: 15px; color: var(--ink); }
+.sd .cm-scroller { overflow: auto; line-height: 1.8; }
+.sd .cm-editor .cm-content { padding: 16px 10px; caret-color: var(--ink); }
+.sd .cm-focused { outline: 2px solid var(--accent); }
+.sd .cm-cursor { border-left-color: var(--ink); }
+.sd .rt-caret { display: inline-block; width: 0; height: 1.18em; position: relative; vertical-align: text-bottom; border-left: 2px solid var(--caret); }
+.sd .rt-caret::after { content: attr(data-person); position: absolute; top: -12px; white-space: nowrap; pointer-events: none; line-height: 12px; max-width: 90px; overflow: hidden; text-overflow: ellipsis; left: -2px; padding: 0 4px; border-radius: 3px; font: 11px/13px system-ui; color: white; background: var(--caret); }
+@media (min-width: 1041px) {
+  .sd .sd-compose:not(.sn-expanded) .rs-note { max-height: clamp(300px,39vh,580px); overflow: auto; }
+}
+@media (max-width: 620px) {
+  .ib:has(.sd) .ib-head > .sn-actions { flex: 1 1 100%; }
+  .sd .ac-btn, .ib:has(.sd) .ib-head .ac-btn { min-height: 42px; }
+  .sd .sd-compose .rs-tools button { padding-inline: 2px; min-height: 39px; font-size: 14px; }
+  .sd .rs-tools [data-undo] { margin-left: 0; }
+  .sd .cm-editor { font-size: 16px; height: clamp(250px,36dvh,420px); }
+  .sd .sn-footer .ac-btn { padding-inline: 8px; font-size: 13px; }
+}

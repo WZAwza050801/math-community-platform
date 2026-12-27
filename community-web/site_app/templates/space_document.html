@@ -1,0 +1,131 @@
+{% extends "campus_inbox.html" %}
+{% set url = '/account/spaces/' ~ room.id %}
+{% set editor = url ~ '/document' %}
+{% set reader = editor ~ '/read' %}
+{% set private_label = '实时文档' if reading else '多人协同编辑' %}
+{% set english = 'Document' if reading else 'Compose' %}
+{% set private_reopen = reader %}
+{% set anchor = 'workspace' %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/campus-spaces.css?v=sync1">
+<link rel="stylesheet" href="/static/space-notebook.css?v=1">
+<link rel="stylesheet" href="/static/space-document.css?v=1">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+<script defer src="/static/math-render.js"></script>
+{% if not reading %}<script defer src="/static/vendor/codemirror/codemirror.js?v=collab1"></script>{% endif %}
+<script defer src="/static/space-realtime.js?v=1"></script>
+<script defer src="/static/space-{{ 'reader.js?v=1' if reading else 'document.js?v=2' }}"></script>
+{% endblock %}
+{% block description %}<a href="{{ url }}">研究空间</a>　/　{{ room.title }}{% endblock %}
+{% block action %}
+{% if reading %}<a class="ac-btn solid" href="{{ editor }}">多人协同编辑</a>
+{% else %}<div class="sn-actions"><a href="{{ reader }}">阅读文档</a><a class="ac-btn" href="{{ url }}/history">已发布版本</a></div>{% endif %}
+{% endblock %}
+
+{% macro source() %}
+<a class="rs-question" href="{{ question_info.href }}">
+  <span>关联题目 {{ question_info.number }}</span>
+  <span data-problem-math>{{ question_info.title }}</span>
+</a>
+{% endmacro %}
+
+{% macro tools() %}
+<nav class="sd-links" aria-label="空间工具">
+  <a href="{{ url }}/chat">群聊</a><a href="{{ url }}/note">共享笔记</a><a href="{{ url }}/board">数学白板</a>
+  <a href="{{ url }}/board/history">白板历史</a><a href="{{ url }}/activity">讨论与进展</a>
+</nav>
+{% endmacro %}
+
+{% block inbox %}
+<div id="workspace" class="sn sd" data-base="{{ url }}"{% if reading %} data-stamp="{{ stamp }}"{% endif %}>
+  {{ token() }}
+  <p class="ib-error" role="alert" data-error hidden></p>
+  {% if reading %}
+  <div class="rs-grid sn-reader">
+    <aside>
+      <section class="ib-box" data-outline hidden>
+        <h2>文档目录</h2>
+        <nav aria-label="文档目录" data-sections></nav>
+      </section>
+      <section class="ib-box">
+        <div class="rs-between"><h2>正在编辑</h2><a href="{{ url }}/members">空间成员 →</a></div>
+        <ul data-editors>
+          {% for person in editors %}<li><span class="ib-face" aria-hidden="true">{{ person.name[:1] }}</span><span>{{ person.name }}<small>@{{ person.handle }}</small></span></li>
+          {% else %}<li><p>暂时无人编辑</p></li>{% endfor %}
+        </ul>
+        {{ tools() }}
+      </section>
+    </aside>
+    <section class="ib-box sn-paper">
+      <div class="rs-between"><span class="rs-tag">组内可见</span><small data-sync role="status">已载入 · 第 {{ version }} 次编辑</small></div>
+      <h2>{{ room.title }}</h2>
+      {{ source() }}
+      <p class="sd-warning" data-diverged {% if not conflict %}hidden{% endif %}>共享笔记另有更新，发布前请在编辑页核对。</p>
+      <div class="sc-prose rs-note" data-rendered {% if not html %}hidden{% endif %}>{{ html|safe }}</div>
+      <div class="ib-empty" data-empty {% if html %}hidden{% endif %}>
+        <p>文档还是空的。开始编辑后，空间成员可以实时看到内容。</p>
+        <a class="ib-more" href="{{ editor }}">写下第一段 →</a>
+      </div>
+      <div class="rs-between sd-meta">
+        <small data-length>{{ length }} 字</small>
+        <a data-edition href="{{ url }}/note">{% if matches and revision %}已发布为第 {{ revision }} 版{% elif revision %}共享笔记 · 第 {{ revision }} 版{% else %}尚未发布{% endif %}</a>
+        <a href="{{ editor }}/export" data-export {% if not html %}hidden{% endif %}>导出 Markdown</a>
+      </div>
+      <noscript>刷新页面可查看最新编辑。</noscript>
+    </section>
+  </div>
+  {% else %}
+  <div class="rs-grid sn-editor">
+    <section class="ib-box sd-summary">
+      <div class="rs-between"><span class="rs-tag">共同写作</span><small data-sync role="status">正在连接…</small></div>
+      <div class="rs-between sd-presence"><strong data-peers>正在核对在线成员</strong><small>输入自动同步给空间成员</small></div>
+      {{ source() }}
+      <details data-conflict class="sd-warning" hidden>
+        <summary>共享笔记另有更新，请对照最新版本手动合并</summary>
+        <pre></pre>
+        <label><input type="checkbox"> 我已核对新版笔记，确认发布当前联编内容</label>
+      </details>
+    </section>
+    <section class="ib-box sd-compose">
+      <noscript>编辑文档需要启用浏览器脚本。<a href="{{ reader }}">阅读实时文档</a></noscript>
+      <div class="rs-tools" role="group" aria-label="文档格式">
+        {% for label, name, insert in [('B','加粗','**|**'), ('I','斜体','*|*'), ('H₂','小标题','## '), ('∑ 公式','行内公式','$|$'), ('独立公式','独立公式','$$\n|\n$$'), ('代码','代码','`|`'), ('引用','引用','> ')] %}
+        <button type="button" title="{{ name }}" aria-label="{{ name }}" data-insert="{{ insert }}">{{ label }}</button>
+        {% endfor %}
+        <button type="button" data-link="image">图片</button>
+        <button type="button" data-link="link">链接</button>
+        <button type="button" data-undo>撤销</button><button type="button" data-redo>重做</button>
+      </div>
+      <form class="sd-link-form" data-link-form hidden>
+        <label><span data-link-label>链接文字</span><input name="caption" maxlength="160" required></label>
+        <label>网址<input type="url" name="address" placeholder="https://" required maxlength="1500"></label>
+        <button class="ac-btn" type="submit">插入</button><button class="ac-btn" type="button" data-cancel>取消</button>
+        <p data-image-note hidden>图片以链接显示，阅读时不会自动连接外部网站。</p>
+      </form>
+      <div class="sn-columns">
+        <section>
+          <div class="rs-between"><h2>正文</h2><small>Markdown</small></div>
+          <div data-editor></div>
+        </section>
+        <section>
+          <div class="rs-between"><h2>实时预览</h2><button type="button" data-expand aria-pressed="false">独立预览 ↗</button></div>
+          <div class="sc-prose rs-note" data-rendered></div>
+        </section>
+      </div>
+      <div class="rs-between sn-footer">
+        <small data-length>0 / 16000 字</small>
+        <div class="sn-actions">
+          <button class="ac-btn" type="button" data-backup disabled>下载本地副本</button>
+          <button class="ac-btn solid" type="button" data-publish disabled>发布为共享笔记</button>
+        </div>
+      </div>
+      <p data-saved role="status"></p>
+      <p>发布后生成一版共享笔记，个人草稿保持不变。离开前请确认已同步。</p>
+      {{ tools() }}
+    </section>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

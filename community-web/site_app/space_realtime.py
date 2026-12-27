@@ -164,13 +164,42 @@ def install(app):
         return render(request, data, template='space_chat.html')
 
     @app.get(ROOT+'/{rid}/document')
+    @app.get(ROOT+'/{rid}/document/read')
+    def live_document(request: Request, rid: str):
+        with _db(request) as conn:
+            conn.execute('BEGIN')
+            user, room = access(conn, request, rid)
+            reading = request.url.path.endswith('/read')
+            data = dict(room=room, reading=reading, csrf=user['csrf'], question_info=question_card(conn, room['uid']))
+            if reading:
+                data.update(document.reader(conn, request, room, user['forum_user_id']))
+        return render(request, data, template='space_document.html')
+
+    @app.get(ROOT+'/{rid}/document/read/state')
+    def read_document(request: Request, rid: str, known: str = ''):
+        with _db(request) as conn:
+            conn.execute('BEGIN')
+            user, room = access(conn, request, rid)
+            packet = document.reader(conn, request, room, user['forum_user_id'], known)
+        return JSONResponse(dict(handle=user['handle'], **packet), headers=HEADERS)
+
+    @app.get(ROOT+'/{rid}/document/export')
+    def export_document(request: Request, rid: str):
+        with _db(request) as conn:
+            conn.execute('BEGIN')
+            _, room = access(conn, request, rid)
+            doc = document.state(conn, room)
+            if not doc['body'].strip():
+                missing()
+        return Response(doc['body'], media_type='text/markdown', headers={
+            **HEADERS, 'Content-Disposition': 'attachment; filename="Mathesis-document.md"'})
+
     @app.get(ROOT+'/{rid}/board/history')
     def page(request: Request, rid: str):
         with _db(request) as conn:
             conn.execute('BEGIN')
             user, room = access(conn, request, rid)
-            panel = request.url.path.split('/')[-1]
-            data = dict(room=room, owner=room['owner']==user['forum_user_id'], panel=panel, csrf=user['csrf'])
+            data = dict(room=room, owner=room['owner']==user['forum_user_id'], csrf=user['csrf'])
         return render(request, data, template='space_realtime.html')
 
     @app.get(CHAT+'/{mid}/image')

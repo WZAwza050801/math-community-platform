@@ -66,7 +66,7 @@
   <nav class="rs-jump" aria-label="研究协作">
     {% if panel == 'board' %}<a href="{{ url }}">返回空间</a>{% endif %}
     <a href="{{ url }}/note">共享笔记</a>
-    <a href="{{ url }}/chat">群聊</a><a href="{{ url }}/document">实时文档</a>
+    <a href="{{ url }}/chat">群聊</a><a href="{{ url }}/document/read">实时文档</a>
     {% for key,label in panels.items() if panel != 'board' or key != 'board' %}<a href="{{ url }}/{{ key }}" {% if key==panel %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
     <a href="{{ url }}/activity">讨论与进展</a>
     {% if panel != 'board' %}<small role="status" data-status></small>{% endif %}

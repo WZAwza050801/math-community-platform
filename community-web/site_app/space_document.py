@@ -3,6 +3,7 @@ import json
 import re
 from time import monotonic
 
+from site_app.campus_notes import preview
 from site_app.errors import ApiError
 from site_app.space_workroom import people
 from site_app.writes import _now, _require_posting_allowed
@@ -62,7 +63,25 @@ def state(conn, room):
 
 def summary(room, doc):
     return dict(version=doc['version'], base=doc['base'], revision=room['revision'],
+                matches=doc['body'].strip() == room['note'],
                 published=room['note'] if room['revision'] != doc['base'] else None)
+
+
+def reader(conn, request, room, actor, known=''):
+    doc = state(conn, room)
+    stamp = f"{doc['version']}-{doc['base']}-{room['revision']}"
+    now = monotonic()
+    cursors = request.app.state.room_cursors
+    editors = []
+    for handle, row in people(conn, room['id'], actor).items():
+        point = cursors.get((room['id'], row['actor']))
+        if point and now - point[2] <= 7:
+            editors.append(dict(handle=handle, name=row['nickname']))
+    if stamp == known:
+        return dict(stamp=stamp, editors=editors)
+    return dict(stamp=stamp, editors=editors, version=doc['version'], revision=room['revision'],
+                conflict=doc['base'] != room['revision'], matches=doc['body'].strip() == room['note'],
+                html=preview(doc['body']) if doc['body'].strip() else '', length=len(doc['body']))
 
 
 def publish(conn, request, user, room, doc, data):
