@@ -17,7 +17,7 @@
 <script defer src="/static/math-render.js"></script>
 <script defer src="/static/campus-spaces.js?v=notebook1"></script>
 {% endblock %}
-{% block description %}<a href="{{ url }}">{{ room.title }}</a> · <a href="{{ url }}/members">空间成员</a>{% endblock %}
+{% block description %}<a href="{{ url }}">{{ room.title }}</a> · <a href="{{ url }}/members">空间成员</a> · <a href="{{ url }}/document">实时文档</a>{% endblock %}
 {% block action %}
 {% if editing %}
   <div class="sn-actions">

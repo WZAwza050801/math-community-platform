@@ -107,6 +107,8 @@ def notice(conn, request, row):
         return {}
     panel = a['panel']
     url = ROOT + '/' + a['room']
+    if panel == 'chat':
+        return dict(pageHref=url+'/chat#message-'+str(a['target']), pageLabel='查看群聊')
     if panel == 'activity':
         return dict(pageHref=url+'/activity?entry='+str(a['target']), pageLabel='查看讨论')
     if panel == 'discussion':

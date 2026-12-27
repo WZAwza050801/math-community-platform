@@ -1,0 +1,123 @@
+{% extends "campus_inbox.html" %}
+{% set url = '/account/spaces/' ~ room.id %}
+{% set private_label = {'chat':'空间群聊','document':'实时文档','history':'白板历史与导出'}[panel] %}
+{% set english = {'chat':'Chat','document':'Document','history':'History'}[panel] %}
+{% set private_reopen = '/account/spaces' %}
+{% set anchor = 'workspace' %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/campus-spaces.css?v=sync1">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+{% if panel == 'chat' %}<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+{% elif panel == 'document' %}
+<script defer src="/static/vendor/codemirror/codemirror.js?v=collab1"></script>
+<script defer src="/static/math-render.js"></script>
+{% else %}
+<link rel="stylesheet" href="/static/space-workroom.css?v=ink1">
+<script defer src="/static/space-drawing.js?v=1"></script>
+<script defer src="/static/vendor/html2canvas/html2canvas.min.js"></script>
+{% endif %}
+<link rel="stylesheet" href="/static/space-realtime.css?v=1">
+<script defer src="/static/space-realtime.js?v=1"></script>
+<script defer src="/static/space-{{ 'replay' if panel == 'history' else panel }}.js?v=1"></script>
+{% endblock %}
+{% block description %}<a href="{{ url }}">{{ room.title }}</a> · 组内可见{% endblock %}
+{% block action %}<a class="ac-btn" href="{{ url }}">返回空间</a>{% endblock %}
+{% block inbox %}
+<div id="workspace" class="rt" data-base="{{ url }}">
+  {{ token() }}
+  <nav class="rs-jump" aria-label="空间工具">
+    {% for path,label in [('chat','群聊'),('document','实时文档'),('note','共享笔记'),('board','数学白板'),('board/history','白板历史'),('activity','讨论与进展')] %}
+    <a href="{{ url }}/{{ path }}" {% if path == panel or (path == 'board/history' and panel == 'history') %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+    <small role="status" data-sync>正在连接…</small>
+  </nav>
+  <p class="ib-error" role="alert" data-error hidden></p>
+  <noscript>使用实时协作与导出功能需要开启浏览器脚本。</noscript>
+  {% if panel == 'chat' %}
+  <section class="ib-box rt-chat" aria-label="群聊记录">
+    <div class="rt-log" data-log>
+      <button type="button" class="ac-btn" data-older hidden>查看更早消息</button>
+      <p data-empty hidden>这里还没有消息。发一个公式，邀请组员一起讨论。</p>
+      <ol aria-live="polite" aria-relevant="additions" data-conversation></ol>
+    </div>
+    <button type="button" class="ac-btn" data-bottom hidden>查看新消息 ↓</button>
+    <form data-chat>
+      <div class="rt-row" data-quote hidden><span></span><button class="ac-btn" type="button">取消引用</button></div>
+      <textarea name="body" maxlength="2000" rows="3" aria-label="群聊消息" placeholder="输入消息，支持 $LaTeX$、@成员和图片" data-private-draft-field></textarea>
+      <div class="rt-row">
+        <label class="ac-btn">添加图片<input type="file" class="ac-sr" accept="image/png,image/jpeg,image/webp" name="image"></label>
+        <button class="ac-btn" type="button" data-clear hidden>移除图片</button>
+        <small data-image-label>图片最多 2 MB</small>
+        <button class="ac-btn solid rt-end" type="submit">发送</button>
+      </div>
+    </form>
+  </section>
+  {% elif panel == 'document' %}
+  <section class="ib-box rt-doc">
+    <div class="rt-row">
+      <strong>共同写作</strong><small data-peers>正在核对在线成员</small>
+      <a class="rt-end" href="{{ url }}/history">已发布版本 →</a>
+    </div>
+    <p>输入内容会自动同步给全组。发布后生成一版共享笔记，个人草稿保持不变。</p>
+    <details data-conflict hidden>
+      <summary>共享笔记另有更新，请对照最新版本手动合并</summary>
+      <pre></pre>
+      <label><input type="checkbox"> 我已核对新版笔记，确认发布当前联编内容</label>
+    </details>
+    <div class="rt-editor-grid">
+      <div>
+        <div class="rt-row rt-tools">
+          <button type="button" data-insert="## ">标题</button>
+          <button type="button" data-insert="**|**">加粗</button>
+          <button type="button" data-insert="$|$">行内公式</button>
+          <button type="button" data-insert="$$&#10;|&#10;$$">独立公式</button>
+          <button type="button" data-undo>撤销</button><button type="button" data-redo>重做</button>
+        </div>
+        <div data-editor></div>
+      </div>
+      <div>
+        <div class="rt-row"><strong>数学预览</strong><small class="rt-end" data-length></small></div>
+        <div class="sc-prose rt-preview" data-rendered></div>
+      </div>
+    </div>
+    <div class="rt-row">
+      <small data-saved role="status"></small>
+      <button type="button" class="ac-btn" data-backup>下载本地副本</button>
+      <button type="button" class="ac-btn solid rt-end" data-publish disabled>发布为共享笔记</button>
+    </div>
+  </section>
+  {% else %}
+  <section class="ib-box rt-history">
+    <div class="rt-row">
+      <strong data-position>载入画布</strong><small data-time></small>
+      <button class="ac-btn rt-end" type="button" data-newest>载入最新</button>
+    </div>
+    <div class="wk-paper">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" aria-label="历史画布" role="img">
+        <defs><pattern id="grid" patternUnits="userSpaceOnUse" width="30" height="30"><circle cx="15" cy="15" r="1.25" fill="#cbd6df"/></pattern></defs>
+        <rect width="1200" height="750" fill="url(#grid)"/><g data-strokes></g>
+      </svg>
+    </div>
+    <div class="rt-row">
+      <button class="ac-btn" type="button" data-earlier hidden>更早记录</button>
+      <button class="ac-btn" type="button" data-play>播放</button>
+      <input type="range" min="0" max="0" value="0" aria-label="历史进度" data-range>
+      <button class="ac-btn" type="button" data-next hidden>之后记录</button>
+    </div>
+    <div class="rt-row">
+      <select aria-label="定位快照" data-pins><option value="">已保存的快照</option></select>
+      <input type="text" placeholder="快照名称" aria-label="快照名称" maxlength="48" data-name>
+      <button class="ac-btn" type="button" data-pin>保存快照</button>
+    </div>
+    <div class="rt-row">
+      <button class="ac-btn solid" type="button" data-export="png">导出 PNG</button>
+      <button class="ac-btn" type="button" data-export="pdf">导出 PDF</button>
+      <button class="ac-btn" type="button" data-attach>插入实时文档</button>
+      {% if owner %}<button class="ac-btn rt-end" type="button" data-restore>恢复到白板</button>{% endif %}
+    </div>
+    <p>展示已保存的笔迹，按时间分段回放。导出当前所选画布，不含未松笔的临时轨迹。导出的图片和 PDF 可直接阅读，请仅在组内流转。</p>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

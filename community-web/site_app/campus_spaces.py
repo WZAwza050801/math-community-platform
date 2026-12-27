@@ -231,10 +231,12 @@ def timeline(conn, rid, actor, before, kind, entry=None):
 
 
 def detail(conn, request, user, rid, before, kind='all'):
+    from site_app.space_realtime import unread
     actor = user['forum_user_id']
     room = room_for(conn, actor, rid)
     return dict(**roster(conn, room, actor), privateDraft=space_collaboration.personal(conn, rid, actor),
-                **timeline(conn, rid, actor, before, kind), rendered=preview(room['note']),
+                **timeline(conn, rid, actor, before, kind), chatUnread=unread(conn, rid, actor),
+                rendered=preview(room['note']),
                 papers=paper_titles(request), csrf=user['csrf'])
 
 
@@ -291,6 +293,8 @@ def render(request, data, status=200, template='campus_spaces.html'):
 
 
 def install(app):
+    from site_app import space_realtime
+    space_realtime.install(app)
     space_collaboration.install(app)
     space_workroom.install(app)
     @app.get(ROOT)

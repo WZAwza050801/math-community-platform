@@ -20,7 +20,8 @@
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 {% if panel != 'board' %}<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>{% endif %}
-<script defer src="/static/space-workroom.js?v=board1"></script>
+{% if panel == 'board' %}<script defer src="/static/space-drawing.js?v=1"></script>{% endif %}
+<script defer src="/static/space-workroom.js?v=live2"></script>
 {% endblock %}
 {% block description %}<a href="{{ url }}">{{ room.title }}</a>　/　{{ '组内可见' if panel != 'board' else '仅空间成员可见' }}{% endblock %}
 {% block action %}
@@ -65,6 +66,7 @@
   <nav class="rs-jump" aria-label="研究协作">
     {% if panel == 'board' %}<a href="{{ url }}">返回空间</a>{% endif %}
     <a href="{{ url }}/note">共享笔记</a>
+    <a href="{{ url }}/chat">群聊</a><a href="{{ url }}/document">实时文档</a>
     {% for key,label in panels.items() if panel != 'board' or key != 'board' %}<a href="{{ url }}/{{ key }}" {% if key==panel %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
     <a href="{{ url }}/activity">讨论与进展</a>
     {% if panel != 'board' %}<small role="status" data-status></small>{% endif %}
