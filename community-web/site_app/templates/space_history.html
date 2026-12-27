@@ -1,0 +1,56 @@
+{% extends "campus_inbox.html" %}
+{% set private_label = '笔记版本' %}
+{% set english = 'History' %}
+{% set url = '/account/spaces/' ~ room.id %}
+{% set private_reopen = url %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/campus-spaces.css?v=sync1">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/math-render.js"></script>
+{% endblock %}
+{% block description %}{{ room.title }} · 仅空间成员可查看{% endblock %}
+{% block action %}<a class="ac-btn" href="{{ url }}#shared-note">返回笔记</a>{% endblock %}
+{% block inbox %}
+<div class="rs-grid">
+  <div class="rs-main">
+    <section class="ib-box">
+      {% if selected %}
+      <div class="rs-between"><h2>第 {{ selected }} 版</h2>
+        {% if selected == room.revision %}<span class="rs-tag">当前版本</span>{% else %}<a href="#latest-note">对照当前版本 ↓</a>{% endif %}</div>
+      <div class="sc-prose rs-note">{{ historical | safe }}</div>
+      {% if selected != room.revision %}
+      <details>
+        <summary>恢复这一版</summary>
+        <p>恢复后会发布为第 {{ room.revision + 1 }} 版。其他版本及个人草稿仍保留。</p>
+        <form method="post" action="{{ url }}">{{ token() }}
+          <input type="hidden" name="version" value="{{ selected }}">
+          <input type="hidden" name="revision" value="{{ room.revision }}">
+          <button class="ac-btn solid" name="action" value="restore">确认恢复为新版本</button>
+        </form>
+      </details>
+      {% endif %}
+      {% else %}<h2>尚无共享笔记</h2><p>在空间里保存第一版后，你们就可以在这里查看和恢复笔记。</p>{% endif %}
+    </section>
+    {% if selected != room.revision %}
+    <section class="ib-box" id="latest-note">
+      <h2>当前版本 · 第 {{ room.revision }} 版</h2>
+      <div class="sc-prose rs-note">{{ present | safe }}</div>
+    </section>
+    {% endif %}
+  </div>
+  <aside><section class="ib-box">
+    <h2>版本记录</h2>
+    <nav aria-label="笔记版本记录">
+    {% for row in snapshots %}
+      <a class="rs-version" href="{{ url }}/history?version={{ row.revision }}" {% if row.revision == selected %}aria-current="page"{% endif %}>
+        <strong>第 {{ row.revision }} 版</strong>
+        <small>{{ row.name or '空间成员' }} · {{ local_time(row.created) if row.created else '升级前保留' }}</small>
+      </a>
+    {% else %}<p>暂无版本记录。</p>{% endfor %}
+    {% if cursor %}<a href="{{ url }}/history?before={{ cursor }}">查看更早版本 →</a>{% endif %}
+    {% if snapshots and snapshots[0].revision != room.revision %}<a href="{{ url }}/history">回到最新版本</a>{% endif %}
+    </nav>
+  </section></aside>
+</div>
+{% endblock %}

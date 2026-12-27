@@ -68,6 +68,142 @@
     });
   }
 
+  function notebook() {
+    const form = page.querySelector('[data-note-editor]');
+    const {body, revision, draftKey, csrf} = form.elements;
+    const status = form.querySelector('[data-draft-status]');
+    const discard = form.querySelector('[data-discard-draft]');
+    const merge = form.querySelector('[data-merge-check]');
+    const notice = page.querySelector('[data-merge-notice]');
+    let draftBase = form.dataset.base;
+    let shared = form.querySelector('[data-note-source]').value;
+    let pending = null, timer, changed = false, conflict = false, publishing = false;
+    discard.hidden = !draftKey.value;
+    if (!draftKey.value) status.textContent = '输入后自动暂存个人草稿';
+
+    function needMerge(required) {
+      notice.hidden = !required;
+      merge.closest('label').hidden = !required;
+      merge.checked = false;
+      merge.required = required;
+    }
+
+    async function save(action) {
+      const text = body.value;
+      const params = new URLSearchParams({
+        action, csrf: csrf.value, draftKey: draftKey.value, base: draftBase, body: text
+      });
+      discard.disabled = true;
+      status.textContent = action === 'draft' ? '正在暂存…' : '正在舍弃…';
+      try {
+        const response = await fetch(room.dataset.room + '/draft', {
+          method:'POST', body: params, cache:'no-store', redirect:'error', signal: AbortSignal.timeout(10000)
+        });
+        if (response.status === 409) {
+          conflict = true;
+          status.textContent = '另一窗口已更新个人草稿。请复制这里的文字，刷新后核对。';
+          return;
+        }
+        if (!response.ok) throw new Error();
+        draftKey.value = (await response.json()).key;
+        if (action === 'discard') {
+          body.value = body.defaultValue = shared;
+          draftBase = revision.value;
+          needMerge(false);
+        }
+        changed = action === 'draft' && body.value !== text;
+        discard.hidden = !draftKey.value;
+        status.textContent = draftKey.value ? '个人草稿已暂存 · 仅自己可见' : '已舍弃草稿';
+      } catch {
+        status.textContent = '操作未确认，请先复制文字，检查网络后重试。';
+      } finally {
+        discard.disabled = false;
+        pending = null;
+        if (body.value !== text && changed && !conflict) schedule();
+      }
+    }
+    function schedule() {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (changed && !pending && !publishing && !conflict) pending = save('draft');
+      }, 1200);
+    }
+    body.addEventListener('input', () => {
+      changed = true;
+      if (conflict) return;
+      status.textContent = '等待暂存…';
+      schedule();
+    });
+    discard.addEventListener('click', async () => {
+      if (pending || conflict || !confirm('舍弃个人草稿，重新载入最新的共享笔记？')) return;
+      clearTimeout(timer);
+      body.readOnly = true;
+      form.querySelector('.rs-tools').inert = true;
+      pending = save('discard');
+      await pending;
+      body.readOnly = false;
+      form.querySelector('.rs-tools').inert = false;
+    });
+    form.addEventListener('submit', async event => {
+      if (conflict || pending) {
+        event.preventDefault();
+        clearTimeout(timer);
+        if (pending) {
+          await pending;
+          if (!conflict && !publishing) form.requestSubmit(event.submitter);
+        }
+        return;
+      }
+      clearTimeout(timer);
+      publishing = true;
+    });
+    window.addEventListener('beforeunload', event => {
+      if ((!changed && !pending) || publishing || page.hidden) return;
+      event.preventDefault();
+      event.returnValue = true;
+    });
+
+    return async function refresh() {
+      const response = await fetch(location.pathname + location.search, {
+        cache:'no-store', redirect:'error', signal: AbortSignal.timeout(10000)
+      });
+      if (!response.ok) throw new Error();
+      const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const latest = doc.querySelector('[data-room]');
+      if (!latest || latest.dataset.room !== room.dataset.room || page.hidden ||
+          latest.closest('[data-private-owner]').dataset.privateOwner !== page.dataset.privateOwner) return;
+      if (latest.dataset.revision !== room.dataset.revision) {
+        const view = doc.querySelector('[data-note-view]');
+        page.querySelector('[data-note-view]').replaceWith(view);
+        window.renderCommunityMath?.(view);
+        shared = doc.querySelector('[data-note-source]').value;
+        revision.value = latest.dataset.revision;
+        const dirty = !!draftKey.value || changed || !!pending || body.value !== body.defaultValue;
+        if (!dirty) {
+          draftBase = revision.value;
+          body.value = body.defaultValue = shared;
+        }
+        needMerge(dirty);
+      }
+      if (latest.dataset.latest !== room.dataset.latest) {
+        const current = page.querySelector('#activity');
+        const next = doc.querySelector('#activity');
+        const fresh = [];
+        next.querySelectorAll('[data-event-id]').forEach(item => {
+          const old = current.querySelector('[data-event-id="' + item.dataset.eventId + '"]');
+          if (old) item.replaceWith(old);
+          else fresh.push(item.querySelector('[data-problem-math]'));
+        });
+        current.replaceWith(next);
+        fresh.forEach(el => window.renderArchiveProblemMath?.(el));
+      }
+      room.dataset.latest = latest.dataset.latest;
+      room.dataset.revision = latest.dataset.revision;
+      room.querySelector('[data-sync-status]').textContent = '已同步组内更新';
+    };
+  }
+
+  const refresh = room.hasAttribute('data-room') ? notebook() : null;
   let pending = false;
   async function check() {
     if (page.hidden || document.hidden || pending) return;
@@ -86,10 +222,10 @@
         location.replace('/account/spaces');
       } else if (room.hasAttribute('data-room') &&
                  (String(data.revision) !== room.dataset.revision || String(data.latest) !== room.dataset.latest)) {
-        room.querySelector('[data-room-update]').hidden = false;
+        await refresh();
       }
     } catch { /* The existing private-session guard checks again on focus. */ }
     finally { pending = false; }
   }
-  setInterval(check, 8000);
+  setInterval(check, 5000);
 })();

@@ -109,3 +109,11 @@
   .rs-grid .ib-tabs small { display: none; }
   .rs-timeline li[data-event] { padding-left: 16px; }
 }
+
+.rs-grid [hidden] { display: none !important; }
+.rs-grid .rs-merge { display: flex; align-items: center; gap: 8px; margin: 12px 0; color: var(--stop); }
+.rs-grid .rs-merge input { width: auto; min-height: 0; margin: 0; flex: none; }
+.rs-grid [data-note-editor] .rs-between + .rs-between { margin-top: 10px; }
+.rs-grid .rs-version { display: grid; gap: 3px; padding: 10px; border-left: 3px solid transparent; }
+.rs-grid .rs-version[aria-current], .rs-grid .rs-version:hover { border-color: var(--accent); background: var(--tint); }
+.rs-jump [data-sync-status] { color: var(--muted); }

@@ -4,6 +4,7 @@ from secrets import token_hex
 from fastapi import Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
+from site_app import space_collaboration
 from site_app.campus_friends import contact, directory, friends, notify
 from site_app.campus_inbox import local_time
 from site_app.campus_notes import preview
@@ -48,7 +49,7 @@ CREATE TRIGGER IF NOT EXISTS room_cancel_invite AFTER DELETE ON campus_friends B
     (actor=OLD.sender AND room IN (SELECT id FROM research_rooms WHERE owner=OLD.recipient))
     OR (actor=OLD.recipient AND room IN (SELECT id FROM research_rooms WHERE owner=OLD.sender)));
 END;
-"""
+""" + space_collaboration.SCHEMA
 KINDS = {'discuss': '证明讨论', 'progress': '研究进展', 'paper': '分享论文', 'note': '笔记更新'}
 
 
@@ -135,15 +136,14 @@ def update(conn, request, user, rid, data):
             return dest + '/members?scope=pending'
         if panel == 'invite':
             return dest + '/invite'
-    elif action in KINDS:
+    elif action in KINDS or action == 'restore':
         _require_posting_allowed(conn, user)
-        body = text(data, 'body', 16000 if action == 'note' else 3000)
         paper = ''
-        if action == 'note':
-            if str(data.get('revision')) != str(room['revision']):
-                raise ApiError(409, 'note_changed', '笔记已经更新，请对照最新内容后再保存。')
-            conn.execute('UPDATE research_rooms SET note=?,revision=revision+1 WHERE id=?', (body,rid))
-            body = '已保存第 ' + str(room['revision'] + 1) + ' 版共享笔记'
+        if action in ('note', 'restore'):
+            body = space_collaboration.save_note(conn, room, actor, data)
+            action = 'note'
+        else:
+            body = text(data, 'body', 3000)
         if action == 'paper':
             archive = getattr(request.app.state,'trial_research_archive',None)
             paper = str(data.get('paper',''))
@@ -209,7 +209,7 @@ def detail(conn, request, user, rid, before, kind='all'):
                           (rid, actor, actor, min(before or 2**63-1, 2**63-1), kind, kind)).fetchall()
     archive = getattr(request.app.state, 'trial_research_archive', None)
     papers = {p['ref']:p['title'] for p in archive.papers(request)} if archive else {}
-    return dict(**roster(conn, room, actor),
+    return dict(**roster(conn, room, actor), privateDraft=space_collaboration.personal(conn, rid, actor),
                 events=events[:50], older=events[49]['id'] if len(events)>50 else None,
                 latest=latest_visible(conn, rid, actor), kind=kind, before=before, rendered=preview(room['note']),
                 kinds=KINDS, local_time=local_time, papers=papers, csrf=user['csrf'])
@@ -268,6 +268,7 @@ def render(request, data, status=200, template='campus_spaces.html'):
 
 
 def install(app):
+    space_collaboration.install(app)
     @app.get(ROOT)
     def rooms(request: Request, uid: str = '', scope: str = 'all'):
         with _db(request) as conn:
