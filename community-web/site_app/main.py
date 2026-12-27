@@ -120,6 +120,8 @@ async def lifespan(app: FastAPI):
             if index:
                 expert_store.initialize(conn, index, app.state.expert_snapshot)
             from site_app.trial_traffic import PageCounter, initialize as initialize_traffic
+            from site_app import reading_corrections
+            reading_corrections.initialize(conn)
             initialize_traffic(conn)
             app.state.page_counter = PageCounter(settings.db_path)
             app.state.browse_slots = asyncio.Semaphore(6)
@@ -1086,6 +1088,10 @@ def _page(request: Request, name: str, context: dict):
         context["viewer"] = viewer_context(conn, request)
         if name in ('problem.html','audit_reading_detail.html') and getattr(request.app.state,'campus_library',None):
             from site_app.campus_fields import AREAS, public_areas, related
+            from site_app.writes import _new_intent
+            if context['viewer']:
+                context['correctionCsrf'] = _optional_user(conn, request)['csrf']
+                context['correctionIntent'] = _new_intent()
             record = context.get('draft') or request.app.state.campus_library.index.get(context['item']['problemUid'])
             if record:
                 available = public_areas(conn)

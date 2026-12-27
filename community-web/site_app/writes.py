@@ -4962,6 +4962,8 @@ def _close_account(conn, payload: dict, actor) -> dict:
     from site_app.trial_editions import installed as trial_editions_installed
     if trial_editions_installed(conn):
         conn.execute('DELETE FROM trial_correction_intents WHERE actor=?', (actor_id,))
+        conn.execute("""UPDATE reading_corrections SET user_id=NULL,location='',body='',source='',reply='',
+            state='withdrawn',revision=revision+1 WHERE user_id=?""", (actor_id,))
         conn.execute("""UPDATE trial_corrections SET user_id=NULL,location='',body='',source='',reply='',
             contact_id=NULL,state='withdrawn',revision=revision+1 WHERE user_id=?""", (actor_id,))
     conn.execute("UPDATE users SET closed=1,bio='',research_areas='[]',roles='[]', "
