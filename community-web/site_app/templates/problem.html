@@ -2,7 +2,7 @@
 {% block title %}{{ item.problemUid }} · 数学社区{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
-{% if catalogInfo %}{% include "_library_assets.html" %}<link rel="stylesheet" href="/static/campus-problems.css?v=1">
+{% if catalogInfo %}{% include "_library_assets.html" %}<link rel="stylesheet" href="/static/campus-corrections.css?v=1"><link rel="stylesheet" href="/static/campus-problems.css?v=1">
 {% else %}<link rel="stylesheet" href="/static/problem-page.css">{% endif %}
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 <script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
@@ -28,7 +28,7 @@
     <div class="lib-note">
       {% if revised %}修订试读稿 · AI 初审 {{ catalogInfo.revision.grade }} · 待专家审定
       <a href="?edition=original">对照原稿</a>
-      <p>待核对　{{ catalogInfo.revision.pending|join('、') or '专家意见' }}　<a href="/contact">反馈修订稿</a></p>
+      <p>待核对　{{ catalogInfo.revision.pending|join('、') or '专家意见' }}　<a href="#problem-correction">反馈修订稿</a></p>
       {% else %}原试读稿有已知待改项。<a href="?edition=revised">阅读修订稿</a>{% endif %}
     </div>
     {% endif %}
@@ -53,6 +53,7 @@
       {% endif %}
     </div>
   </header>
+  {% include "_inline_correction.html" %}
   {% include "_reading_tools.html" %}
   <div class="op-layout">
   {% else %}

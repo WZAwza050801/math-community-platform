@@ -17,6 +17,13 @@
   <div class="er-row"><a href="/audit-problems/{{ record.uid }}">试读原稿 ↗</a>
   {% if edition %}<a href="/problems/{{ record.uid }}?edition=original">主库第 {{ base }} 版 ↗</a>{% endif %}</div>
 </header>
+{% if corrections %}
+<section class="er-card">
+  <h2>读者纠错 · {{ corrections|length }}</h2>
+  {% for case in corrections[:5] %}<p><a href="/staff/problem-corrections/{{ case.id }}">{{ '已采纳' if case.state=='accepted' else '待核对' }} · {{ case.id }}</a></p>{% endfor %}
+  <a href="/staff/problem-corrections?scope=draft&amp;state=&amp;q={{ record.uid|urlencode }}">查看本题全部试读稿纠错 →</a>
+</section>
+{% endif %}
 {% if error %}
 <section class="er-card er-alert" role="alert"><b>操作未完成 · {{ error.message }}</b>
   {% if recovery %}<label>此稿未保存。请先复制以下文字，再核对最新版本。<textarea readonly rows="6">{{ recovery }}</textarea></label>

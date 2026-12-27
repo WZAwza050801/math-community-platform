@@ -12,7 +12,7 @@ def _queues(conn):
         ('申诉', '/staff/moderation', "appeals WHERE state='open'"),
         ('用户反馈', '/staff/contact', "contact_cases WHERE state IN ('open','handling','sending','delivery_unknown')"),
         ('题卡纠错', '/staff/problem-corrections',
-         "trial_corrections WHERE state IN ('received','reviewing','awaiting_release')"),
+         "campus_corrections WHERE state IN ('received','reviewing','awaiting_release')"),
     )
     return [(label, href, conn.execute(f'SELECT count(*) FROM {query}').fetchone()[0])
             for label, href, query in queues]

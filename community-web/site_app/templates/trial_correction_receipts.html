@@ -1,25 +1,42 @@
 {% extends "base.html" %}
-{% block title %}我的题卡纠错 · 数学社区{% endblock %}
-{% block head %}{% include "_private_session_head.html" %}{% endblock %}
+{% block title %}我的题卡纠错 · Mathesis{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}<link rel="stylesheet" href="/static/campus-feedback.css?v=1">
+<link rel="stylesheet" href="/static/campus-corrections.css?v=1">{% endblock %}
 {% block body %}
 {% set private_label = '我的题卡纠错' %}{% set private_reopen = '/account/problem-corrections' %}
 {% include "_private_session_status.html" %}
-<article class="wrap reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
-  <h1>我的题卡纠错</h1>
-  {% if item is defined %}
-  <p><a href="/account/problem-corrections">返回列表</a> · {{ item.id }}</p>
-  <p>题目 {{ item.uid }} · 提交时第 {{ item.seen_version }} 版 · <strong>{{ labels[item.state] }}</strong></p>
-  <h2>提交内容</h2>
-  <p>{{ item.location }}</p><p style="white-space: pre-wrap">{{ item.body }}</p>
-  {% if item.source %}<p>来源线索：{{ item.source }}</p>{% endif %}
-  {% if item.reply %}<h2>处理结果</h2><p style="white-space: pre-wrap">{{ item.reply }}</p>{% endif %}
-  {% if item.published_version %}<p>第 {{ item.published_version }} 版已更正。{% if edition %}
-    <a href="/problems/{{ item.uid | urlencode }}">{{ '查看更正版' if edition.version == item.published_version else '查看当前第 ' ~ edition.version ~ ' 版' }}</a>
-  {% endif %}</p>{% endif %}
+<article class="fb pc" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <nav><a href="/account">个人中心</a> / <a href="/account/problem-corrections">我的题卡纠错</a>{% if item %} / 纠错详情{% endif %}</nav>
+  {% if item %}
+  <div class="fb-title"><h1>纠错回执</h1><b class="fb-tag fb-state" data-state="{{ item.state }}">{{ labels[item.state] }}</b></div>
+  <p class="fb-muted">纠错编号 <code>{{ item.id }}</code></p>
+  <section class="fb-card">
+    <h2>{{ item.uid }}</h2>
+    {% if item.snapshot %}
+    <p>试读稿 · {{ item.snapshot[:8] }} · {{ item.draft_title }}</p>
+    {% if item.snapshot==request.app.state.expert_snapshot %}<a href="/audit-problems/{{ item.uid }}">查看试读稿 →</a>{% endif %}
+    {% else %}
+    <p>提交时第 {{ item.seen_version }} 版 · <a href="/problems/{{ item.uid | urlencode }}?edition=original">查看主库题目</a></p>
+    {% endif %}
+    <p><b>错误位置</b>　{{ item.location }}</p>
+    <p class="fb-text">{{ item.body }}</p>
+    {% if item.source %}<p>来源线索　{{ item.source }}</p>{% endif %}
+  </section>
+  {% if item.reply %}
+  <section class="fb-result"><h2>处理结果</h2><p class="fb-text">{{ item.reply }}</p>
+    {% if item.state=='accepted' %}<p>已转交专家审校，主库更新需另行复核与发布。</p>{% endif %}
+    {% if item.published_version %}<p>第 {{ item.published_version }} 版已更正。{% if edition %}
+      <a href="/problems/{{ item.uid | urlencode }}?edition=original">{{ '查看更正版' if edition.version == item.published_version else '查看当前第 ' ~ edition.version ~ ' 版' }}</a>
+    {% endif %}</p>{% endif %}
+  </section>
   {% else %}
-  <p><a href="/account/contact">我的反馈</a></p>
-  <ul>{% for row in items %}<li><a href="/account/problem-corrections/{{ row.id }}">{{ row.uid }} · {{ row.id }}</a> · {{ labels[row.state] }}</li>
-  {% else %}<li>还没有提交题卡纠错。</li>{% endfor %}</ul>
+  <p class="fb-muted">{{ '已提交，等待审校员核对。' if item.state=='received' else '编辑正在核对，处理结果会通过站内通知送达。' }}</p>
+  {% endif %}
+  <a href="/account/problem-corrections">← 返回列表</a>
+  {% else %}
+  <div class="fb-title"><h1>我的题卡纠错</h1><a href="/account/contact">我的反馈</a></div>
+  <p class="fb-muted">在题目详情页展开“提交纠错”，可在这里查看进度和处理结果。</p>
+  {% include "_correction_list.html" %}
   {% endif %}
 </article>
 {% endblock %}

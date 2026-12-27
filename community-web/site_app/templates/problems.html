@@ -17,7 +17,7 @@
     </nav>
     <p><a href="/audit-problems/">审校试读 · {{ request.app.state.audit_reading_count }} 题 →</a>　AI 初审，待专家审定</p>
     {% endif %}
-    <p>内测试读稿尚未经领域专家审定。{% if catalog.groups %}原题可在详情页报告错误，修订稿、新增题和外部候选可附题号<a href="/contact">联系站务</a>。{% else %}发现错漏，请在题目页点击“报告题目错误”。{% endif %}{% if can_view_inventory %} <a href="/staff/data-inventory">题库盘点</a>{% endif %}</p>
+    <p>内测试读稿尚未经领域专家审定。{% if catalog.groups %}在详情页展开“提交纠错”，可报告原题、修订稿或候选题的错误。{% else %}发现错漏，请在题目页点击“报告题目错误”。{% endif %}{% if can_view_inventory %} <a href="/staff/data-inventory">题库盘点</a>{% endif %}</p>
   </header>
   <form action="/problems" method="get" id="op-filter">
     {% if catalog.group %}<input type="hidden" name="group" value="{{ catalog.group }}">{% endif %}

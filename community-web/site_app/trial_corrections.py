@@ -6,12 +6,13 @@ import json
 import re
 import secrets
 import subprocess
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from fastapi import Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
+from site_app import reading_corrections
 from site_app.contact import CONTROL, _form
 from site_app.errors import ApiError
 from site_app.trial_traffic import report as traffic_report
@@ -23,7 +24,7 @@ from site_app.writes import _check_staff_csrf, _db, _html, _new_intent, _notify,
 
 
 LABELS = {'received': '已收到', 'reviewing': '审校中', 'awaiting_release': '待发布',
-          'rejected': '未采纳', 'fixed': '已更正', 'withdrawn': '已关闭'}
+          'accepted': '已采纳', 'rejected': '未采纳', 'fixed': '已更正', 'withdrawn': '已关闭'}
 NOT_FOUND = '没有这条可访问的记录。'
 REVIEW = 'archive_editor'
 PUBLISH = 'archive_publisher'
@@ -51,7 +52,7 @@ def _require_edition(conn, uid):
 
 
 def _case(conn, case_id, owner=None):
-    row = conn.execute('SELECT * FROM trial_corrections WHERE id=? AND state<>\'withdrawn\'', (case_id,)).fetchone()
+    row = conn.execute('SELECT * FROM campus_corrections WHERE id=? AND state<>\'withdrawn\'', (case_id,)).fetchone()
     if not row or (owner is not None and row['user_id'] != owner):
         raise ApiError(404, 'not_found', NOT_FOUND)
     return row
@@ -80,8 +81,9 @@ def _intent(conn, actor, form, target):
         raise ApiError(422, 'invalid_field', '请重新打开表单后提交。')
     payload = digest(json.dumps([target, {k: v for k, v in form.items() if k != 'csrf'}],
                                 sort_keys=True, ensure_ascii=False))
-    saved = conn.execute('SELECT payload_sha,case_id FROM trial_correction_intents WHERE actor=? AND intent=?',
-                         (actor, intent)).fetchone()
+    saved = conn.execute("""SELECT payload_sha,case_id FROM trial_correction_intents WHERE actor=? AND intent=?
+        UNION ALL SELECT payload_sha,case_id FROM reading_correction_events WHERE actor=? AND intent=?""",
+        (actor, intent, actor, intent)).fetchone()
     if saved and saved['payload_sha'] != payload:
         raise ApiError(409, 'intent_conflict', '这次提交标识已经用于别的操作。')
     return intent, payload, saved['case_id'] if saved else None
@@ -224,22 +226,37 @@ def _submit_member(request, uid, form):
         if replay:
             _case(conn, replay, actor)
             return replay
+        since = (datetime.now(timezone.utc) - timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        if conn.execute('SELECT count(*) FROM campus_corrections WHERE user_id=? AND created_at>=?',
+                        (actor, since)).fetchone()[0] >= 8:
+            raise ApiError(429, 'rate_limited', '纠错提交过于频繁，请稍后再试。')
+        location = _text(form, 'location', 250)
+        body = _text(form, 'body', 4000)
+        source = _text(form, 'source', 1000, required=form.get('kind') == 'evidence')
+        if 'snapshot' in form:
+            draft = getattr(request.app.state, 'expert_index', {}).get(uid)
+            if not draft:
+                raise ApiError(404, 'not_found', NOT_FOUND)
+            if form['snapshot'] != request.app.state.expert_snapshot or 'version' in form:
+                _conflict()
+            case_id = 'dc-' + secrets.token_hex(12)
+            conn.execute("""INSERT INTO reading_corrections
+                (id,user_id,uid,snapshot,draft_title,location,body,source,state,created_at)
+                VALUES (?,?,?,?,?,?,?,?,'received',?)""",
+                (case_id,actor,uid,form['snapshot'],draft['title'],location,body,source,_now()))
+            reading_corrections.record(conn, case_id, actor, 'submit', '', intent, payload)
+            return case_id
         edition = _require_edition(conn, uid)
         if _number(form.get('version')) != edition['version']:
             _conflict()
-        since = (datetime.now(timezone.utc) - timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
-        if conn.execute('SELECT count(*) FROM trial_corrections WHERE user_id=? AND created_at>=?',
-                        (actor, since)).fetchone()[0] >= 8:
-            raise ApiError(429, 'rate_limited', '纠错提交过于频繁，请稍后再试。')
-        case_id = _new_case(conn, actor, edition, _text(form, 'location', 250), _text(form, 'body', 4000),
-                            _text(form, 'source', 1000, required=form.get('kind') == 'evidence'), actor)
+        case_id = _new_case(conn, actor, edition, location, body, source, actor)
         _remember(conn, actor, intent, payload, case_id)
         return case_id
 
 
 def _submit_action(request, case_id, form):
     action = form.get('action')
-    if action not in ('take', 'propose', 'approve', 'reject', 'publish'):
+    if action not in ('take', 'propose', 'approve', 'reject', 'publish', 'accept', 'confirm'):
         raise ApiError(422, 'invalid_field', '无效的操作。')
     role = PUBLISH if action == 'publish' else REVIEW
     audited = _audit_for_publication(request, case_id, form) if action == 'publish' else None
@@ -255,12 +272,78 @@ def _submit_action(request, case_id, form):
         case = _case(conn, case_id)
         if case['revision'] != _number(form.get('revision')):
             _conflict()
+        if case['snapshot']:
+            if action == 'publish':
+                _conflict()
+            return reading_corrections.review(conn, request, case, actor_id, action, form, intent, payload)
+        if action in ('accept','confirm'):
+            _conflict()
         edition = _require_edition(conn, case['uid'])
         if action == 'publish':
             _publish(conn, case, actor_id, form, edition, audited)
         else:
             _review(conn, case, actor_id, action, form, edition)
         _remember(conn, actor_id, intent, payload, case_id)
+
+
+def _listing(conn, request, actor, *, staff=False):
+    roles = roles_of(actor)
+    role = next((r for r in (REVIEW, PUBLISH, 'staff') if r in roles), None) if staff else None
+    if staff and not role:
+        raise ApiError(404, 'not_found', NOT_FOUND)
+    path = '/staff/problem-corrections' if staff else '/account/problem-corrections'
+    params = request.query_params
+    state = params.get('state', 'pending' if role == REVIEW else 'awaiting_release' if role == PUBLISH else '')
+    scope = params.get('scope', '')
+    q = params.get('q', '').strip()
+    offset = _number(params.get('offset', '0'))
+    states = {k:v for k,v in LABELS.items() if k != 'withdrawn'}
+    if role == PUBLISH:
+        states = {k:states[k] for k in ('awaiting_release','fixed')}
+    if (state not in ('', 'pending', *states) or scope not in ('', 'main', 'draft')
+            or len(q)>100 or CONTROL.search(q)):
+        raise ApiError(422, 'invalid_field', '请检查筛选条件。')
+    where, args = ["c.state<>'withdrawn'"], []
+    if not staff:
+        where.append('c.user_id=?')
+        args.append(actor['forum_user_id'])
+    elif role == PUBLISH:
+        where.append("c.snapshot IS NULL AND c.state IN ('awaiting_release','fixed')")
+    if scope:
+        where.append('c.snapshot IS ' + ('NOT NULL' if scope=='draft' else 'NULL'))
+    if q:
+        where.append('(instr(lower(c.id),lower(?)) OR instr(lower(c.uid),lower(?)))')
+        args.extend((q,q))
+    match = ' AND '.join(where)
+    counts = dict(conn.execute(f'SELECT c.state,count(*) FROM campus_corrections c WHERE {match} GROUP BY c.state',args))
+    pending = ('received','reviewing','awaiting_release')
+    counts[''] = sum(counts.values())
+    counts['pending'] = sum(counts.get(k,0) for k in pending)
+    if state == 'pending':
+        where.append("c.state IN ('received','reviewing','awaiting_release')")
+    elif state:
+        where.append('c.state=?')
+        args.append(state)
+    total = counts.get(state,0)
+    size = 50
+    offset = min(offset, max(0,(total-1)//size)*size)
+    order = 'c.created_at,c.id' if staff else 'c.created_at DESC,c.id DESC'
+    rows = conn.execute(f"""SELECT c.id,c.uid,c.snapshot,c.state,c.created_at,c.seen_version,
+                            COALESCE(c.draft_title,e.title) AS title
+                            FROM campus_corrections c LEFT JOIN trial_editions e
+                            ON e.uid=c.uid AND e.version=c.seen_version
+                            WHERE {' AND '.join(where)} ORDER BY {order} LIMIT ? OFFSET ?""",
+                        [*args,size,offset]).fetchall()
+
+    def url(start, selected=state):
+        return path + '?' + urlencode(dict(q=q, scope=scope, state=selected, offset=start))
+
+    return dict(items=rows, labels=LABELS, state=state, q=q, scope=scope, path=path, total=total,
+                tabs=[(v,counts.get(k,0),url(0,k),k==state) for k,v in
+                      {'pending':'待办','':'全部',**states}.items()],
+                previous=url(max(0,offset-size)) if offset else None,
+                more=url(offset+size) if offset+size<total else None,
+                details=role != 'staff', access_role=role, page=offset//size+1)
 
 
 def install(app):
@@ -295,10 +378,8 @@ def install(app):
     def correction_receipts(request: Request):
         with _db(request) as conn:
             actor = _actor(conn, request)
-            rows = conn.execute('''SELECT id,uid,state,created_at FROM trial_corrections
-                WHERE user_id=? AND state<>'withdrawn' ORDER BY created_at DESC,id DESC''',
-                (actor['forum_user_id'],)).fetchall()
-        return _html(request, 'trial_correction_receipts.html', {'items': rows, 'labels': LABELS})
+            context = _listing(conn, request, actor)
+        return _html(request, 'trial_correction_receipts.html', context)
 
     @app.get('/account/problem-corrections/{case_id}')
     def correction_receipt(request: Request, case_id: str):
@@ -309,26 +390,11 @@ def install(app):
         return _html(request, 'trial_correction_receipts.html', {'item': item, 'edition': edition, 'labels': LABELS})
 
     @app.get('/staff/problem-corrections')
-    def correction_queue(request: Request, offset: int = 0):
+    def correction_queue(request: Request):
         with _db(request) as conn:
             actor = _actor(conn, request)
-            roles = roles_of(actor)
-            offset = max(0, min(offset, 500000))
-            if REVIEW in roles:
-                condition = "state IN ('received','reviewing','awaiting_release')"
-            elif PUBLISH in roles:
-                condition = "state='awaiting_release'"
-            elif 'staff' in roles:
-                condition = "state<>'withdrawn'"
-            else:
-                raise ApiError(404, 'not_found', NOT_FOUND)
-            items = conn.execute(f'''SELECT id,uid,state,created_at FROM trial_corrections
-                WHERE {condition} ORDER BY created_at,id LIMIT 51 OFFSET ?''', (offset,)).fetchall()
-        return _html(request, 'trial_correction_queue.html',
-                     {'items': items[:50], 'labels': LABELS, 'next_offset': offset+50 if len(items) == 51 else None,
-                      'previous_offset': max(0, offset-50) if offset else None,
-                      'details': REVIEW in roles or PUBLISH in roles,
-                      'access_role': REVIEW if REVIEW in roles else PUBLISH if PUBLISH in roles else 'staff'})
+            context = _listing(conn, request, actor, staff=True)
+        return _html(request, 'trial_correction_queue.html', context)
 
     @app.get('/staff/problem-corrections/{case_id}')
     def correction_detail(request: Request, case_id: str):
@@ -337,14 +403,26 @@ def install(app):
             roles = roles_of(actor)
             item = _case(conn, case_id)
             review = REVIEW in roles
-            publish = PUBLISH in roles and item['state'] in ('awaiting_release', 'fixed')
+            publish = not item['snapshot'] and PUBLISH in roles and item['state'] in ('awaiting_release', 'fixed')
             if not (review or publish):
                 raise ApiError(404, 'not_found', NOT_FOUND)
+            if item['snapshot']:
+                if not review:
+                    raise ApiError(404, 'not_found', NOT_FOUND)
+                edition = current(conn, item['uid'])
+                original = (request.app.state.expert_index.get(item['uid'])
+                            if item['snapshot'] == getattr(request.app.state, 'expert_snapshot', None) else None)
+                history = conn.execute("""SELECT action,actor,reason,created_at FROM reading_correction_events
+                    WHERE case_id=? ORDER BY id""", (case_id,)).fetchall()
+                return _html(request, 'trial_correction_detail.html', {
+                    'item':item, 'edition':edition, 'original':original, 'history':history,
+                    'review':True, 'publish':False, 'labels':LABELS, 'csrf':actor['csrf'], 'intent':_new_intent()})
             edition = _require_edition(conn, item['uid'])
             original = conn.execute('SELECT title,markdown FROM trial_editions WHERE uid=? AND version=?',
                                     (item['uid'], item['seen_version'])).fetchone()
-            sources = conn.execute('SELECT title,locator,href FROM sources WHERE problem_uid=? ORDER BY id',
-                                   (item['uid'],)).fetchall()
+            from site_app.research_metadata_l188 import readable_title
+            sources = [dict(row, title=readable_title(row['title'])) for row in conn.execute(
+                'SELECT title,locator,href FROM sources WHERE problem_uid=? ORDER BY id', (item['uid'],))]
             proposal = conn.execute('SELECT * FROM trial_editions WHERE uid=? AND version=?',
                                     (item['uid'], item['proposal_version'])).fetchone()
             history = conn.execute('''SELECT action,actor,reason,created_at FROM trial_correction_events

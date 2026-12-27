@@ -189,7 +189,7 @@ def build_export(conn, user, research_review_path: Path | None = None) -> dict:
     from site_app.trial_editions import installed as trial_editions_installed
     if trial_editions_installed(conn):
         add_rows('problem_corrections', conn.execute('''SELECT id,uid,seen_version,published_version,
-            location,body,source,state,reply,created_at FROM trial_corrections
+            location,body,source,state,reply,created_at,snapshot FROM campus_corrections
             WHERE user_id=? AND state<>'withdrawn' ORDER BY created_at,id''', (actor,)))
 
     avatar = conn.execute('SELECT content,version FROM user_avatars WHERE user_id=?', (actor,)).fetchone()

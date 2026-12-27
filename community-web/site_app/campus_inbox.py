@@ -73,12 +73,14 @@ def problem_notice(conn, request, row):
         return {}
     key, _, _ = rest.rpartition(':')
     if event == 'trial-correction':
-        case = conn.execute("""SELECT uid FROM trial_corrections
+        case = conn.execute("""SELECT uid,snapshot FROM campus_corrections
                                WHERE id=? AND user_id=? AND state<>'withdrawn'""", (key, row['user_id'])).fetchone()
         if not case:
             return {}
-        card = question_card(conn, case['uid'])
         href = '/account/problem-corrections/' + quote(key, safe='')
+        if case['snapshot']:
+            return dict(pageHref=href, pageLabel='查看试读稿纠错结果')
+        card = question_card(conn, case['uid'])
     else:
         card = question_card(conn, key)
         href = card and card['href']

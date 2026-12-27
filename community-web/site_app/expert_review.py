@@ -125,7 +125,10 @@ def _detail(db,request,user,uid,left,right):
     if task['state'] not in ('review','ready','released'):
         voters = []
     people = {v['actor'] for v in voters}
-    return dict(task=task,record=item,edition=edition,owner=owner[0] if owner else None,
+    corrections = db.execute("""SELECT id,state FROM reading_corrections
+        WHERE uid=? AND state IN ('accepted','received','reviewing')
+        ORDER BY state='accepted' DESC,created_at,id""", (uid,)).fetchall() if REVIEW in roles_of(user) else []
+    return dict(task=task,record=item,edition=edition,owner=owner[0] if owner else None,corrections=corrections,
                 assigned=me==task['owner'],conflicted=me in people or me==task['owner'],voted=me in people,
                 editors=editors,voters=voters,history=history,latest=latest,versions=versions,left=left,right=right,
                 changes=_diff(versions[left],versions[right]),base=edition['version'] if edition else 0)

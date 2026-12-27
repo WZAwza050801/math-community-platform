@@ -126,7 +126,7 @@ def prepare_account(conn, request, name, context):
                     WHERE p.author_id=:owner AND p.post_number>1) AS replies,
                    (SELECT COUNT(*) FROM post_corrections pc JOIN posts p ON p.id=pc.post_id
                     WHERE pc.author_id=:owner AND pc.state='pending') AS pending,
-                   (SELECT COUNT(*) FROM trial_corrections WHERE user_id=:owner
+                   (SELECT COUNT(*) FROM campus_corrections WHERE user_id=:owner
                     AND state IN ('received','reviewing','awaiting_release')) AS cases
         """, {'owner': owner}).fetchone()
         context['stats'] = dict(counts, net=_net(conn, owner))

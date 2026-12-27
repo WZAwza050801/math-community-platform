@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
 <link rel="stylesheet" href="/static/campus-problems.css?v=1">
 <link rel="stylesheet" href="/static/audit-reading.css?v=1">
+<link rel="stylesheet" href="/static/campus-corrections.css?v=1">
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 <script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
 {% endblock %}
@@ -22,6 +23,7 @@
     <p class="op-meta">待核项　{{ draft.pending | join('、') or '本轮各项已核，尚未完成专家审定' }}</p>
     {% if admitted %}<p><a href="/problems/{{ draft.uid }}">阅读主库审定版与讨论 →</a></p>{% elif draft.kind == 'existing' %}<p class="op-meta"><a href="/problems/{{ draft.uid }}?edition=original">查看原内测版本与讨论 →</a></p>{% endif %}
   </header>
+  {% include "_inline_correction.html" %}
   {% include "_reading_tools.html" %}
   <div class="op-layout">
     <div class="problem-main">
