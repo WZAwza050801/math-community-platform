@@ -4,6 +4,7 @@ from __future__ import annotations
 from email.message import EmailMessage
 import hashlib
 import hmac
+from ipaddress import ip_address
 import os
 import re
 import secrets
@@ -76,8 +77,15 @@ def _contact_member(conn, request):
 
 
 def _limit(conn, request):
-    # Trust only the ASGI peer identity; proxy deployment must configure trusted proxies.
     peer = request.client.host if request.client else 'unknown'
+    # Only enable when the local proxy overwrites X-Real-IP with the socket peer.
+    if peer in ('127.0.0.1', '::1') and os.environ.get('CONTACT_TRUST_LOOPBACK_PROXY') == '1':
+        addresses = request.headers.getlist('x-real-ip')
+        if len(addresses) == 1:
+            try:
+                peer = str(ip_address(addresses[0]))
+            except ValueError:
+                pass
     secret = request.app.state.settings.session_secret.encode('utf-8')
     scope = hmac.new(secret, ('contact:' + peer).encode('utf-8'), hashlib.sha256).hexdigest()
     window = int(time.time()) // 3600

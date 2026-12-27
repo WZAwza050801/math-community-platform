@@ -104,3 +104,31 @@ def test_paging_and_competing_replies(editions):
         db.execute("UPDATE users SET roles='[]' WHERE handle='staff'")
     assert c.get(path).status_code==403
     assert c.post(path+'/start',data={'csrf':'staff'}).status_code==403
+
+
+def test_campus_contact_limits_behind_loopback_proxy(editions, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    trial, _ = editions
+    def visitor(peer):
+        client = TestClient(trial.app, base_url=str(trial.base_url), client=(peer, 12345))
+        html = client.get('/contact').text
+        csrf = re.search('name="contactCsrf" value="([^"]+)"', html)[1]
+
+        def send(address):
+            response = client.post('/contact', headers={'X-Real-IP': address}, follow_redirects=False,
+                                   data={'category': 'bug', 'body': '测试限流', 'contactCsrf': csrf})
+            return response.status_code
+        return send
+
+    monkeypatch.delenv('CONTACT_TRUST_LOOPBACK_PROXY', raising=False)
+    local = visitor('127.0.0.1')
+    assert [local('192.0.2.1') for _ in range(5)] == [303] * 5
+    assert local('192.0.2.2') == 429
+    monkeypatch.setenv('CONTACT_TRUST_LOOPBACK_PROXY', '1')
+    assert local('invalid') == 429
+    assert [local('192.0.2.1') for _ in range(5)] == [303] * 5
+    assert local('192.0.2.1') == 429
+    assert local('192.0.2.2') == 303
+    direct = visitor('192.0.2.1')
+    assert direct('192.0.2.2') == 429
