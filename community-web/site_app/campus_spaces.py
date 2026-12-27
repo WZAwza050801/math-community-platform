@@ -4,7 +4,7 @@ from secrets import token_hex
 from fastapi import Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from site_app import space_collaboration
+from site_app import space_collaboration, space_workroom
 from site_app.campus_friends import contact, directory, friends, notify
 from site_app.campus_inbox import local_time
 from site_app.campus_notes import preview
@@ -49,7 +49,7 @@ CREATE TRIGGER IF NOT EXISTS room_cancel_invite AFTER DELETE ON campus_friends B
     (actor=OLD.sender AND room IN (SELECT id FROM research_rooms WHERE owner=OLD.recipient))
     OR (actor=OLD.recipient AND room IN (SELECT id FROM research_rooms WHERE owner=OLD.sender)));
 END;
-""" + space_collaboration.SCHEMA
+""" + space_collaboration.SCHEMA + space_workroom.SCHEMA
 KINDS = {'discuss': '证明讨论', 'progress': '研究进展', 'paper': '分享论文', 'note': '笔记更新'}
 
 
@@ -149,8 +149,12 @@ def update(conn, request, user, rid, data):
             paper = str(data.get('paper',''))
             if not archive or not any(p['ref'] == paper for p in archive.papers(request)):
                 missing()
-        conn.execute('INSERT INTO research_entries(room,author,kind,body,paper,created) VALUES(?,?,?,?,?,?)',
-                     (rid,actor,action,body,paper,_now()))
+        entry = conn.execute('INSERT INTO research_entries(room,author,kind,body,paper,created) VALUES(?,?,?,?,?,?)',
+                             (rid,actor,action,body,paper,_now())).lastrowid
+        if action != 'note':
+            space_workroom.mentions(conn, rid, actor, 'discussion', entry, body)
+        elif data.get('action') == 'note':
+            space_workroom.mentions(conn, rid, actor, 'note', entry, data['body'], room['note'])
         conn.execute('UPDATE research_rooms SET updated=? WHERE id=?',(_now(),rid))
     else:
         raise ApiError(422,'invalid_field','请选择有效的操作。')
@@ -269,6 +273,7 @@ def render(request, data, status=200, template='campus_spaces.html'):
 
 def install(app):
     space_collaboration.install(app)
+    space_workroom.install(app)
     @app.get(ROOT)
     def rooms(request: Request, uid: str = '', scope: str = 'all'):
         with _db(request) as conn:
@@ -303,13 +308,16 @@ def install(app):
         return render(request, data)
 
     @app.get(ROOT+'/{rid}/check')
-    def check(request: Request, rid: str):
+    def check(request: Request, rid: str, panel: str = ''):
         with _db(request) as conn:
             conn.execute('BEGIN')
             user = member(conn,request)
             room = room_for(conn, user['forum_user_id'], rid)
             latest = latest_visible(conn, rid, user['forum_user_id'])
-        return JSONResponse(dict(handle=user['handle'], revision=room['revision'], latest=latest),
+            result = dict(handle=user['handle'], revision=room['revision'], latest=latest)
+            if panel in ('tasks', 'proof'):
+                result['stamp'] = space_workroom.work_version(conn, rid, panel)
+        return JSONResponse(result,
                             headers={'Cache-Control':'private, no-store'})
 
     @app.post(ROOT)

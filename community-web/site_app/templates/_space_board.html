@@ -1,0 +1,37 @@
+<section class="ib-box wk-board" data-board>
+  {{ token() }}
+  <div class="wk-tools" role="group" aria-label="绘图工具">
+    {% for tool,label in [('pen','画笔'),('line','直线'),('oval','椭圆'),('math','公式'),('text','文字'),('erase','橡皮'),('pan','移动')] %}
+    <button type="button" data-tool="{{ tool }}" aria-pressed="{{ 'true' if tool == 'pen' else 'false' }}">{{ label }}</button>
+    {% endfor %}
+    <span class="wk-palette" role="group" aria-label="颜色">
+    {% for code,label in [('ink','墨黑'),('green','松绿'),('blue','靛蓝'),('red','朱红')] %}
+      <button type="button" data-color="{{ code }}" aria-label="{{ label }}" aria-pressed="{{ 'true' if code == 'ink' else 'false' }}"></button>
+    {% endfor %}
+    </span>
+    <button type="button" data-undo disabled>撤销我的一笔</button>
+    <button type="button" data-zoom aria-pressed="false">放大</button>
+  </div>
+  <div class="wk-label" hidden>
+    <input type="text" maxlength="300" aria-label="白板标注" data-private-draft-field autocomplete="off">
+    <div data-sample aria-live="polite"></div>
+  </div>
+  <div class="rs-between wk-guide">
+    <small data-guide>在网格上拖动画笔，松开后组内同步。</small>
+    <small data-count></small>
+    <button class="ac-btn" type="button" data-retry hidden>重试同步</button>
+  </div>
+  <div class="wk-paper">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" aria-label="共享数学白板" tabindex="0">
+      <defs>
+        <pattern id="dots" patternUnits="userSpaceOnUse" width="30" height="30" x="15" y="15">
+          <circle cx="15" cy="15" r="1.25" fill="#cbd6df"/>
+        </pattern>
+      </defs>
+      <rect width="1200" height="750" fill="url(#dots)"/>
+      <g data-layer></g><g data-preview></g>
+    </svg>
+  </div>
+  <p>只可撤销自己的笔迹，空间创建人可用橡皮整理全板。公式使用 LaTeX 输入，无需美元符号。</p>
+  <noscript>共享白板需要启用浏览器脚本。</noscript>
+</section>

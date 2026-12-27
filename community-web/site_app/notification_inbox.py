@@ -20,6 +20,8 @@ def inbox_page(conn, user_id: str, kind: str, unread: bool, after: str, limit: i
     params = [user_id, LEGACY_QUOTE_BODY]
     if kind == 'system':
         where += " AND n.kind NOT IN ('reply','mention','review')"
+    elif kind == 'mention':
+        where += " AND (n.kind='mention' OR n.event_key GLOB 'space-mention:*')"
     elif kind == 'problem':
         where += " AND (n.event_key GLOB 'trial-correction:*' OR n.event_key GLOB 'trial-release:*')"
     elif kind != 'all':

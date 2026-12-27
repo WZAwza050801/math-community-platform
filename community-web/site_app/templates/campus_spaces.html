@@ -13,7 +13,7 @@
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 <script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
 {% if room %}<script defer src="/static/math-render.js"></script>{% endif %}
-<script defer src="/static/campus-spaces.js?v=notebook1"></script>
+<script defer src="/static/campus-spaces.js?v=work1"></script>
 {% endblock %}
 {% block description %}
 {% if room %}研究空间　/　{{ '我创建的' if owner else '我加入的' }}　/　{{ members|selectattr('joined')|list|length }} 位成员
@@ -100,6 +100,7 @@
 {% else %}
 <nav class="rs-jump" aria-label="空间导航" data-room="{{ url }}" data-revision="{{ room.revision }}" data-latest="{{ latest }}">
   <a href="{{ url }}/note">共享笔记</a><a href="#compose">发布记录</a><a href="#activity">讨论与进展</a><a href="#members">空间成员</a>
+  <a href="{{ url }}/tasks">任务分配</a><a href="{{ url }}/proof">证明步骤</a><a href="{{ url }}/board">数学白板</a>
   <small data-sync-status role="status"></small>
 </nav>
 <div class="rs-grid">
@@ -149,6 +150,14 @@
           </select></label>
           {% if papers %}<label data-entry-paper>论文库<select name="paper">{% for ref,title in papers.items() %}<option value="{{ ref }}">{{ title }}</option>{% endfor %}</select></label>{% endif %}
         </div>
+        <div class="rs-line"><small>用 @用户名 提醒已加入的成员</small>
+          <select data-pick-mention hidden aria-label="提及成员">
+            <option value="">@ 选择成员</option>
+            {% for m in members if m.joined and m.handle != viewer.handle %}
+            <option value="{{ m.handle }}">@{{ m.handle }} · {{ m.nickname }}</option>
+            {% endfor %}
+          </select>
+        </div>
         <textarea name="body" required maxlength="3000" aria-label="讨论内容" rows="3" placeholder="写下证明思路、问题或论文导读，支持 $LaTeX$" data-private-draft-field></textarea>
         <div class="rs-between"><small>仅空间成员可见</small><button class="ac-btn solid" type="submit">发布到空间</button></div>
       </form>
@@ -162,7 +171,7 @@
       </nav>
       <ol class="rs-timeline">
         {% for e in events %}
-        <li data-event="{{ e.kind }}" data-event-id="{{ e.id }}">
+        <li id="entry-{{ e.id }}" data-event="{{ e.kind }}" data-event-id="{{ e.id }}">
           <div class="rs-line"><strong>{{ e.author_name }}</strong><span class="rs-tag">{{ kinds[e.kind] }}</span><small>{{ local_time(e.created) }}</small></div>
           {% if e.paper and e.paper in papers %}<a class="rs-paper" href="/papers/{{ e.paper|urlencode }}">{{ papers[e.paper] }} ↗</a>{% endif %}
           <div class="sc-prose" data-problem-math>{{ e.body }}</div>

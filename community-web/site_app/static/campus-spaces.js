@@ -33,6 +33,20 @@
   if (editor) setupEditor();
 
   function setupEditor() {
+    const pick = page.querySelector('[data-pick-mention]');
+    if (pick) {
+      pick.hidden = false;
+      pick.addEventListener('change', () => {
+        if (!pick.value) return;
+        const field = pick.form.elements.body;
+        const value = ' @' + pick.value + ' ';
+        if (field.value.length + value.length <= field.maxLength) {
+          field.setRangeText(value, field.selectionStart, field.selectionEnd, 'end');
+          field.focus();
+        }
+        pick.value = '';
+      });
+    }
     const kind = page.querySelector('[data-entry-kind]');
     const paper = page.querySelector('[data-entry-paper]');
     if (paper) {

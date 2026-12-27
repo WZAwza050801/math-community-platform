@@ -1,0 +1,66 @@
+/* Keep the notebook and its three companion pages in the same account shell. */
+.wk, .wk .ib-box, .wk .wk-label, .wk-board { min-width: 0; overflow-wrap: anywhere; }
+.wk [hidden] { display: none !important; }
+.wk .rs-jump a[aria-current] { color: var(--accent); }
+.wk .rs-jump small { color: var(--muted); margin-left: auto; }
+.wk [data-work-error] { margin: 12px 0; padding: 12px; background: var(--ib-peach); color: var(--ib-peer); }
+.wk .wk-stats h2 { margin: 0; }
+.wk-stats progress { width: 100%; display: block; height: 8px; margin: 14px 0; accent-color: var(--accent); }
+.wk-filters, .wk-tools, .wk-palette { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wk :is(.wk-filters,.wk-tools) button {
+  min-height: 36px; padding: 6px 11px; cursor: pointer; font: inherit; font-size: 14px;
+  color: var(--ink); background: var(--ib-faint); border: 1px solid transparent; border-radius: 6px;
+}
+.wk :is(.wk-filters,.wk-tools) button:disabled { opacity: .5; cursor: default; }
+.wk :is(.wk-filters,.wk-tools) button:is([aria-pressed=true],:hover) {
+  background: var(--tint); border-color: var(--channel); color: var(--accent);
+}
+.wk .wk-item:target { box-shadow: inset 3px 0 var(--channel); }
+.wk .wk-item[data-state=revise] .rs-tag { background: var(--ib-peach); color: var(--ib-peer); }
+.wk .wk-item:is([data-state=todo],[data-state=pending]) .rs-tag { background: var(--ib-bubble); color: var(--muted); }
+.wk .wk-item[data-state=doing] .rs-tag { color: var(--ib-link); background: var(--ib-blue); }
+.wk .wk-item .wk-body, .wk-log li > div { white-space: pre-wrap; line-height: 1.8; overflow-x: auto; color: var(--ink); }
+.wk .wk-item .wk-body { margin: 14px 0; font-size: 16px; }
+.wk-meta { display: flex; gap: 5px 14px; flex-wrap: wrap; align-items: baseline; margin-bottom: 10px; }
+.wk-meta strong { font-size: 14px; color: var(--accent); }
+.wk .wk-item details, .wk .wk-log li { border-top: 1px solid var(--line); }
+.wk .wk-log li { padding: 10px 0; }
+.wk .wk-log li > div { margin-top: 6px; font-size: 14px; }
+.wk .wk-item details form, .wk .wk-actions:not(:empty) { margin-bottom: 12px; }
+.wk label { display: block; font-size: 14px; }
+.wk form select { width: auto; font-size: 14px; }
+.wk form label select { margin-bottom: 15px; width: 100%; }
+.wk .ac-btn { font-size: 14px; }
+.wk .wk-jump { display: none; }
+.wk .wk-board { margin-top: 16px; }
+.wk .wk-tools button[data-color] { display: grid; place-content: center; padding: 4px; width: 36px; }
+.wk .wk-tools button[data-color]::before { content: ""; background: var(--pigment); width: 18px; height: 18px; border-radius: 50%; }
+.wk [data-color=ink] { --pigment: #1f2940; }
+.wk [data-color=green] { --pigment: #087a63; }
+.wk [data-color=blue] { --pigment: #255ac4; }
+.wk [data-color=red] { --pigment: #c24035; }
+.wk .wk-label { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.wk .wk-label > * { flex: 1 1 210px; min-width: 0; overflow: auto; }
+.wk-guide { padding: 14px 0; color: var(--muted); }
+.wk-paper { width: 100%; border: 1px solid var(--line); overflow: auto; background: white; border-radius: 6px; }
+.wk-paper svg { width: 100%; display: block; touch-action: none; cursor: crosshair; user-select: none; }
+.wk-paper.wk-wide { max-height: 58vh; }
+.wk-wide svg { min-width: 1200px; }
+.wk-paper.wk-pan svg { touch-action: pan-x pan-y; cursor: grab; }
+.wk-paper:not(.wk-wide) svg { max-width: 100%; }
+.wk-paper [data-preview] { opacity: .65; pointer-events: none; }
+.wk-annotation { display: inline-block; font: 32px/1.4 serif; min-width: 4px; white-space: pre-wrap; background: #ffffffd9; }
+.wk .wk-board > p { margin-top: 12px; }
+@media (max-width: 900px) {
+  .wk .rs-grid { grid-template-columns: minmax(0,1fr); }
+  .wk .wk-jump { display: inline-flex; }
+  .wk .rs-jump small { margin-left: 0; }
+}
+@media (max-width: 620px) {
+  .wk .wk-board { padding: 12px; }
+  .wk :is(.wk-tools,.wk-filters) button { min-height: 40px; font-size: 13px; padding: 6px 8px; }
+  .wk .wk-tools button[data-color] { width: 40px; }
+  .wk .wk-stats .rs-between h2 { font-size: 17px; }
+  .wk :is(.wk-stats,.wk-item) { padding: 15px; }
+  .wk .wk-actions select { width: auto; }
+}
