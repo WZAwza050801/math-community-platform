@@ -6,12 +6,12 @@ from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 
 from site_app import space_board_history as history, space_document as document
-from site_app.campus_inbox import local_time
+from site_app.campus_inbox import local_time, question_card
 from site_app.campus_live import read_image
 from site_app.campus_spaces import ROOT, member, missing, render, room_for
 from site_app.errors import ApiError
 from site_app.space_board import HEADERS
-from site_app.space_workroom import mentions
+from site_app.space_workroom import mentions, people
 from site_app.writes import _body, _check_staff_csrf, _db, _now, _require_posting_allowed, _run
 
 SCHEMA = document.SCHEMA + history.SCHEMA + """
@@ -57,14 +57,50 @@ def chat_page(conn, rid, actor, before, known):
         return dict(unchanged=True)
     rows = conn.execute(FIELDS + VISIBLE + ' AND c.id<? ORDER BY c.id DESC LIMIT 61',
                         (rid, actor, actor, before or 2**63-1)).fetchall()
+    return dict(messages=messages_for(conn, rid, actor, reversed(rows[:60])), more=len(rows)>60, stamp=stamp)
+
+
+def messages_for(conn, rid, actor, rows):
     messages = []
-    for row in reversed(rows[:60]):
+    for row in rows:
         parent = one(conn, rid, actor, row['reply']) if row['reply'] else None
         quote = (parent['name']+' · '+(parent['body'][:120] or '[图片]')) if parent else ''
         messages.append(dict(id=row['id'], name=row['name'], handle=row['handle'], body=row['body'],
                              when=local_time(row['created']), mine=row['actor']==actor,
                              image=bool(row['image']), quote=quote))
-    return dict(messages=messages, more=len(rows)>60, stamp=stamp)
+    return messages
+
+
+def chat_history(conn, rid, actor, query, scope, sender, before, after):
+    if (scope not in ('all', 'mine', 'images') or len(query) > 100 or len(sender) > 32
+            or not 0 <= before < 2**63 or not 0 <= after < 2**63 or (before and after)):
+        raise ApiError(422, 'invalid', '请检查聊天记录的搜索条件。')
+    sql = FIELDS + VISIBLE
+    params = [rid, actor, actor]
+    if query:
+        sql += """ AND (instr(lower(c.body),lower(?)) OR (u.closed=0 AND
+                  (instr(lower(u.nickname),lower(?)) OR instr('@'||lower(u.handle),lower(?)))))"""
+        params.extend([query] * 3)
+    if sender:
+        sql += ' AND u.closed=0 AND u.handle=?'
+        params.append(sender)
+    if scope == 'mine':
+        sql += ' AND c.actor=?'
+        params.append(actor)
+    if scope == 'images':
+        sql += ' AND c.png IS NOT NULL'
+    if before or after:
+        sql += ' AND c.id<?' if before else ' AND c.id>?'
+        params.append(before or after)
+    order = 'ASC' if after else 'DESC'
+    rows = conn.execute(sql+' ORDER BY c.id '+order+' LIMIT 26', params).fetchall()
+    batch = rows[:25]
+    if after:
+        batch.reverse()
+    older = batch[-1]['id'] if batch and (after or len(rows)>25) else None
+    newer = batch[0]['id'] if batch and (before or (after and len(rows)>25)) else None
+    return dict(records=messages_for(conn, rid, actor, batch), older=older, newer=newer,
+                filters=dict(q=query, scope=scope, sender=sender))
 
 
 def number(value):
@@ -113,6 +149,20 @@ def install(app):
     app.state.room_cursors = {}
 
     @app.get(ROOT+'/{rid}/chat')
+    @app.get(ROOT+'/{rid}/chat/history')
+    def chat(request: Request, rid: str, q: str = '', scope: str = 'all', sender: str = '',
+             before: int = 0, after: int = 0):
+        with _db(request) as conn:
+            conn.execute('BEGIN')
+            user, room = access(conn, request, rid)
+            actor = user['forum_user_id']
+            archive = request.url.path.endswith('/history')
+            data = dict(room=room, archive=archive, csrf=user['csrf'],
+                        participants=people(conn, rid, actor), question_info=question_card(conn, room['uid']))
+            if archive:
+                data.update(chat_history(conn, rid, actor, q.strip(), scope, sender, before, after))
+        return render(request, data, template='space_chat.html')
+
     @app.get(ROOT+'/{rid}/document')
     @app.get(ROOT+'/{rid}/board/history')
     def page(request: Request, rid: str):

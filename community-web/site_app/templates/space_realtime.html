@@ -1,15 +1,14 @@
 {% extends "campus_inbox.html" %}
 {% set url = '/account/spaces/' ~ room.id %}
-{% set private_label = {'chat':'空间群聊','document':'实时文档','history':'白板历史与导出'}[panel] %}
-{% set english = {'chat':'Chat','document':'Document','history':'History'}[panel] %}
+{% set private_label = {'document':'实时文档','history':'白板历史与导出'}[panel] %}
+{% set english = {'document':'Document','history':'History'}[panel] %}
 {% set private_reopen = '/account/spaces' %}
 {% set anchor = 'workspace' %}
 {% block head %}{{ super() }}
 <link rel="stylesheet" href="/static/campus-spaces.css?v=sync1">
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
 <script defer src="/static/vendor/katex/katex.min.js"></script>
-{% if panel == 'chat' %}<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
-{% elif panel == 'document' %}
+{% if panel == 'document' %}
 <script defer src="/static/vendor/codemirror/codemirror.js?v=collab1"></script>
 <script defer src="/static/math-render.js"></script>
 {% else %}
@@ -27,33 +26,14 @@
 <div id="workspace" class="rt" data-base="{{ url }}">
   {{ token() }}
   <nav class="rs-jump" aria-label="空间工具">
-    {% for path,label in [('chat','群聊'),('document','实时文档'),('note','共享笔记'),('board','数学白板'),('board/history','白板历史'),('activity','讨论与进展')] %}
+    {% for path,label in [('chat','群聊'),('chat/history','聊天记录'),('document','实时文档'),('note','共享笔记'),('board','数学白板'),('board/history','白板历史'),('activity','讨论与进展')] %}
     <a href="{{ url }}/{{ path }}" {% if path == panel or (path == 'board/history' and panel == 'history') %}aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
     <small role="status" data-sync>正在连接…</small>
   </nav>
   <p class="ib-error" role="alert" data-error hidden></p>
   <noscript>使用实时协作与导出功能需要开启浏览器脚本。</noscript>
-  {% if panel == 'chat' %}
-  <section class="ib-box rt-chat" aria-label="群聊记录">
-    <div class="rt-log" data-log>
-      <button type="button" class="ac-btn" data-older hidden>查看更早消息</button>
-      <p data-empty hidden>这里还没有消息。发一个公式，邀请组员一起讨论。</p>
-      <ol aria-live="polite" aria-relevant="additions" data-conversation></ol>
-    </div>
-    <button type="button" class="ac-btn" data-bottom hidden>查看新消息 ↓</button>
-    <form data-chat>
-      <div class="rt-row" data-quote hidden><span></span><button class="ac-btn" type="button">取消引用</button></div>
-      <textarea name="body" maxlength="2000" rows="3" aria-label="群聊消息" placeholder="输入消息，支持 $LaTeX$、@成员和图片" data-private-draft-field></textarea>
-      <div class="rt-row">
-        <label class="ac-btn">添加图片<input type="file" class="ac-sr" accept="image/png,image/jpeg,image/webp" name="image"></label>
-        <button class="ac-btn" type="button" data-clear hidden>移除图片</button>
-        <small data-image-label>图片最多 2 MB</small>
-        <button class="ac-btn solid rt-end" type="submit">发送</button>
-      </div>
-    </form>
-  </section>
-  {% elif panel == 'document' %}
+  {% if panel == 'document' %}
   <section class="ib-box rt-doc">
     <div class="rt-row">
       <strong>共同写作</strong><small data-peers>正在核对在线成员</small>

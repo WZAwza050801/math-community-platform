@@ -1,6 +1,15 @@
 (() => {
   const {base, $, page, api, key, status, warn} = window.SpaceSession;
   const log = $('[data-log]'), list = $('[data-conversation]'), form = $('[data-chat]');
+  if (!form) {
+    // Reading the archive must not advance the conversation's read cursor.
+    async function checkAccess() {
+      if (document.hidden || page.hidden) return;
+      try { await api('/check'); } catch { /* Retry on the next check. */ }
+    }
+    setInterval(checkAccess, 6000);
+    return;
+  }
   const text = form.elements.body, file = form.elements.image, older = $('[data-older]');
   const bottom = $('[data-bottom]'), quote = $('[data-quote]');
   const path = '/chat/messages';
@@ -13,7 +22,8 @@
       read = latest;
     }
   }
-  let target = Number(location.hash.match(/^#message-(\d+)$/)?.[1]);
+  const linked = Number(location.hash.match(/^#message-(\d+)$/)?.[1]);
+  let target = linked;
   const pinned = () => log.scrollHeight - log.scrollTop - log.clientHeight < 60;
 
   function el(parent, tag, value) {
@@ -28,18 +38,42 @@
     quote.querySelector('span').textContent = row ? row.name+' · '+(row.body.slice(0,100) || '[图片]') : '';
     if (row) text.focus();
   }
+  for (const link of page.querySelectorAll('[data-mention]')) {
+    link.onclick = event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      const start = text.selectionStart, end = text.selectionEnd;
+      const prefix = start && !/\s/.test(text.value[start-1]) ? ' ' : '';
+      const mention = prefix+'@'+link.dataset.mention+' ';
+      if (text.value.length + mention.length - (end-start) > text.maxLength) return warn('消息最多 2000 字。');
+      text.setRangeText(mention,start,end,'end');
+      text.focus();
+    };
+  }
   function bubble(row) {
     const li = document.createElement('li');
     li.classList.toggle('mine', row.mine);
     li.id = 'message-'+row.id;
-    const name = el(li,'small',row.name+(row.handle ? ' · @'+row.handle : '')+'　'+row.when);
+    const face = el(li,'span',Array.from(row.name)[0]);
+    face.className = row.mine ? 'ib-face' : 'ib-face peer';
+    face.setAttribute('aria-hidden','true');
+    const line = el(li,'div');
+    const name = el(line,'div');
+    name.className = 'gc-meta';
+    el(name,'strong',row.name).title = row.handle ? '@'+row.handle : row.name;
+    el(name,'span',row.when);
     const replyButton = el(name,'button','引用');
     replyButton.type = 'button';
     replyButton.onclick = () => choose(row);
-    const content = el(li,'div');
-    if (row.quote) el(content,'blockquote',row.quote);
+    const content = el(line,'div');
+    content.className = 'gc-bubble';
+    if (row.quote) {
+      const quoted = el(content,'blockquote',row.quote);
+      window.renderArchiveProblemMath?.(quoted);
+    }
     if (row.body) {
-      const message = el(content,'span',row.body);
+      const message = el(content,'div',row.body);
+      message.className = 'gc-text';
       window.renderArchiveProblemMath?.(message);
     }
     if (row.image) {
@@ -74,6 +108,7 @@
         const low = messages[0]?.id || 0;
         const active = new Set(messages.map(row=>row.id));
         if (first && (!active.has(latest) || [...nodes.keys()].some(id => id>=low && !active.has(id)))) {
+          log.querySelector('[data-located]')?.remove();
           list.replaceChildren();
           nodes.clear();
           older.hidden = !more;
@@ -82,7 +117,7 @@
         stamp = packet.stamp;
       }
       const oldHeight = log.scrollHeight;
-      const follow = force || !nodes.size || pinned();
+      const follow = !target && (force || !nodes.size || pinned());
       const frag = document.createDocumentFragment();
       let fresh = 0;
       for (const row of messages) {
@@ -95,11 +130,14 @@
       if (!first || previous) older.hidden = !more;
       if (previous) {
         list.prepend(frag);
+        if (nodes.has(linked)) {
+          log.querySelector('[data-located]')?.remove();
+        }
         log.scrollTop += log.scrollHeight - oldHeight;
       } else {
         list.append(frag);
         if (follow) log.scrollTop = log.scrollHeight;
-        else if (fresh) bottom.hidden = false;
+        else if (fresh && !target) bottom.hidden = false;
         if (follow) await acknowledge();
       }
       if (target && !previous && !nodes.has(target) && latest > target) {
@@ -107,17 +145,21 @@
         const row = old.messages.find(m=>m.id === target);
         if (row) {
           const notice = document.createElement('ol');
+          notice.dataset.located = '';
           const pinnedMessage = bubble(row);
           pinnedMessage.id = 'quoted-target';
           notice.append(pinnedMessage);
+          el(notice,'li','以上为定位的历史消息，以下为最近消息。');
           log.prepend(notice);
           pinnedMessage.classList.add('rt-target');
           log.scrollTop = 0;
+          bottom.hidden = false;
         }
         target = null;
       }
       if (target && nodes.has(target)) {
         nodes.get(target).scrollIntoView({block:'center'});
+        bottom.hidden = pinned();
         nodes.get(target).classList.add('rt-target');
         target = null;
       }
@@ -163,7 +205,7 @@
       file.onchange();
       attempt = null;
       await refresh(false,true);
-    } catch (e) { warn(e.status ? e.message : '未确认发送结果，原文已保留，可重试。'); }
+    } catch (e) { warn(e.status && e.status < 500 ? e.message : '未确认发送结果，原文已保留，连接恢复后可重试。'); }
     finally { sending = false; form.inert = false; text.focus(); }
   };
   text.onkeydown = e => {
