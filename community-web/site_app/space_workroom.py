@@ -113,7 +113,7 @@ def notice(conn, request, row):
         return dict(pageHref=url+'#shared-note', pageLabel='查看共享笔记')
     if panel == 'tasks':
         return dict(pageHref=url+'/tasks/'+str(a['target']), pageLabel='查看任务')
-    return dict(pageHref=url+'/'+panel+'#item-'+str(a['target']), pageLabel='查看证明步骤')
+    return dict(pageHref=url+'/proof/'+str(a['target'])+'/review', pageLabel='查看证明步骤')
 
 
 def change(conn, room, actor, panel, data):
@@ -220,11 +220,38 @@ def task_data(rows, actor, scope):
                 scope=scope, filters={'all': '全部', 'mine': '我负责的', 'open': '待认领', **TASK})
 
 
+def proof_review(conn, step, events):
+    from site_app.space_collaboration import display_diff
+
+    # Only compare recorded revisions visible to this member.
+    edit = next((e for e in events if e['action'] == 'edit'), None)
+    verdict = next((e for e in events if e['action'] in ('approve', 'revise')), None)
+    comparison = None
+    if edit:
+        previous = edit['body'].removeprefix('修改前的内容\n')
+        comparison = display_diff(previous, step['body'])
+    number = conn.execute("""SELECT count(*) FROM room_work
+        WHERE room=? AND panel='proof' AND id<=?""", (step['room'], step['id'])).fetchone()[0]
+    return dict(number=number, comparison=comparison, verdict=verdict)
+
+
+def proof_list(rows, scope):
+    if scope != 'all' and scope not in PROOF:
+        raise ApiError(422, 'invalid_scope', '请选择证明步骤的复核状态。')
+    counts = {key: 0 for key in PROOF}
+    visible = []
+    for number, row in enumerate(rows, 1):
+        counts[row['state']] += 1
+        if scope == 'all' or row['state'] == scope:
+            visible.append((number, row))
+    return dict(steps=visible, scope=scope, counts=counts, total=len(rows))
+
+
 def page_data(conn, room, actor, panel, item=None, scope='all'):
     from site_app.campus_spaces import missing
 
     rid = room['id']
-    members = people(conn, rid, actor)
+    members = people(conn, rid, actor) if panel == 'tasks' else {}
     rows = conn.execute("""SELECT w.*,u.closed,u.nickname AS creator,a.handle,a.nickname AS assigned
         FROM room_work w JOIN users u ON u.forum_user_id=w.author
         LEFT JOIN users a ON a.forum_user_id=w.assignee
@@ -244,8 +271,19 @@ def page_data(conn, room, actor, panel, item=None, scope='all'):
         ORDER BY l.id DESC""", (rid, panel, item, item, actor, actor)):
         logs[row['item']].append(row)
     if item is not None:
-        return dict(**base, detail=rows[0], events=logs[rows[0]['id']])
-    return dict(**base, rows=rows, logs=logs, completed=sum(r['state'] == 'approved' for r in rows))
+        step = rows[0]
+        events = logs[step['id']]
+        if panel == 'proof':
+            base.update(proof_review(conn, step, events))
+        return dict(**base, detail=step, events=events)
+    return dict(**base, logs=logs, **proof_list(rows, scope))
+
+
+def work_target(request):
+    for key, panel in (('task_id', 'tasks'), ('step_id', 'proof')):
+        if key in request.path_params:
+            return panel, request.path_params[key]
+    return request.url.path.rsplit('/', 1)[1], None
 
 
 def install(app):
@@ -256,26 +294,26 @@ def install(app):
     @app.get(ROOT+'/{rid}/tasks')
     @app.get(ROOT+'/{rid}/tasks/{task_id}')
     @app.get(ROOT+'/{rid}/proof')
+    @app.get(ROOT+'/{rid}/proof/{step_id}/review')
     @app.get(ROOT+'/{rid}/board')
     def workroom(request: Request, rid: str):
-        task_id = request.path_params.get('task_id')
-        panel = 'tasks' if task_id is not None else request.url.path.rsplit('/', 1)[1]
+        panel, item_id = work_target(request)
         with _db(request) as conn:
             conn.execute('BEGIN')
             user = member(conn, request)
             actor = user['forum_user_id']
             room = room_for(conn, actor, rid)
             data = {} if panel == 'board' else page_data(
-                conn, room, actor, panel, task_id, request.query_params.get('scope', 'all'))
+                conn, room, actor, panel, item_id, request.query_params.get('scope', 'all'))
         return render(request, dict(**data, room=room, panels=PANELS, panel=panel, csrf=user['csrf'],
                                     local_time=local_time), template='space_workroom.html')
 
     @app.post(ROOT+'/{rid}/tasks')
     @app.post(ROOT+'/{rid}/tasks/{task_id}')
     @app.post(ROOT+'/{rid}/proof')
+    @app.post(ROOT+'/{rid}/proof/{step_id}/review')
     async def write(request: Request, rid: str):
-        task_id = request.path_params.get('task_id')
-        panel = 'tasks' if task_id is not None else request.url.path.rsplit('/', 1)[1]
+        panel, item_id = work_target(request)
         data = await _body(request)
         try:
             with _db(request) as conn:
@@ -285,9 +323,9 @@ def install(app):
                     actor = user['forum_user_id']
                     room = room_for(conn, actor, rid)
                     _require_posting_allowed(conn, user)
-                    if task_id is not None and (data.get('action') == 'create' or
-                                                str(data.get('item')) != task_id or
-                                                not task_id.isascii() or not task_id.isdecimal() or task_id.startswith('0')):
+                    if item_id is not None and (data.get('action') == 'create' or
+                                                str(data.get('item')) != item_id or
+                                                not re.fullmatch(r'[1-9][0-9]*', item_id)):
                         missing()
                     return user['handle'], change(conn, room, actor, panel, data)
                 handle, item = _run(conn, work)
@@ -297,8 +335,8 @@ def install(app):
                                     headers={'Cache-Control': 'private, no-store'})
             return _private_error(request, exc)
         dest = ROOT+'/'+rid+'/'+panel
-        if task_id is not None:
-            dest += '/'+str(item)
+        if item_id is not None:
+            dest += '/'+str(item) + ('/review' if panel == 'proof' else '')
         else:
             scope = request.query_params.get('scope')
             if panel == 'tasks' and scope in ('mine', 'open', *TASK) and data.get('action') != 'create':

@@ -1,0 +1,72 @@
+/* Proof timeline and revision review in the private account shell. */
+body.campus-inbox:has(.pf) { --channel: #397fdf; }
+body.campus-inbox:has(.pf-review) { --channel: #ee8958; }
+.ib:has(.pf) .ib-head a:not(.ac-btn) { color: var(--muted); text-decoration: none; }
+.pf .pf-steps { padding-top: 12px; }
+.pf .pf-steps .ib-tabs { margin: 0; }
+.pf .pf-line { margin-top: 23px; }
+.pf-line > li { position: relative; padding: 0 0 22px 27px; margin-left: 10px; }
+.pf-line > li:last-child { padding-bottom: 0; }
+.pf-line > li:not(:last-child)::before {
+  position: absolute; content: ""; inset: 12px auto -10px 0; width: 1px; background: var(--line);
+}
+.pf-line .wk-item::after {
+  position: absolute; content: ""; top: 5px; left: -8px; width: 10px; height: 10px;
+  box-sizing: content-box; border-radius: 50%; background: var(--channel); border: 4px solid var(--ib-blue);
+}
+.pf-line [data-state=approved]::after { background: var(--accent); border-color: var(--tint); }
+.pf-line [data-state=revise]::after { background: var(--ib-peer); border-color: var(--ib-peach); }
+.ib .pf-line h2 a { color: var(--ink); font-size: inherit; text-decoration: none; }
+.pf .wk-item[data-state=pending] > .rs-between .rs-tag { color: var(--ib-link); background: var(--ib-blue); }
+.pf .wk-item:target { box-shadow: none; background: var(--ib-faint); }
+.pf .wk-item > small { display: block; margin-top: 7px; }
+.pf .pf-line .wk-body { font-size: 15px; margin: 10px 0; }
+.pf .pf-line .wk-item details { border: 0; }
+.pf .pf-line summary { padding-block: 6px; }
+.ib .pf-go { display: inline-block; padding: 4px 0; text-decoration: none; }
+.pf-go::after { content: " →"; }
+.pf .wk-log li { margin: 0; padding: 12px 0; }
+.pf .wk-log li > .rs-between { white-space: normal; }
+.pf .wk-log li > div { margin-top: 4px; font-size: 14px; }
+.pf .pf-comment { margin: 12px 0; }
+.pf .pf-empty { padding: 24px 0; margin: 0; text-align: center; color: var(--muted); font-size: 14px; }
+.pf-links a { display: block; padding-block: 6px; }
+.pf-links p, .pf .wk-stats p, .pf-decision p { line-height: 1.85; }
+.pf .pf-links p { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 14px; }
+.pf .pf-opinion { margin: 12px 0; padding: 12px 16px; border-left: 3px solid var(--ib-link); background: var(--ib-faint); }
+.pf .pf-opinion p { color: var(--ink); white-space: pre-wrap; line-height: 1.85; font-size: 15px; margin-top: 6px; overflow-x: auto; }
+.pf .pf-review { grid-template-columns: minmax(0,1fr); }
+.pf-pair, .pf-columns { display: grid; gap: 16px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.pf-columns { grid-template-columns: minmax(0,1fr) minmax(230px,29%); }
+.pf .pf-pair { margin-block: 18px; }
+.pf-version { border: 1px solid var(--line); border-radius: 6px; padding: 16px; }
+.pf-text { margin-top: 14px; font-size: 15px; line-height: 1.85; white-space: pre-wrap; }
+.pf .pf-paper .pf-version .rs-tag { background: var(--tint); color: var(--accent); }
+.pf .pf-paper .pf-version .rs-tag.waiting { background: var(--ib-peach); color: var(--ib-peer); }
+.pf-text del { color: #ad3528; background: #ffebe7; }
+.pf-text ins { color: #07654d; background: #dff6ea; text-underline-offset: 3px; }
+[data-color-scheme=dark] .pf-text del { color: #ffb3a8; background: #4b2929; }
+[data-color-scheme=dark] .pf-text ins { color: #8de7c1; background: #123f35; }
+.pf-formula { padding: 8px 12px; margin: 10px 0; background: var(--ib-faint); border-radius: 6px; overflow-x: auto; text-align: center; }
+.pf-formula .katex-display { margin-block: 8px; }
+.pf .pf-foot { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pf .pf-decision textarea { margin-top: 10px; }
+.pf .pf-decision details { margin-top: 12px; border-top: 1px solid var(--line); }
+@media (max-width: 900px) {
+  .pf-columns { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 680px) {
+  .ib:has(.pf) .ib-head p { text-wrap: balance; }
+  .pf-pair { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .pf .pf-line .wk-item { padding: 0 0 16px 20px; }
+  .pf .pf-line .wk-item:last-child { padding-bottom: 0; }
+  .pf .pf-line summary { padding-block: 9px; }
+  .pf .pf-line .wk-body { font-size: 14px; }
+  .pf .pf-steps .ib-tabs { gap: 0 4px; justify-content: space-between; }
+  .pf .pf-steps .ib-tabs a { font-size: 13px; }
+  .pf-version { padding: 12px; }
+}
+@media (max-width: 370px) {
+  .pf .pf-formula { padding-inline: 4px; }
+  .pf .pf-formula .katex-display { font-size: 13px; }
+}
