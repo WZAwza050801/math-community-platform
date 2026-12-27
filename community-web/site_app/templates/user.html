@@ -32,7 +32,9 @@
             {% if followerCount is not none %}<div class="profile-stat"><b>{{ followerCount }}</b><span>公开粉丝</span></div>{% endif %}
             <div class="profile-stat is-todo"><b>—</b><span>赞同</span></div>
           </div>
+          {% if campusUI %}<p class="profile-note">仅展示公开署名的贡献。</p>{% else %}
           <p class="profile-note">公开接口只返回已公开贡献列表{% if followerCount is none %}，关注关系暂未公开{% endif %}；赞同、最近活跃与详细资料需后端。</p>
+          {% endif %}
 
           <details class="profile-more">
             <summary>查看详细资料</summary>
@@ -109,9 +111,13 @@
         <h2 id="profile-follow-title">关注</h2>
         <div class="profile-follow">
           {% if followerCount is not none %}<div><b>{{ followerCount }}</b><span><a href="/users/{{ profile.handle | urlencode }}/followers">公开粉丝 {{ followerCount }} 人</a></span></div>{% endif %}
-          <div><b>—</b><span>关注了</span></div>
+          {% if campusUI %}
+          {% if viewer.handle == profile.handle %}<div><a href="/account/following/list">我的关注列表</a></div>{% endif %}
+          {% else %}<div><b>—</b><span>关注了</span></div>{% endif %}
         </div>
+        {% if campusUI %}<p class="profile-note">关注列表仅本人可见。</p>{% else %}
         <p class="profile-note">{% if followerCount is not none %}关注了的人数和名单需后端。{% else %}关注关系未公开；粉丝数与名单需后端。{% endif %}</p>
+        {% endif %}
       </section>
 
       <section class="profile-card" aria-labelledby="profile-badges-title">
