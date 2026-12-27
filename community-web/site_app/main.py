@@ -111,7 +111,13 @@ async def lifespan(app: FastAPI):
     init_db(settings.db_path)
     if selection:
         with closing(connect(settings.db_path)) as conn, conn:
-            initialize_trial_editions(conn, app.state.campus_trial_uids, selection, os.environ['PROBLEM_EDITORIAL_DB'])
+            from site_app import expert_store
+            index = getattr(app.state, 'expert_index', None)
+            extra = expert_store.admitted(conn) - app.state.campus_trial_uids if index else set()
+            initialize_trial_editions(conn, app.state.campus_trial_uids, selection,
+                                      os.environ['PROBLEM_EDITORIAL_DB'], extra=extra)
+            if index:
+                expert_store.initialize(conn, index, app.state.expert_snapshot)
             from site_app.trial_traffic import initialize as initialize_traffic
             initialize_traffic(conn)
     if settings.demo_fixtures:

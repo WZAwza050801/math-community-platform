@@ -68,6 +68,7 @@
     {% if 'news_editor' in viewer.roles %}<a href="/staff/news">新闻编辑</a>{% endif %}
     {% if 'archive_editor' in viewer.roles %}<a href="/staff/problems">档案编辑</a>{% endif %}
     {% if 'archive_editor' in viewer.roles or 'archive_publisher' in viewer.roles %}<a href="/staff/problem-corrections">题卡纠错队列</a>{% endif %}
+      {% if request is defined and request.app.state.expert_index | default(false) and ('archive_editor' in viewer.roles or 'archive_publisher' in viewer.roles) %}<a href="/staff/expert-review">专家审校工作台</a>{% endif %}
   </nav>
   {% endif %}
   <h2>账号与安全</h2>

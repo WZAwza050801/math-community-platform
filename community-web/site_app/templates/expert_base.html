@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}专家审校 · Mathesis{% endblock %}
+{% block head %}
+  {% include "_private_session_head.html" %}
+  <link rel="stylesheet" href="/static/expert-review.css?v=1">
+  {% if record is defined %}
+    <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+    <script defer src="/static/vendor/katex/katex.min.js"></script>
+    <script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+  {% endif %}
+{% endblock %}
+{% block body %}
+{% set private_label = '专家审校' %}{% set private_reopen = root %}
+{% include "_private_session_status.html" %}
+<article class="wrap er" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}"
+  data-private-session-check="/api/v1/trial-staff-access?role={{ staff_role }}">
+  <nav class="er-row er-crumb"><a href="{{ root }}">专家审校工作台</a><span>/</span>
+    {% if record is defined %}<span>{{ record.uid }}</span>{% else %}<span>题库质量管理</span>{% endif %}
+    <a href="/audit-problems/">审校试读 ↗</a><a href="/staff/problem-corrections">读者纠错 ↗</a>
+  </nav>
+  {% block review %}{% endblock %}
+</article>
+{% endblock %}

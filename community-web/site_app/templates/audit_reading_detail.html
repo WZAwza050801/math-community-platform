@@ -14,12 +14,12 @@
   <header class="op-hero">
     <div class="aud-status">
       <span class="op-badge aud-{{ draft.grade }}">{{ draft.grade }} · {{ grades[draft.grade] }}</span>
-      <strong>AI 初审 · 待专家审定</strong>
+      <strong>{% if admitted %}原始试读稿 · 专家审定版已入库{% else %}AI 初审 · 待专家审定{% endif %}</strong>
       <span>{{ kinds[draft.kind] }} · 第 {{ draft.batch }} 批 · {{ draft.checked }}</span>
     </div>
     <h1>{{ draft.title }}</h1>
     <p class="op-meta">待核项　{{ draft.pending | join('、') or '本轮各项已核，尚未完成专家审定' }}</p>
-    {% if draft.kind == 'existing' %}<p class="op-meta"><a href="/problems/{{ draft.uid }}">查看原内测版本与讨论 →</a></p>{% endif %}
+    {% if admitted %}<p><a href="/problems/{{ draft.uid }}">阅读主库审定版与讨论 →</a></p>{% elif draft.kind == 'existing' %}<p class="op-meta"><a href="/problems/{{ draft.uid }}">查看原内测版本与讨论 →</a></p>{% endif %}
   </header>
   <div class="op-layout">
     <div class="problem-main">
@@ -41,7 +41,7 @@
         <h2>审阅说明</h2>
         <p>仅供校内核对。研究状态和数学结论以原文及专家复核为准。</p>
         {% if draft.kind == 'candidate' %}
-        <p>外部候选题，尚未并入正式题库。</p>
+        <p>外部候选题{% if not admitted %}，尚未并入正式题库{% endif %}。</p>
         <p>据 {{ draft.origin }} 整理并改写。</p>
         {% if draft.credit == 'CC BY 4.0' %}<p><a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a></p>{% endif %}
         {% endif %}

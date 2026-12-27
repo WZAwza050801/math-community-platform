@@ -1,0 +1,63 @@
+{% extends "expert_base.html" %}
+{% block review %}
+<header class="er-head">
+  <div><h1>题库质量管理</h1><p>按原始审校清单追踪 {{ size }} 条记录。疑误与冲突优先排列。</p></div>
+  <span class="er-badge">{{ '审校员 · 发布员' if editor and publisher else '审校员' if editor else '发布员' }}　@{{ viewer.handle }}</span>
+</header>
+<section class="er-metrics" aria-label="审校进度">
+  {% for key,label in states.items() %}<a href="{{ root }}?state={{ key }}" {% if filters.state==key %}aria-current="page"{% endif %}>
+    <span>{{ label }}</span><strong>{{ counts[key] }}</strong></a>{% endfor %}
+</section>
+<div class="er-columns">
+  <aside>
+    <section class="er-card"><h2>未入库质量分布</h2>
+      {% for g in ['E','C','B'] %}<a class="er-stat" href="{{ root }}?grade={{ g }}&amp;active=1"><span><i class="er-grade er-{{ g }}">{{ g }}</i>{{ grades[g] }}</span><b>{{ counts[g] }}</b></a>{% endfor %}
+      <p>等级来自 AI 初审。专家批准入库后从本栏移除。</p>
+    </section>
+    <section class="er-card"><h2>待核项 · {{ pending }}</h2>
+      {% for issue,count in issues %}
+      <a class="er-stat" href="{{ root }}?issue={{ issue|urlencode }}"><span>{{ issue }}</span><b>{{ count }}</b></a>
+      <progress value="{{ count }}" max="{{ size }}" aria-label="{{ issue }}"></progress>
+      {% endfor %}
+      <p>同一题可有多个待核项。点击类别查看相关题目。</p>
+    </section>
+  </aside>
+  <section class="er-card er-main">
+    <nav class="er-row er-tabs">
+      <a href="{{ root }}">全部题目</a>
+      {% if editor %}<a href="{{ root }}?state=open">可认领</a><a href="{{ root }}?mine=1">我负责的</a>
+      <a href="{{ root }}?mine=review">等我复核</a>{% endif %}
+      {% if publisher %}<a href="{{ root }}?state=ready">待我批准</a>{% endif %}
+    </nav>
+    <form method="get" class="er-filter">
+      <input type="search" name="q" value="{{ q }}" aria-label="搜索" placeholder="题号、题名、正文、MSC 或负责人" maxlength="120">
+      {% for key,label,options in [('state','状态',states),('kind','来源',kinds),('grade','等级',grades)] %}
+      <select name="{{ key }}" aria-label="{{ label }}"><option value="">全部{{ label }}</option>
+        {% for value,name in options.items() %}<option value="{{ value }}" {% if filters[key]==value %}selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>{% endfor %}
+      <select name="issue" aria-label="待核项"><option value="">全部待核项</option>
+        {% for name,count in issues %}<option {% if filters.issue==name %}selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+      {% if filters.mine %}<input type="hidden" name="mine" value="{{ filters.mine }}">{% endif %}
+      {% if filters.active=='1' %}<input type="hidden" name="active" value="1">{% endif %}
+      <button>筛选</button>
+    </form>
+    <div class="er-row er-summary"><b>{{ '未入库 · ' if filters.active=='1' else '' }}共 {{ total }} 题</b>
+      {% if filters.mine %}<span>{{ '我负责的' if filters.mine=='1' else '等我复核' }}</span>{% endif %}
+      <a href="{{ root }}">重置筛选</a><span>第 {{ page }} / {{ pages }} 页</span>
+    </div>
+    {% for task,row in rows %}
+      <a href="{{ root }}/{{ row.uid }}" class="er-item">
+        <i class="er-grade er-{{ row.grade }}">{{ row.grade }}</i>
+        <div><small>{{ row.uid }}　{{ kinds[row.kind] }}　{{ row.msc|join(' · ') }}</small>
+          <strong>{{ row.title }}</strong><small>{{ row.pending|join(' · ') or '待人工核对' }}</small></div>
+        <div><span class="er-badge er-{{ task.state }}">{{ states[task.state] }}</span>
+          <small>{{ '@'+task.handle if task.handle else '未分配' }}{% if task.state in ['review','ready'] %} · {{ task.votes }}/2{% endif %}</small></div>
+      </a>
+    {% else %}<p>当前筛选范围内没有题目。</p>{% endfor %}
+    <nav class="er-row er-pages">{% if page>1 %}<a href="{{ href(page=page-1) }}">← 上一页</a>{% endif %}
+      <span>{{ page }} / {{ pages }}</span>{% if page<pages %}<a href="{{ href(page=page+1) }}">下一页 →</a>{% endif %}
+    </nav>
+  </section>
+</div>
+{% endblock %}

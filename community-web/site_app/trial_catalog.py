@@ -179,5 +179,9 @@ def reading_info(conn, uid, version):
     discussions = conn.execute(PUBLIC_PROBLEM_LINKS + """
         AND tp.problem_uid=? ORDER BY t.last_public_activity_at DESC, tp.topic_id
     """, (uid,)).fetchall()
-    return {'date': release[0] if release else None, 'directions': directions,
+    expert_source = None
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name='expert_admissions'").fetchone():
+        expert_source = conn.execute("""SELECT d.source,a.version FROM expert_admissions a
+            JOIN expert_drafts d USING(uid,number) WHERE a.uid=?""",(uid,)).fetchone()
+    return {'date': release[0] if release else None, 'directions': directions, 'expert_source':expert_source,
             'related': related, 'discussions': discussions}

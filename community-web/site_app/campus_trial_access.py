@@ -41,15 +41,17 @@ def validate(index, editorial, audit, manifest, *, full_catalog=False):
             raise ValueError('invalid candidate IDs')
         selected = set(by_uid)
         with closing(_open(index)) as db, closing(_open(editorial)) as drafts, closing(_open(audit)) as checks:
-            if {r[0] for r in db.execute('SELECT problem_uid FROM problems')} != selected:
+            from site_app.expert_store import validated_extensions
+            allowed = selected | (validated_extensions(db, selected, Path(index)) if full_catalog else set())
+            if {r[0] for r in db.execute('SELECT problem_uid FROM problems')} != allowed:
                 raise ValueError('problem set does not match manifest')
-            if {r[0] for r in db.execute('SELECT uid FROM research_meta')} != selected:
+            if {r[0] for r in db.execute('SELECT uid FROM research_meta')} != allowed:
                 raise ValueError('research index does not match manifest')
             if {r[0] for r in drafts.execute('SELECT uid FROM editorial')} != selected:
                 raise ValueError('editorial set does not match manifest')
             if full_catalog:
                 for table in ('trial_catalog_papers', 'trial_catalog_directions'):
-                    if not {r[0] for r in db.execute(f'SELECT DISTINCT uid FROM {table}')} <= selected:
+                    if not {r[0] for r in db.execute(f'SELECT DISTINCT uid FROM {table}')} <= allowed:
                         raise ValueError('search metadata contains unselected records')
             for table, column in (('sources', 'problem_uid'), ('cards', 'problem_uid'),
                                   ('research_cards', 'canonical_uid'), ('research_events', 'uid'),

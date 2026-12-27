@@ -110,7 +110,7 @@ def _refresh_search_fts(conn):
     conn.execute('INSERT INTO search_fts(doc_key,title,body) SELECT doc_key,normalized_title,body FROM search_doc')
 
 
-def initialize(conn, uids, selection_path, editorial_path):
+def initialize(conn, uids, selection_path, editorial_path, *, extra=()):
     """Install only on the already-validated, physically trimmed trial index."""
     from site_app.writes import _now
 
@@ -123,8 +123,9 @@ def initialize(conn, uids, selection_path, editorial_path):
         saved = conn.execute('SELECT selection_sha FROM trial_release_config WHERE id=1').fetchone()
         if not saved or saved[0] != selection_sha:
             raise RuntimeError('Trial release selection changed after initialization')
-        if {r[0] for r in conn.execute('SELECT uid FROM trial_releases')} != set(uids) or any(
-                current(conn, uid) is None for uid in uids):
+        expected = set(uids).union(extra)
+        if {r[0] for r in conn.execute('SELECT uid FROM trial_releases')} != expected or any(
+                current(conn, uid) is None for uid in expected):
             raise RuntimeError('Trial release pointers do not match the isolated candidate set')
         for row in conn.execute('SELECT r.uid,e.title,e.markdown FROM trial_releases r JOIN trial_editions e USING(uid,version)'):
             reindex_edition(conn, row['uid'], row['title'], row['markdown'], update_fts=False)

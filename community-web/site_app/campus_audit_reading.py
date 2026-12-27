@@ -59,6 +59,10 @@ def install(app):
         logging.getLogger(__name__).error('Campus AI reading snapshot failed validation. Reading disabled.')
         return
     state.audit_reading_count = len(index)
+    state.expert_index = index
+    state.expert_snapshot = SHA256
+    from site_app import expert_review
+    expert_review.install(app)
     entries = [(r, ' '.join((r['uid'], r['key'], *r['msc'], r['title'], r['markdown'])).casefold())
                for r in index.values()]
 
@@ -90,7 +94,7 @@ def install(app):
             'q': q, 'grade': grade, 'kind': kind, 'grades': GRADES, 'kinds': KINDS,
             'prefix': PATH, 'tabs': tabs, 'page': page, 'pages': pages, 'links': links,
             'suffix': _query(q, grade, kind, page), 'total': len(matches),
-            'rows': matches[(page-1)*SIZE:page*SIZE]})
+            'rows': matches[(page-1)*SIZE:page*SIZE], 'admitted': expert_review.admissions(request)})
 
     @app.get(PATH + '{uid}', include_in_schema=False)
     def audit_reading(request: Request, uid: str, q: str = '', grade: str = '', kind: str = '', page: int = 1):
@@ -99,4 +103,5 @@ def install(app):
             raise HTTPException(404)
         back = _query(q[:120], grade if grade in GRADES else '', kind if kind in KINDS else '', min(page, len(index)))
         return _page(request, 'audit_reading_detail.html', {
-            'draft': index[uid], 'back': PATH + back, 'grades': GRADES, 'kinds': KINDS})
+            'draft': index[uid], 'back': PATH + back, 'grades': GRADES, 'kinds': KINDS,
+            'admitted': uid in expert_review.admissions(request)})

@@ -110,13 +110,22 @@
   {% set source_section %}
   <section class="problem-section" aria-labelledby="problem-sources"><div class="problem-section-heading"><div><span class="problem-section-index">参考</span><h2 id="problem-sources">来源</h2></div></div>
   <ul class="problem-sources">
+    {% if catalogInfo and catalogInfo.expert_source %}
+    <li>第 {{ catalogInfo.expert_source.version }} 版审校来源 · {{ catalogInfo.expert_source.source }}
+      <a href="/audit-problems/{{ item.problemUid }}">查看审校原稿与署名</a>
+      {% if request.app.state.expert_index is defined and item.problemUid in request.app.state.expert_index %}
+        {% set record = request.app.state.expert_index[item.problemUid] %}
+        {% if record.kind == 'candidate' %}据 {{ record.origin }} 整理并改写 · {{ record.credit }}{% endif %}
+      {% endif %}
+    </li>
+    {% endif %}
     {% for source in item.sources %}
     {% set sourceLink = source.pageHref | default(source.safeHref) %}
     {% set sourceTitle = research.source_titles.get(source.id, source.title) if research else source.title %}
     <li>{% if sourceLink %}<a href="{{ sourceLink }}" data-problem-math>{{ sourceTitle }}</a>{% else %}<span data-problem-math>{{ sourceTitle }}</span>{% endif %}{% if catalogInfo %}{% if source.locator %}<div>{{ source.locator }}</div>{% endif %}{% else %}，{{ source.locator }}{% endif %}{% if source.href and not source.safeHref %}；地址（不可直接打开）：{{ source.href }}{% endif %}</li>
     {% endfor %}
   </ul>
-  {% if not item.sources %}<p class="problem-muted">暂无来源记录。</p>{% endif %}
+  {% if not item.sources and not (catalogInfo and catalogInfo.expert_source) %}<p class="problem-muted">暂无来源记录。</p>{% endif %}
   </section>
   {% endset %}
   {% if catalogInfo %}

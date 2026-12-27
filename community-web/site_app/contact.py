@@ -39,7 +39,7 @@ CASE_ID = re.compile(r'ct-[0-9a-f]{24}\Z')
 CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]')
 
 
-async def _form(request: Request, *, max_bytes: int = 65536) -> dict:
+async def _form(request: Request, *, max_bytes: int = 65536, max_fields: int = 8) -> dict:
     if request.headers.get('content-type', '').split(';', 1)[0].lower() != 'application/x-www-form-urlencoded':
         raise ApiError(415, 'invalid_form', '请使用网页表单提交。')
     raw = bytearray()
@@ -48,7 +48,7 @@ async def _form(request: Request, *, max_bytes: int = 65536) -> dict:
         if len(raw) > max_bytes:
             raise ApiError(413, 'too_large', '提交内容过长。')
     try:
-        parsed = parse_qs(raw.decode('utf-8'), keep_blank_values=True, max_num_fields=8, strict_parsing=True)
+        parsed = parse_qs(raw.decode('utf-8'), keep_blank_values=True, max_num_fields=max_fields, strict_parsing=True)
     except (UnicodeError, ValueError):
         raise ApiError(422, 'invalid_form', '表单无效。') from None
     if any(len(values) != 1 for values in parsed.values()):

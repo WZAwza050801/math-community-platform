@@ -1,0 +1,171 @@
+"""Staff-only quality dashboard, expert work queue and revision comparison."""
+from collections import Counter
+import difflib
+from urllib.parse import urlencode
+
+from fastapi import Request
+from fastapi.responses import RedirectResponse
+from starlette.concurrency import run_in_threadpool
+
+from site_app.campus_audit_reading import GRADES, KINDS
+from site_app.contact import _form
+from site_app.errors import ApiError
+from site_app.expert_actions import ACTIONS, CHECKS, STATES, actor, change, eligible, require, task_for
+from site_app.expert_store import admitted
+from site_app.trial_corrections import PUBLISH, REVIEW
+from site_app.trial_editions import current, roles_of
+from site_app.writes import _db, _html, _new_intent
+
+ROOT = '/staff/expert-review'
+SIZE = 25
+
+
+def admissions(request):
+    with _db(request) as db:
+        return admitted(db)
+
+
+def _context(user):
+    roles = roles_of(user)
+    return dict(root=ROOT, states=STATES, grades=GRADES, kinds=KINDS, checks=CHECKS, actions=ACTIONS,
+                staff_role=REVIEW if REVIEW in roles else PUBLISH, editor=REVIEW in roles,
+                publisher=PUBLISH in roles, me=user['forum_user_id'], csrf=user['csrf'], intent=_new_intent())
+
+
+def _overview(db, request, user):
+    index = request.app.state.expert_index
+    params = request.query_params
+    q = params.get('q','').strip()[:120]
+    filters = {k:params.get(k,'') for k in ('grade','kind','state','mine','issue','active')}
+    mine = user['forum_user_id']
+    counts = Counter()
+    issues = Counter()
+    queue = []
+    tasks = db.execute("""SELECT t.*,u.handle,
+              (SELECT COUNT(*) FROM expert_votes v WHERE v.uid=t.uid AND v.number=t.draft) AS votes,
+              EXISTS(SELECT 1 FROM expert_votes v WHERE v.uid=t.uid AND v.number=t.draft AND v.actor=?) AS voted
+              FROM expert_tasks t LEFT JOIN users u ON t.owner=u.forum_user_id WHERE t.snapshot=?""",
+              (mine,request.app.state.expert_snapshot))
+    for task in tasks:
+        item = index[task['uid']]
+        state = task['state']
+        counts[state] += 1
+        if state != 'released':
+            issues.update(item['pending'])
+            counts[item['grade']] += 1
+        if filters['active']=='1' and state=='released':
+            continue
+        if filters['state'] and filters['state']!=state:
+            continue
+        if filters['mine']=='1' and task['owner']!=mine:
+            continue
+        if filters['mine']=='review' and (state!='review' or task['owner']==mine or task['voted']):
+            continue
+        if any(filters[k] and filters[k]!=item[k] for k in ('grade','kind')):
+            continue
+        if filters['issue'] and (filters['issue'] not in item['pending'] or state=='released'):
+            continue
+        if q and q.casefold() not in ' '.join([item['uid'],item['key'],*item['msc'],item['title'],
+                                               task['handle'] or '',item['markdown']]).casefold():
+            continue
+        queue.append((task,item))
+    queue.sort(key=lambda pair:('ECB'.index(pair[1]['grade']),pair[0]['uid']))
+    pages = max(1,(len(queue)+SIZE-1)//SIZE)
+    raw = params.get('page','1')
+    page = max(1,min(pages,int(raw))) if raw.isdecimal() and len(raw)<7 else 1
+
+    def href(**values):
+        query = dict(filters,q=q,page=1)
+        query.update(values)
+        return ROOT+'?'+urlencode({k:v for k,v in query.items() if v})
+
+    return dict(rows=queue[(page-1)*SIZE:page*SIZE],total=len(queue),size=len(index),q=q,
+                filters=filters,counts=counts,issues=issues.most_common(),pending=sum(issues.values()),
+                page=page,pages=pages,href=href)
+
+
+def _diff(left,right):
+    def lines(d):
+        return [d['title'],d.get('source',''),*d['markdown'].splitlines()]
+    return list(difflib.unified_diff(lines(left),lines(right),fromfile=left['label'],tofile=right['label'],lineterm=''))
+
+
+def _detail(db,request,user,uid,left,right):
+    task = task_for(db,request,uid)
+    item = request.app.state.expert_index[uid]
+    me = user['forum_user_id']
+    edition = current(db,uid)
+    versions = {0:dict(item,label='AI 试读原稿')}
+    if edition:
+        versions[-1] = dict(edition,label=f"当前主库 · 第 {edition['version']} 版")
+    for row in db.execute('SELECT * FROM expert_drafts WHERE uid=? ORDER BY number',(uid,)):
+        versions[row['number']] = dict(row,label=f"修订 {row['number']} · "+('送审' if row['checked'] else '草稿'))
+    n = task['draft']
+    if left is None:
+        left = max(0,n-1) if n else (-1 if edition else 0)
+    if right is None:
+        right = n
+    require(left in versions and right in versions,'未找到这个版本。',404)
+    latest = versions[n]
+    voters = db.execute("""SELECT v.*,u.handle FROM expert_votes v JOIN users u ON u.forum_user_id=v.actor
+        WHERE uid=? AND number=? ORDER BY created""",(uid,n)).fetchall()
+    history = db.execute("""SELECT e.*,u.handle,a.handle AS assigned FROM expert_events e
+        LEFT JOIN users u ON u.forum_user_id=e.actor LEFT JOIN users a ON a.forum_user_id=e.target
+        WHERE e.uid=? ORDER BY e.id DESC""",(uid,)).fetchall()
+    editors = []
+    if PUBLISH in roles_of(user):
+        editors = [r['handle'] for r in db.execute(
+            'SELECT handle,roles,email_verified,closed FROM users WHERE email_verified=1 AND closed=0 ORDER BY handle')
+            if eligible(r)]
+    owner = db.execute('SELECT handle FROM users WHERE forum_user_id=?',(task['owner'],)).fetchone()
+    if task['state'] not in ('review','ready','released'):
+        voters = []
+    people = {v['actor'] for v in voters}
+    return dict(task=task,record=item,edition=edition,owner=owner[0] if owner else None,
+                assigned=me==task['owner'],conflicted=me in people or me==task['owner'],voted=me in people,
+                editors=editors,voters=voters,history=history,latest=latest,versions=versions,left=left,right=right,
+                changes=_diff(versions[left],versions[right]),base=edition['version'] if edition else 0)
+
+
+def install(app):
+    @app.get(ROOT,include_in_schema=False)
+    def dashboard(request: Request):
+        with _db(request) as db:
+            db.execute('BEGIN')
+            user = actor(db,request)
+            context = _context(user)
+            context.update(_overview(db,request,user))
+        return _html(request,'expert_queue.html',context)
+
+    @app.get(ROOT+'/{uid}',include_in_schema=False)
+    def detail(request: Request,uid:str,left:int|None=None,right:int|None=None):
+        return render_detail(request,uid,left,right)
+
+    def render_detail(request,uid,left=None,right=None,error=None,form=None):
+        with _db(request) as db:
+            db.execute('BEGIN')
+            user = actor(db,request)
+            context = _context(user)
+            context.update(_detail(db,request,user,uid,left,right))
+        context.update(error=error,submitted={},recovery=None)
+        if error and form.get('action') in ('save','submit'):
+            task = context['task']
+            if (context['assigned'] and context['editor'] and task['state'] in ('editing','returned')
+                    and str(task['revision'])==form.get('revision') and str(context['base'])==form.get('base')):
+                context['submitted'] = form
+                context['latest'] = dict(context['latest'],**{
+                    k:form.get(k,'') for k in ('title','markdown','source')})
+            else:
+                context['recovery'] = '\n\n'.join(form.get(k,'') for k in ('title','markdown','source','reason'))
+        return _html(request,'expert_detail.html',context,status=error.status if error else 200)
+
+    @app.post(ROOT+'/{uid}',include_in_schema=False)
+    async def perform(request: Request,uid:str):
+        form = await _form(request,max_bytes=384*1024,max_fields=18)
+        try:
+            await run_in_threadpool(change,request,uid,form)
+        except ApiError as exc:
+            if exc.status not in (409,422,503):
+                raise
+            return await run_in_threadpool(render_detail,request,uid,error=exc,form=form)
+        return RedirectResponse(ROOT+'/'+uid,status_code=303,headers={'Cache-Control':'private, no-store'})

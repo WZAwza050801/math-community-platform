@@ -13,6 +13,7 @@
     <div class="traffic-top"><h2>今日概览</h2><a href="/staff/traffic">查看访问统计 →</a></div>
     {% include "_trial_traffic_today.html" %}
   </section>
+  {% if request.app.state.expert_index | default(false) and ('archive_editor' in viewer.roles or 'archive_publisher' in viewer.roles) %}<a href="/staff/expert-review">专家审校工作台</a>{% endif %}
   <h2>待处理事项</h2>
   <nav aria-label="待处理事项" class="station-tasks">
     {% for label, href, count in viewer.campusNav.queues %}

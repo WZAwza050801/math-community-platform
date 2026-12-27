@@ -44,8 +44,15 @@ def may_read_candidates(conn, request) -> bool:
             return False
         selected = request.app.state.campus_trial_uids
         if getattr(request.app.state, 'trial_release_selection', None):
-            if frozenset(row[0] for row in conn.execute('SELECT uid FROM trial_releases')) != selected:
-                return False
+            released = frozenset(row[0] for row in conn.execute('SELECT uid FROM trial_releases'))
+            if released != selected:
+                from site_app.expert_store import extensions
+                state = request.app.state
+                if not getattr(state, 'expert_index', None):
+                    return False
+                selected = selected | extensions(conn, selected, state.expert_index, state.expert_snapshot)
+                if released != selected:
+                    return False
         return (frozenset(row[0] for row in conn.execute('SELECT problem_uid FROM problems')) == selected
                 and frozenset(row[0] for row in conn.execute('SELECT uid FROM research_meta')) == selected)
     return may_review_candidates(conn, request)
