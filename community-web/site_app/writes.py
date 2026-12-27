@@ -1568,12 +1568,16 @@ def install(app: FastAPI) -> None:
                     raise ApiError(422, 'invalid_field', '通知筛选条件无效。')
                 conn.execute('BEGIN')
                 rows, next_after = inbox_page(conn, user['forum_user_id'], kind, unread == '1', after)
+                items = [_notification(row) for row in rows]
+                if getattr(request.app.state, 'trial_release_selection', None):
+                    from site_app.campus_inbox import notification_details
+                    for item, row in zip(items, rows):
+                        item.update(notification_details(conn, request, row))
         except ApiError as exc:
             response = _html(request, 'notifications.html', {'items': [], 'message': exc.message, 'kind': 'all',
                              'unread': '0', 'nextAfter': None}, status=exc.status)
             response.headers['Cache-Control'] = 'private, no-store'
             return response
-        items = [_notification(row) for row in rows]
         for item, row in zip(items, rows):
             item['kind'] = row['kind'] if row['kind'] in {'reply', 'mention', 'review'} else 'system'
             if item['kind'] == 'review':
@@ -1643,11 +1647,17 @@ def install(app: FastAPI) -> None:
                     "SELECT * FROM notifications WHERE id = ?",
                     (notification_id,),
                 ).fetchone()
+                target = None
+                if row and getattr(request.app.state, 'trial_release_selection', None):
+                    from site_app.campus_inbox import problem_notice
+                    target = problem_notice(conn, request, row).get('pageHref')
         except ApiError as exc:
             response = _html(request, "notifications.html", {"items": [], "message": exc.message}, status=exc.status)
             response.headers["Cache-Control"] = "private, no-store"
             return response
-        if row and row['kind'] == 'review':
+        if target:
+            response = RedirectResponse(target, status_code=303)
+        elif row and row['kind'] == 'review':
             response = RedirectResponse(_review_notification_target(row)[0], status_code=303)
         elif row and row["topic_id"] and row["post_number"]:
             response = RedirectResponse(floor_path(row['topic_id'], row['post_number']), status_code=303)

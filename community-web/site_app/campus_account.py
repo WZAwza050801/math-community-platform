@@ -20,6 +20,7 @@ SECTIONS = {
     'reputation.html': 'reputation',
     'notifications.html': 'notifications',
     'messages.html': 'notifications',
+    'message_conversation.html': 'notifications',
     'blocks.html': 'security',
     'closure.html': 'security',
 }
@@ -141,6 +142,12 @@ def prepare_account(conn, request, name, context):
     elif name == 'notifications.html':
         from site_app.messages import POLICIES, receive_policy
         context.update(policy=receive_policy(conn, owner), policies=POLICIES)
+        context['related'] = next((i['card'] for i in context['items'] if i.get('card')), None)
+        return 'campus_notifications.html'
+    elif name in ('messages.html', 'message_conversation.html'):
+        from site_app.campus_inbox import prepare_mailbox
+        prepare_mailbox(conn, request, context)
+        return 'campus_messages.html'
     elif name == 'campus_account.html' and section == 'security':
         context['recoveryAvailable'] = _recovery_available(request.app.state.settings)
     return name

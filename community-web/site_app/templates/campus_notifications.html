@@ -1,0 +1,80 @@
+{% extends "campus_inbox.html" %}
+{% set private_label = '通知中心' %}
+{% set english = 'Notifications' %}
+{% set private_reopen = '/account/notifications' %}
+{% set anchor = 'settings' %}
+{% block description %}<span data-account-unread>{{ viewer.unreadNotifications }}</span> 条未读消息{% endblock %}
+{% block action %}
+  {% if csrf and viewer.unreadNotifications %}
+  <form method="post" action="/account/notifications/read-all" data-notification-read>
+    {{ token() }}<button type="submit" class="ac-btn">全部标为已读</button>
+  </form>
+  {% else %}<a class="ac-btn" href="/account/messages">查看私信{% if viewer.unreadMessages %}（{{ viewer.unreadMessages }}）{% endif %}</a>{% endif %}
+{% endblock %}
+{% block inbox %}
+<div class="ib-notices">
+  <div class="ib-box ib-feed">
+    <nav class="ib-tabs" aria-label="通知类型">
+      {% for value, label in [('all','全部'),('mention','提及我的'),('reply','讨论回复'),('review','审核结果'),('problem','题目更新')] %}
+      <a href="?kind={{ value }}&amp;unread={{ unread|default('0') }}" {% if kind|default('all') == value %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <ul class="ib-notice-list" aria-label="站内通知">
+      {% for item in items %}
+      <li data-kind="{{ item.kind }}">
+        <span class="ib-face" aria-hidden="true">{{ item.sender[:1] }}</span>
+        <div>
+          <strong>{{ item.sender }}　{{ item.body }}</strong>
+          {% set link = item.pageLabel or ('打开第 ' ~ item.postNumber ~ ' 楼' if item.pageHref else '') %}
+          {% if not item.read %}
+          <form method="post" action="/account/notifications/{{ item.id }}/read" data-notification-read>
+            {{ token() }}
+            <button class="ib-open" type="submit">{% if link %}<span class="ac-sr">标为已读并打开　</span>{{ link }}{% else %}标为已读{% endif %}</button>
+          </form>
+          {% elif link %}<a href="{{ item.pageHref }}">{{ link }}</a>{% endif %}
+        </div>
+        <span class="ib-when">{{ item.when }}</span>
+        {% if not item.read %}<span class="ib-dot" role="img" aria-label="未读"></span>{% endif %}
+      </li>
+      {% else %}
+      {% if not message %}
+      <li class="ib-empty">{{ '当前筛选条件下没有未读通知。' if unread == '1' else '当前筛选条件下没有通知。' if kind != 'all' else '还没有通知。' }}</li>
+      {% endif %}
+      {% endfor %}
+    </ul>
+    <nav class="ib-filter" aria-label="更多筛选">
+      <a href="?kind={{ kind|default('all') }}&amp;unread={{ '0' if unread == '1' else '1' }}">{{ '显示全部' if unread == '1' else '只看未读' }}</a>
+      <a href="?kind=system&amp;unread={{ unread|default('0') }}" {% if kind == 'system' %}aria-current="page"{% endif %}>系统通知</a>
+      {% if nextAfter %}<a href="?kind={{ kind }}&amp;unread={{ unread }}&amp;after={{ nextAfter }}">更早的通知 →</a>{% endif %}
+    </nav>
+  </div>
+  <aside>
+    <div class="ib-box">
+      <h2>消息偏好</h2>
+      <div data-push-settings>
+        {% for value,label in [('title','标签页未读数'),('badge','应用角标'),('desktop','桌面通知')] %}
+        <label class="ib-toggle">{{ label }}<input type="checkbox" data-push-toggle="{{ value }}" disabled><span aria-hidden="true"></span></label>
+        {% endfor %}
+        <p role="status" data-push-status></p>
+        <noscript>浏览器提醒需要启用脚本。</noscript>
+        <details id="settings"><summary>调整通知设置</summary>
+          <p>提醒仅显示未读数，仅在本浏览器生效。桌面通知需授权，应用角标需浏览器支持。关闭页面后停止提醒。</p>
+          {% if csrf %}
+          <form method="post" action="/account/messages/prefs">
+            <input type="hidden" name="msgCsrf" value="{{ csrf }}">
+            <fieldset><legend>私信收件范围</legend>
+            {% for value, label in policies.items() %}
+            <label><input type="radio" name="receivePolicy" value="{{ value }}" {% if policy == value %}checked{% endif %}> {{ label }}</label>
+            {% endfor %}
+            </fieldset>
+            <button type="submit">保存并打开私信</button>
+          </form>
+          {% endif %}
+        </details>
+      </div>
+      <a class="ib-more" href="/account/messages">站内信{% if viewer.unreadMessages %}（{{ viewer.unreadMessages }}）{% endif %} →</a>
+    </div>
+    {% if related %}<div class="ib-box"><h2>关联问题</h2>{{ question(related) }}</div>{% endif %}
+  </aside>
+</div>
+{% endblock %}

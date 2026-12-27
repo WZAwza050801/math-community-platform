@@ -179,6 +179,11 @@ def _publish(conn, case, actor, form, edition, audited):
     conn.execute('INSERT INTO trial_release_events VALUES(?,?,?,?,?)', (case['uid'], version, actor, reason, _now()))
     reindex_edition(conn, case['uid'], proposal['title'], proposal['markdown'])
     _change_case(conn, case, actor, 'publish', 'fixed', reason, released=version, reply=reply)
+    # The submitter already gets a receipt. Do not expose the case or its author to readers.
+    for favorite in conn.execute('SELECT user_id FROM problem_favorites WHERE problem_uid=? AND user_id IS NOT ?',
+                                 (case['uid'], case['user_id'])):
+        _notify(conn, favorite['user_id'], '你收藏的题目已更新。', None, None,
+                event_key=f"trial-release:{case['uid']}:{version}")
 
 
 def _audit_for_publication(request, case_id, form):

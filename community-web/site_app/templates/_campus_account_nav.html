@@ -30,7 +30,7 @@
 {% set path = url.split('?')[0] %}
 {% set active = path == '/news' if current_path == '/account/news' else
     path == '/discussions' if campusEditor | default(false) else
-    (section and section == accountUI and current_path != '/account/messages') or
+    (section and section == accountUI and not current_path.startswith('/account/messages')) or
     (not section and (current_path == path or current_path.startswith(path ~ '/'))) %}
 <a href="{{ url }}" title="{{ label }}" aria-label="{{ label }}" {% if active %}aria-current="page"{% endif %}>{{ icon(glyph) }}<span>{{ label }}</span>
   {% if url == '/account/messages' and viewer.unreadMessages %}<small class="ac-identity" data-dm-badge data-viewer-handle="{{ viewer.handle }}">{{ viewer.unreadMessages }}</small>{% elif section == 'notifications' %}<small data-account-unread class="ac-identity" {% if not viewer.unreadNotifications %}hidden{% endif %}>{{ viewer.unreadNotifications }}</small>{% elif campusUI.counts.get(url) %}<small class="ac-identity">{{ campusUI.counts[url] }}</small>{% endif %}
@@ -59,6 +59,8 @@
     {{ navitem('/mathlib-graph','知识图谱','layers') }}
     {% if request.app.state.public_catalog_port | default(none) %}{{ navitem('/published-problems','已批准问题','file') }}{% endif %}
     <p>我的</p>
+    {{ navitem('/account/notifications','通知中心','bell','notifications') }}
+    {{ navitem('/account/messages','站内信','chat') }}
     {{ navitem('/account/bookmarks','我的收藏','archive') }}
     {{ navitem('/account/notes','研究笔记','file') }}
     {{ navitem('/account','总览','home','overview') }}
@@ -66,11 +68,9 @@
     {{ navitem('/account/corrections','我的更正','pen','corrections') }}
     {{ navitem('/account/reports','我的举报','flag','reports') }}
     {{ navitem('/account/reputation','风评与申诉','scale','reputation') }}
-    {{ navitem('/account/messages','私信','chat') }}
     {{ navitem('/account/following','关注动态','layers') }}
     <p>设置</p>
     {{ navitem('/account/profile','资料','person','profile') }}
-    {{ navitem('/account/notifications','消息','bell','notifications') }}
     {{ navitem('/account/security','隐私与安全','lock','security') }}
     {{ navitem('/account/appearance','外观','sun','appearance') }}
     {{ navitem('/help','使用文档','book') }}
