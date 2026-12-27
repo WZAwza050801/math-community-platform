@@ -13,7 +13,7 @@
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 <script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
 {% if room %}<script defer src="/static/math-render.js"></script>{% endif %}
-<script defer src="/static/campus-spaces.js?v=work1"></script>
+<script defer src="/static/campus-spaces.js?v=activity1"></script>
 {% endblock %}
 {% block description %}
 {% if room %}研究空间　/　{{ '我创建的' if owner else '我加入的' }}　/　{{ members|selectattr('joined')|list|length }} 位成员
@@ -99,7 +99,7 @@
 </div>
 {% else %}
 <nav class="rs-jump" aria-label="空间导航" data-room="{{ url }}" data-revision="{{ room.revision }}" data-latest="{{ latest }}">
-  <a href="{{ url }}/note">共享笔记</a><a href="#compose">发布记录</a><a href="#activity">讨论与进展</a><a href="#members">空间成员</a>
+  <a href="{{ url }}/note">共享笔记</a><a href="{{ url }}/compose">发布记录</a><a href="{{ url }}/activity">讨论与进展</a><a href="#members">空间成员</a>
   <a href="{{ url }}/tasks">任务分配</a><a href="{{ url }}/proof">证明步骤</a><a href="{{ url }}/board">数学白板</a>
   <a href="{{ url }}/board/collaborate">多人协作</a>
   <a href="/account/share/room/{{ room.id }}">分享{% if owner %}与邀请{% endif %}</a>
@@ -143,7 +143,7 @@
       </details>
     </section>
     <section class="ib-box" id="compose">
-      <h2>发布记录</h2>
+      <div class="rs-between"><h2>发布记录</h2><a href="{{ url }}/compose">打开完整编辑器 →</a></div>
       <form method="post" action="{{ url }}">
         {{ token() }}
         <div class="rs-inputs">
@@ -165,7 +165,7 @@
       </form>
     </section>
     <section class="ib-box" id="activity">
-      <h2>讨论与进展</h2>
+      <div class="rs-between"><h2>讨论与进展</h2><a href="{{ url }}/activity?kind={{ kind }}">查看时间线 →</a></div>
       <nav class="ib-tabs" aria-label="记录类型筛选">
         {% for key, name in [('all','全部'),('discuss','证明讨论'),('progress','研究进展'),('paper','论文'),('note','笔记')] %}
         <a href="{{ url }}?kind={{ key }}#activity" {% if key == kind %}aria-current="page"{% endif %}>{{ name }}</a>

@@ -1,4 +1,4 @@
-<div class="rs-tools" hidden role="group" aria-label="笔记格式">
+<div class="rs-tools" hidden role="group" aria-label="{{ tools_label|default('笔记格式') }}">
   {% for key, label, description in [('bold','B','加粗'),('italic','I','斜体'),('heading','H₂','小标题'),('formula','∑ 公式','公式'),('quote','引用','引用'),('code','代码','代码'),('link','链接','链接'),('list','列表','列表')] %}
   <button type="button" data-format="{{ key }}" aria-label="{{ description }}" title="{{ description }}">{{ label }}</button>
   {% endfor %}

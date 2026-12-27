@@ -29,20 +29,23 @@
     return;
   }
   const page = room.closest('[data-private-owner]');
-  const editor = page.querySelector('[data-note-editor]');
+  const editor = page.querySelector('[data-note-editor], [data-record-editor]');
+  const composing = editor?.hasAttribute('data-record-editor');
+  const activity = room.hasAttribute('data-activity');
   if (editor) setupEditor();
 
   function setupEditor() {
     const pick = page.querySelector('[data-pick-mention]');
     if (pick) {
-      pick.hidden = false;
+      (pick.closest('[data-mention-label]') || pick).hidden = false;
       pick.addEventListener('change', () => {
         if (!pick.value) return;
         const field = pick.form.elements.body;
         const value = ' @' + pick.value + ' ';
-        if (field.value.length + value.length <= field.maxLength) {
+        if (field.value.length - (field.selectionEnd - field.selectionStart) + value.length <= field.maxLength) {
           field.setRangeText(value, field.selectionStart, field.selectionEnd, 'end');
           field.focus();
+          field.dispatchEvent(new Event('input', {bubbles:true}));
         }
         pick.value = '';
       });
@@ -50,7 +53,10 @@
     const kind = page.querySelector('[data-entry-kind]');
     const paper = page.querySelector('[data-entry-paper]');
     if (paper) {
-      const sync = () => { paper.hidden = kind.value !== 'paper'; };
+      const sync = () => {
+        paper.hidden = kind.value !== 'paper';
+        paper.querySelector('select').required = !paper.hidden;
+      };
       kind.addEventListener('change', sync);
       sync();
     }
@@ -119,7 +125,7 @@
           if (!response.ok) throw new Error();
           const result = await response.json();
           if (active !== request || text !== body.value || page.hidden) return;
-          // Use the exact same sanitized Markdown renderer as the published notebook.
+          // The notebook and timeline share the sanitized Markdown renderer.
           panel.innerHTML = result.html;
           window.renderCommunityMath?.(panel);
           status.textContent = '';
@@ -131,7 +137,7 @@
       }, 350);
     }
     body.addEventListener('input', update);
-    if (!body.value.trim()) update();
+    if (composing || !body.value.trim()) update();
     return update;
   }
 
@@ -255,11 +261,74 @@
     };
   }
 
-  const syncEditor = editor ? notebook() : null;
+  function recordEditor(form) {
+    const {body, csrf} = form.elements;
+    const error = form.querySelector('[data-record-error]');
+    const count = form.querySelector('[data-length]');
+    const controls = [...form.elements].filter(el => el.matches('select, button'));
+    setupPreview(form, body, csrf);
+    let publishing = false, saved = false;
+    window.addEventListener('pageshow', event => {
+      if (event.persisted && saved) location.reload();
+    });
+    function input() {
+      count.textContent = body.value.length + ' / ' + body.maxLength;
+      body.setCustomValidity(body.value && !body.value.trim() ? '请填写记录正文。' : '');
+    }
+    input();
+    body.addEventListener('input', input);
+    window.addEventListener('beforeunload', event => {
+      if (!saved && !page.hidden && body.value !== body.defaultValue) {
+        event.preventDefault();
+        event.returnValue = true;
+      }
+    });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (publishing || page.hidden) return;
+      publishing = true;
+      error.hidden = true;
+      const fields = new FormData(form);
+      controls.forEach(el => { el.disabled = true; });
+      body.readOnly = true;
+      try {
+        const response = await fetch(form.getAttribute('action'), {
+          method:'POST', body:new URLSearchParams(fields), headers:{'X-Space-Entry':'1'},
+          cache:'no-store', redirect:'error', signal:AbortSignal.timeout(15000)
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          error.textContent = result.message || '发布未完成，请检查空间权限与内容。';
+        } else {
+          saved = true;
+          location.assign(result.href);
+          return;
+        }
+      } catch {
+        error.textContent = '未收到发布确认。正文已保留在本页，请先到讨论与进展核对后再试。';
+      } finally {
+        if (!saved) {
+          publishing = false;
+          body.readOnly = false;
+          controls.forEach(el => { el.disabled = false; });
+          error.hidden = false;
+          error.scrollIntoView({block:'nearest'});
+        }
+      }
+    });
+  }
+
+  if (composing) recordEditor(editor);
+  const syncEditor = editor && !composing ? notebook() : null;
   async function refresh() {
     const response = await fetch(location.pathname + location.search, {
       cache:'no-store', redirect:'error', signal: AbortSignal.timeout(10000)
     });
+    if (activity && [401,403,404].includes(response.status)) {
+      page.hidden = true;
+      location.replace('/account/spaces');
+      return;
+    }
     if (!response.ok) throw new Error();
     const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
     const latest = doc.querySelector('[data-room]');
@@ -272,20 +341,26 @@
       view.querySelectorAll('[data-problem-math]').forEach(el => window.renderArchiveProblemMath?.(el));
       syncEditor?.(doc, latest);
     }
-    if (latest.dataset.latest !== room.dataset.latest) {
+    if (latest.dataset.latest !== room.dataset.latest || latest.dataset.total !== room.dataset.total) {
       const current = page.querySelector('#activity');
       const next = doc.querySelector('#activity');
       const fresh = [];
       next.querySelectorAll('[data-event-id]').forEach(item => {
         const old = current.querySelector('[data-event-id="' + item.dataset.eventId + '"]');
         if (old) item.replaceWith(old);
-        else fresh.push(item.querySelector('[data-problem-math]'));
+        else fresh.push(item);
       });
       current.replaceWith(next);
-      fresh.forEach(el => window.renderArchiveProblemMath?.(el));
+      if (activity) {
+        fresh.forEach(el => window.renderCommunityMath?.(el));
+        next.querySelectorAll('[data-problem-math]').forEach(el => window.renderArchiveProblemMath?.(el));
+        room.dataset.total = latest.dataset.total;
+      } else {
+        fresh.forEach(el => window.renderArchiveProblemMath?.(el.querySelector('[data-problem-math]')));
+      }
       room.dataset.latest = latest.dataset.latest;
     }
-    room.dataset.revision = latest.dataset.revision;
+    if (room.hasAttribute('data-revision')) room.dataset.revision = latest.dataset.revision;
     room.querySelector('[data-sync-status]').textContent = '已同步组内更新';
   }
 
@@ -294,7 +369,8 @@
     if (page.hidden || document.hidden || pending) return;
     pending = true;
     try {
-      const response = await fetch(page.dataset.privateSessionCheck, {cache:'no-store', credentials:'same-origin'});
+      const url = page.dataset.privateSessionCheck + (activity ? '?panel=activity' : '');
+      const response = await fetch(url, {cache:'no-store', credentials:'same-origin', signal:AbortSignal.timeout(10000)});
       if (response.redirected || [401,403,404].includes(response.status)) {
         page.hidden = true;
         location.replace('/account/spaces');
@@ -305,8 +381,9 @@
       if (data.handle !== page.dataset.privateOwner) {
         page.hidden = true;
         location.replace('/account/spaces');
-      } else if (room.hasAttribute('data-room') &&
-                 (String(data.revision) !== room.dataset.revision || (room.hasAttribute('data-latest') && String(data.latest) !== room.dataset.latest))) {
+      } else if ((room.hasAttribute('data-revision') && String(data.revision) !== room.dataset.revision) ||
+                 (room.hasAttribute('data-latest') && String(data.latest) !== room.dataset.latest) ||
+                 (activity && String(data.total) !== room.dataset.total)) {
         await refresh();
       }
     } catch { /* The existing private-session guard checks again on focus. */ }

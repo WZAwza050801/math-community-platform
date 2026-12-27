@@ -92,7 +92,7 @@ def create(conn, actor, data):
     return ROOT + '/' + rid
 
 
-def update(conn, request, user, rid, data):
+def update(conn, request, user, rid, data, *, publishing=False):
     actor = user['forum_user_id']
     action = data.get('action')
     inviting = action in ('join', 'decline')
@@ -152,10 +152,12 @@ def update(conn, request, user, rid, data):
         entry = conn.execute('INSERT INTO research_entries(room,author,kind,body,paper,created) VALUES(?,?,?,?,?,?)',
                              (rid,actor,action,body,paper,_now())).lastrowid
         if action != 'note':
-            space_workroom.mentions(conn, rid, actor, 'discussion', entry, body)
+            space_workroom.mentions(conn, rid, actor, 'activity' if publishing else 'discussion', entry, body)
         elif data.get('action') == 'note':
             space_workroom.mentions(conn, rid, actor, 'note', entry, data['body'], room['note'])
         conn.execute('UPDATE research_rooms SET updated=? WHERE id=?',(_now(),rid))
+        if publishing:
+            return dest + '/activity#entry-' + str(entry)
     else:
         raise ApiError(422,'invalid_field','请选择有效的操作。')
     return dest
@@ -203,21 +205,37 @@ def invitations(conn, actor, scope):
     return dict(rows=groups[scope], received=len(groups['received']), sent=len(groups['sent']), panel=scope)
 
 
+def paper_titles(request):
+    archive = getattr(request.app.state, 'trial_research_archive', None)
+    return {p['ref']: p['title'] for p in archive.papers(request)} if archive else {}
+
+
+def timeline(conn, rid, actor, before, kind, entry=None):
+    if (kind != 'all' and kind not in KINDS) or before < 0:
+        raise ApiError(422, 'invalid_field', '请检查空间记录筛选条件。')
+    sql = """SELECT e.*, CASE WHEN u.closed THEN '已注销用户' ELSE u.nickname END AS author_name""" + VISIBLE
+    args = (rid, actor, actor)
+    if entry is not None:
+        if before or kind != 'all' or not 0 < entry < 2**63:
+            missing()
+        events = conn.execute(sql + ' AND e.id=?', (*args, entry)).fetchall()
+        if not events:
+            missing()
+    else:
+        events = conn.execute(sql + " AND e.id<? AND (?='all' OR e.kind=?) ORDER BY e.id DESC LIMIT 51",
+                              (*args, min(before or 2**63-1, 2**63-1), kind, kind)).fetchall()
+    return dict(events=[dict(e, share=shared_link(e['body'])) for e in events[:50]],
+                older=events[49]['id'] if len(events)>50 else None,
+                latest=latest_visible(conn, rid, actor), kind=kind, before=before,
+                kinds=KINDS, local_time=local_time)
+
+
 def detail(conn, request, user, rid, before, kind='all'):
     actor = user['forum_user_id']
     room = room_for(conn, actor, rid)
-    if (kind != 'all' and kind not in KINDS) or before < 0:
-        raise ApiError(422, 'invalid_field', '请检查空间记录筛选条件。')
-    events = conn.execute("""SELECT e.*,CASE WHEN u.closed THEN '已注销用户' ELSE u.nickname END AS author_name"""
-                          + VISIBLE + " AND e.id<? AND (?='all' OR e.kind=?) ORDER BY e.id DESC LIMIT 51",
-                          (rid, actor, actor, min(before or 2**63-1, 2**63-1), kind, kind)).fetchall()
-    archive = getattr(request.app.state, 'trial_research_archive', None)
-    papers = {p['ref']:p['title'] for p in archive.papers(request)} if archive else {}
     return dict(**roster(conn, room, actor), privateDraft=space_collaboration.personal(conn, rid, actor),
-                events=[dict(e, share=shared_link(e['body'])) for e in events[:50]],
-                older=events[49]['id'] if len(events)>50 else None,
-                latest=latest_visible(conn, rid, actor), kind=kind, before=before, rendered=preview(room['note']),
-                kinds=KINDS, local_time=local_time, papers=papers, csrf=user['csrf'])
+                **timeline(conn, rid, actor, before, kind), rendered=preview(room['note']),
+                papers=paper_titles(request), csrf=user['csrf'])
 
 
 def overview(conn, actor, uid, scope):
@@ -308,6 +326,47 @@ def install(app):
             data = detail(conn, request, member(conn, request), rid, before, kind)
         return render(request, data)
 
+    @app.get(ROOT+'/{rid}/activity')
+    def activity(request: Request, rid: str, before: int = 0, kind: str = 'all', entry: int | None = None):
+        with _db(request) as conn:
+            conn.execute('BEGIN')
+            user = member(conn, request)
+            actor = user['forum_user_id']
+            room = room_for(conn, actor, rid)
+            data = timeline(conn, rid, actor, before, kind, entry)
+            totals = dict(conn.execute('SELECT e.kind, count(*)' + VISIBLE + ' GROUP BY e.kind',
+                                       (rid, actor, actor)))
+            totals['all'] = sum(totals.values())
+            authors = {p['actor'] for p in space_workroom.people(conn, rid, actor).values()}
+            for event in data['events']:
+                event['rendered'] = preview(event['body'])
+                event['can_reply'] = event['author'] != actor and event['author'] in authors
+            data.update(room=room, edition=current(conn, room['uid']), totals=totals,
+                        entry=entry, papers=paper_titles(request))
+        return render(request, data, template='space_activity.html')
+
+    @app.get(ROOT+'/{rid}/compose')
+    def compose(request: Request, rid: str, kind: str = 'discuss', reply: int | None = None):
+        with _db(request) as conn:
+            conn.execute('BEGIN')
+            user = member(conn, request)
+            actor = user['forum_user_id']
+            room = room_for(conn, actor, rid)
+            papers = paper_titles(request)
+            if kind not in ('discuss', 'progress', 'paper') or (kind == 'paper' and not papers):
+                raise ApiError(422, 'invalid_field', '请选择可用的记录类型。')
+            members = [p for p in space_workroom.people(conn, rid, actor).values() if p['actor'] != actor]
+            source = ''
+            if reply is not None:
+                origin = timeline(conn, rid, actor, 0, 'all', reply)['events'][0]
+                author = next((p for p in members if p['actor'] == origin['author']), None)
+                if not author:
+                    missing()
+                source = '@' + author['handle'] + ' '
+            data = dict(room=room, edition=current(conn, room['uid']), csrf=user['csrf'], kind=kind,
+                        papers=papers, members=members, source=source, reply=reply)
+        return render(request, data, template='space_compose.html')
+
     @app.get(ROOT+'/{rid}/check')
     def check(request: Request, rid: str, panel: str = ''):
         with _db(request) as conn:
@@ -316,6 +375,9 @@ def install(app):
             room = room_for(conn, user['forum_user_id'], rid)
             latest = latest_visible(conn, rid, user['forum_user_id'])
             result = dict(handle=user['handle'], revision=room['revision'], latest=latest)
+            if panel == 'activity':
+                result['total'] = conn.execute('SELECT count(*)' + VISIBLE,
+                                               (rid, user['forum_user_id'], user['forum_user_id'])).fetchone()[0]
             if panel in ('tasks', 'proof'):
                 result['stamp'] = space_workroom.work_version(conn, rid, panel)
         return JSONResponse(result,
@@ -324,10 +386,13 @@ def install(app):
     @app.post(ROOT)
     @app.post(ROOT+'/{rid}')
     @app.post(ROOT+'/{rid}/note/edit')
+    @app.post(ROOT+'/{rid}/compose')
     async def edit(request: Request):
         data = await _body(request)
         rid = request.path_params.get('rid')
         editing = request.url.path.endswith('/note/edit')
+        publishing = request.scope['route'].path.endswith('/compose')
+        ajax = publishing and request.headers.get('X-Space-Entry') == '1'
         try:
             with _db(request) as conn:
                 def work():
@@ -335,12 +400,22 @@ def install(app):
                     _check_staff_csrf(user,data)
                     if editing and data.get('action') != 'note':
                         raise ApiError(422, 'invalid_field', '请选择保存笔记。')
+                    if publishing:
+                        if data.get('action') not in ('discuss', 'progress', 'paper'):
+                            raise ApiError(422, 'invalid_field', '请选择证明讨论、研究进展或分享论文。')
+                        if not isinstance(data.get('body'), str):
+                            raise ApiError(422, 'invalid_field', '请填写记录正文。')
+                        if data['action'] == 'paper' and not data.get('paper'):
+                            raise ApiError(422, 'invalid_field', '请选择要分享的论文。')
                     if rid:
-                        return update(conn,request,user,rid,data)
+                        return update(conn,request,user,rid,data,publishing=publishing)
                     _require_posting_allowed(conn,user)
                     return create(conn,user['forum_user_id'],data)
                 target = _run(conn,work)
         except ApiError as exc:
+            if ajax:
+                return JSONResponse(dict(message=exc.message), status_code=exc.status,
+                                    headers={'Cache-Control': 'private, no-store'})
             if exc.code != 'note_changed':
                 return _private_error(request,exc)
             if editing:
@@ -349,6 +424,8 @@ def install(app):
                 conn.execute('BEGIN')
                 context = detail(conn,request,member(conn,request),rid,0)
             return render(request, dict(**context, conflict=data['body'], message=exc.message), 409)
+        if ajax:
+            return JSONResponse(dict(href=target), headers={'Cache-Control': 'private, no-store'})
         if editing:
             target += '/note'
         return RedirectResponse(target,status_code=303)

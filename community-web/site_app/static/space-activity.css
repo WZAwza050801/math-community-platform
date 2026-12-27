@@ -1,0 +1,60 @@
+/* Research timeline and split math editor inside the private space. */
+body.campus-inbox:has(.sa) { --channel: #397fdf; }
+body.campus-inbox:has(.sa-compose) { --channel: #706bd8; --tint: var(--ib-avatar); --accent: var(--ib-person); }
+.ib:has(.sa) .ib-head a:not(.ac-btn) { color: var(--muted); text-decoration: none; }
+.sa [data-sync-status]:not(:empty) { font-size: 13px; color: var(--muted); }
+.sa .rs-grid:not(.sn-editor) { grid-template-columns: minmax(0,1fr) 28.1%; }
+.sa .sa-list { padding-top: 12px; }
+.sa-list .ib-tabs { margin: 0; }
+.sa-list .ib-tabs a:not(.ac-btn) { text-decoration: none; white-space: nowrap; }
+.sa-list .sa-latest { display: inline-block; margin-top: 15px; }
+.sa .rs-timeline { margin-top: 24px; }
+.sa .rs-timeline li[data-event] { padding-left: 26px; padding-bottom: 26px; scroll-margin-top: 76px; }
+.sa .rs-timeline li[data-event]:last-child { padding-bottom: 2px; }
+.sa .rs-timeline li[data-event=discuss]::before { background: var(--ib-person); box-shadow: 0 0 0 4px var(--ib-avatar); }
+.sa .rs-timeline li[data-event=discuss] .rs-tag { color: var(--ib-person); background: var(--ib-avatar); }
+.sa .rs-timeline li[data-event]:target::before { box-shadow: 0 0 0 6px var(--ib-blue); }
+.sa .rs-timeline li:target > .rs-between h2 { color: var(--ib-link); }
+.sa .rs-timeline .rs-between h2 { font-size: 18px; line-height: 1.5; min-width: 0; }
+.sa .rs-timeline time { display: inline-block; margin-top: 5px; }
+.sa .rs-timeline .rs-note { margin: 10px 0 0; border-bottom: none; white-space: normal; }
+.sa .rs-timeline .rs-note > :first-child { margin-top: 0; }
+.sa .rs-timeline .rs-note > :last-child { margin-bottom: 0; }
+.sa .rs-timeline .rs-note pre { white-space: pre; }
+.sa .rs-timeline .rs-note :is(h1,h2,h3,h4) { font-size: 16px; line-height: 1.6; }
+.sa .rs-timeline .sa-links:not(:empty) { margin-top: 12px; gap: 8px 20px; }
+.sa .sa-links a:not(:hover), .sa .sa-counts a:not(:hover), .sa-shortcuts a:not(:hover) { text-decoration: none; }
+.sa .sa-counts { margin-top: 8px; }
+.sa .sa-counts a:not(.ac-btn) { padding: 10px 0; font-size: 14px; color: var(--ink); }
+.sa .sa-counts a + a { border-top: 1px solid var(--line); }
+.sa-counts strong { font-variant-numeric: tabular-nums; }
+.sa-shortcuts { display: flex; flex-wrap: wrap; gap: 12px 20px; }
+.sa-compose .rs-grid { margin-top: 16px; }
+.sa-compose .rs-question { margin-top: 0; min-width: 0; flex-wrap: nowrap; max-width: 100%; }
+.sa-compose .rs-question span:last-child { min-width: 0; overflow: auto; }
+.sa-compose .rs-inputs { margin-top: 15px; gap: 12px 16px; }
+.sa-compose .rs-inputs label { color: var(--muted); font-size: 14px; margin: 0; }
+.sa-compose .rs-inputs select { width: 100%; margin-bottom: 0; }
+.sa-compose .rs-inputs + p { margin-top: 12px; }
+.sa-compose .sn-columns .rs-note { color: var(--ink); }
+.sa-compose .sn-columns > section { display: flex; flex-direction: column; }
+.sa-compose .sn-columns textarea { margin: 0; flex: 1 0 auto; }
+.sa-compose .sn-expanded .sn-columns > section:first-child { display: none; }
+.sa-compose .sn-columns [data-preview] { border: 1px solid var(--field); border-radius: 5px; padding: 13px; flex: 1; }
+.sa-compose .sn-columns [data-preview]:empty { display: none; }
+.sa-compose .sn-columns [data-preview-status]:not(:empty) { margin: 8px 0; }
+.sa-compose [data-record-error] { padding: 10px 14px; background: var(--ib-peach); }
+@media (max-width: 1100px) {
+  .sa .rs-grid:not(.sn-editor) { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 620px) {
+  .ib:has(.sa) .ib-head { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .ib:has(.sa) .ib-head > div:first-child { flex: none; width: 100%; }
+  .sa .sa-list { padding: 8px 16px 16px; }
+  .sa .sa-list .ib-tabs { gap: 0; justify-content: space-between; }
+  .sa .sa-list .ib-tabs a:not(.ac-btn) { font-size: 13px; }
+  .sa .rs-timeline li[data-event] { padding-left: 17px; }
+  .sa-compose .rs-inputs select { font-size: 16px; }
+  .sa-compose .sn-columns [data-preview] { flex: auto; }
+  .sa-compose .sn-footer .sn-actions { width: 100%; justify-content: space-between; }
+}
