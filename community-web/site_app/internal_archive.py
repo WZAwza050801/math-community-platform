@@ -73,6 +73,12 @@ if release_selection:
     from site_app.campus_account import install as install_campus_account
     install_trial_corrections(app)
     install_campus_account(app)
+    from site_app import campus_friends
+    campus_friends.install(app)
+    from site_app import campus_live
+    campus_live.install(app)
+    from site_app import campus_spaces
+    campus_spaces.install(app)
 if inventory_path := os.environ.get('PROBLEM_INVENTORY_DB'):
     from site_app.research_inventory import install as install_inventory
     install_inventory(app, inventory_path)

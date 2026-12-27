@@ -1,0 +1,215 @@
+"""Invite-only workspaces for a visible trial question. Shared text stays outside public indexes."""
+from secrets import token_hex
+
+from fastapi import Request
+from fastapi.responses import JSONResponse, RedirectResponse
+
+from site_app.campus_friends import contact, directory, friends, notify
+from site_app.campus_inbox import local_time
+from site_app.errors import ApiError
+from site_app.research_access_l184 import may_read_candidates
+from site_app.trial_editions import current
+from site_app.writes import (_body, _check_staff_csrf, _db, _html, _now, _private_error,
+                             _require_posting_allowed, _require_user, _require_verified, _run)
+
+ROOT = '/account/spaces'
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS research_rooms (
+  id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(forum_user_id) ON DELETE CASCADE,
+  uid TEXT NOT NULL, version INTEGER NOT NULL, title TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '', revision INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS research_people (
+  room TEXT NOT NULL REFERENCES research_rooms(id) ON DELETE CASCADE,
+  actor TEXT NOT NULL REFERENCES users(forum_user_id) ON DELETE CASCADE,
+  joined INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(room,actor)
+);
+CREATE INDEX IF NOT EXISTS rooms_actor ON research_people(actor,room);
+CREATE TABLE IF NOT EXISTS research_entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  room TEXT NOT NULL REFERENCES research_rooms(id) ON DELETE CASCADE,
+  author TEXT NOT NULL REFERENCES users(forum_user_id), kind TEXT NOT NULL,
+  body TEXT NOT NULL, paper TEXT NOT NULL DEFAULT '', created TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS entries_room ON research_entries(room,id);
+CREATE TRIGGER IF NOT EXISTS room_block AFTER INSERT ON blocks BEGIN
+  DELETE FROM research_people WHERE
+    (actor=NEW.blocked_id AND room IN (SELECT id FROM research_rooms WHERE owner=NEW.blocker_id))
+    OR (actor=NEW.blocker_id AND room IN (SELECT id FROM research_rooms WHERE owner=NEW.blocked_id));
+END;
+CREATE TRIGGER IF NOT EXISTS room_close AFTER UPDATE OF closed ON users WHEN NEW.closed=1 BEGIN
+  DELETE FROM research_rooms WHERE owner=NEW.forum_user_id;
+  DELETE FROM research_people WHERE actor=NEW.forum_user_id;
+END;
+CREATE TRIGGER IF NOT EXISTS room_cancel_invite AFTER DELETE ON campus_friends BEGIN
+  DELETE FROM research_people WHERE joined=0 AND (
+    (actor=OLD.sender AND room IN (SELECT id FROM research_rooms WHERE owner=OLD.recipient))
+    OR (actor=OLD.recipient AND room IN (SELECT id FROM research_rooms WHERE owner=OLD.sender)));
+END;
+"""
+KINDS = {'discuss': '证明讨论', 'progress': '研究进展', 'paper': '分享论文', 'note': '笔记更新'}
+
+
+def missing():
+    raise ApiError(404, 'not_found', '研究空间或关联题目已不可用。')
+
+
+def member(conn, request):
+    user = _require_user(conn, request)
+    _require_verified(user)
+    if not may_read_candidates(conn, request):
+        missing()
+    return user
+
+
+def room_for(conn, actor, rid, *, invitation=False):
+    row = conn.execute("""SELECT r.* FROM research_rooms r JOIN research_people p ON p.room=r.id
+                        WHERE r.id=? AND p.actor=? AND p.joined=?""", (rid, actor, int(not invitation))).fetchone()
+    if not row or not current(conn, row['uid']):
+        missing()
+    return row
+
+
+def text(data, field, limit):
+    value = str(data.get(field, '')).strip()
+    if not 1 <= len(value) <= limit:
+        raise ApiError(422, 'invalid_field', f'请输入 1 至 {limit} 字。')
+    return value
+
+
+def create(conn, actor, data):
+    uid = str(data.get('uid','')).strip()
+    edition = current(conn, uid)
+    if not edition:
+        missing()
+    rid = token_hex(12)
+    conn.execute('INSERT INTO research_rooms(id,owner,uid,version,title,updated) VALUES(?,?,?,?,?,?)',
+                 (rid, actor, uid, edition['version'], text(data,'title',72), _now()))
+    conn.execute('INSERT INTO research_people VALUES(?,?,1)', (rid, actor))
+    return ROOT + '/' + rid
+
+
+def update(conn, request, user, rid, data):
+    actor = user['forum_user_id']
+    action = data.get('action')
+    inviting = action in ('join', 'decline')
+    room = room_for(conn, actor, rid, invitation=inviting)
+    owner = room['owner']
+    dest = ROOT + '/' + rid
+    if action in ('invite','remove','dissolve') and actor != owner:
+        raise ApiError(403, 'forbidden', '仅创建人可管理成员和空间。')
+    if inviting:
+        if action == 'decline':
+            conn.execute('DELETE FROM research_people WHERE room=? AND actor=?', (rid, actor))
+            return ROOT
+        if not friends(conn, owner, actor):
+            missing()
+        conn.execute('UPDATE research_people SET joined=1 WHERE room=? AND actor=?', (rid, actor))
+    elif action == 'leave' and actor != owner:
+        conn.execute('DELETE FROM research_people WHERE room=? AND actor=?', (rid, actor))
+        return ROOT
+    elif action == 'dissolve':
+        conn.execute('DELETE FROM research_rooms WHERE id=?', (rid,))
+        return ROOT
+    elif action in ('invite','remove'):
+        peer = contact(conn, actor, data.get('handle',''))
+        if action == 'remove':
+            conn.execute('DELETE FROM research_people WHERE room=? AND actor=?', (rid,peer))
+        else:
+            if not friends(conn, actor, peer):
+                raise ApiError(403,'forbidden','只能邀请已确认的好友。')
+            if conn.execute('INSERT OR IGNORE INTO research_people VALUES(?,?,0)', (rid,peer)).rowcount:
+                notify(conn, peer, 'room', '你收到了一份研究空间邀请。')
+    elif action in KINDS:
+        _require_posting_allowed(conn, user)
+        body = text(data, 'body', 16000 if action == 'note' else 3000)
+        paper = ''
+        if action == 'note':
+            if str(data.get('revision')) != str(room['revision']):
+                raise ApiError(409, 'note_changed', '笔记已经更新，请对照最新内容后再保存。')
+            conn.execute('UPDATE research_rooms SET note=?,revision=revision+1 WHERE id=?', (body,rid))
+            body = '已保存第 ' + str(room['revision'] + 1) + ' 版共享笔记'
+        if action == 'paper':
+            archive = getattr(request.app.state,'trial_research_archive',None)
+            paper = str(data.get('paper',''))
+            if not archive or not any(p['ref'] == paper for p in archive.papers(request)):
+                missing()
+        conn.execute('INSERT INTO research_entries(room,author,kind,body,paper,created) VALUES(?,?,?,?,?,?)',
+                     (rid,actor,action,body,paper,_now()))
+        conn.execute('UPDATE research_rooms SET updated=? WHERE id=?',(_now(),rid))
+    else:
+        raise ApiError(422,'invalid_field','请选择有效的操作。')
+    return dest
+
+
+def detail(conn, request, user, rid, before):
+    actor = user['forum_user_id']
+    room = room_for(conn, actor, rid)
+    owner = room['owner'] == actor
+    members = conn.execute("""SELECT u.handle,u.nickname,p.joined,p.actor FROM research_people p JOIN users u
+        ON p.actor=u.forum_user_id WHERE p.room=? AND (p.joined=1 OR ?) ORDER BY p.joined DESC,u.handle""",
+        (rid,owner)).fetchall()
+    included = {m['handle'] for m in members}
+    choices = [r for r in directory(conn, actor) if r['accepted'] and r['handle'] not in included] if owner else []
+    events = conn.execute("""SELECT e.*,CASE WHEN u.closed THEN '已注销用户' ELSE u.nickname END AS author_name
+        FROM research_entries e JOIN users u ON u.forum_user_id=e.author
+        WHERE e.room=? AND e.id<? AND NOT EXISTS (SELECT 1 FROM blocks b WHERE
+          (b.blocker_id=? AND b.blocked_id=e.author) OR (b.blocker_id=e.author AND b.blocked_id=?))
+        ORDER BY e.id DESC LIMIT 51""", (rid, min(before or 2**63-1, 2**63-1), actor, actor)).fetchall()
+    archive = getattr(request.app.state, 'trial_research_archive', None)
+    papers = {p['ref']:p['title'] for p in archive.papers(request)} if archive else {}
+    return dict(room=room, owner=owner, members=members, choices=choices, edition=current(conn,room['uid']),
+                events=events[:50], older=events[49]['id'] if len(events)>50 else None,
+                kinds=KINDS, local_time=local_time, papers=papers, csrf=user['csrf'])
+
+
+def install(app):
+    @app.get(ROOT)
+    def rooms(request: Request, uid: str=''):
+        with _db(request) as conn:
+            user = member(conn, request)
+            rows = conn.execute("""SELECT r.id,r.uid,r.title,r.updated,u.nickname,p.joined
+                FROM research_people p JOIN research_rooms r ON r.id=p.room
+                JOIN users u ON u.forum_user_id=r.owner WHERE p.actor=? ORDER BY p.joined,r.updated DESC""",
+                (user['forum_user_id'],))
+            visible = [r for r in rows if current(conn,r['uid'])]
+            selected = current(conn,uid) if uid else None
+        return _html(request,'campus_spaces.html',dict(rooms=visible, csrf=user['csrf'], selected=selected))
+
+    @app.get(ROOT+'/{rid}')
+    def inside(request: Request, rid: str, before: int=0):
+        with _db(request) as conn:
+            data = detail(conn, request, member(conn,request), rid, before)
+        return _html(request,'campus_spaces.html',data)
+
+    @app.get(ROOT+'/{rid}/check')
+    def check(request: Request, rid: str):
+        with _db(request) as conn:
+            user = member(conn,request)
+            room = room_for(conn, user['forum_user_id'], rid)
+            latest = conn.execute('SELECT max(id) FROM research_entries WHERE room=?',(rid,)).fetchone()[0]
+        return JSONResponse(dict(handle=user['handle'], revision=room['revision'], latest=latest),
+                            headers={'Cache-Control':'private, no-store'})
+
+    @app.post(ROOT)
+    @app.post(ROOT+'/{rid}')
+    async def edit(request: Request):
+        data = await _body(request)
+        rid = request.path_params.get('rid')
+        try:
+            with _db(request) as conn:
+                def work():
+                    user = member(conn,request)
+                    _check_staff_csrf(user,data)
+                    if rid:
+                        return update(conn,request,user,rid,data)
+                    _require_posting_allowed(conn,user)
+                    return create(conn,user['forum_user_id'],data)
+                target = _run(conn,work)
+        except ApiError as exc:
+            if exc.code != 'note_changed':
+                return _private_error(request,exc)
+            with _db(request) as conn:
+                context = detail(conn,request,member(conn,request),rid,0)
+            return _html(request,'campus_spaces.html',dict(**context, conflict=data['body'], message=exc.message),409)
+        return RedirectResponse(target,status_code=303)

@@ -5,7 +5,14 @@
 {% set private_draft_kind = '私信草稿' %}
 {% set private_draft_recovery = true %}
 {% set anchor = 'new-chat' if create else 'chat' %}
-{% block description %}与研究伙伴交流阅读记录。{% endblock %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/campus-social.css?v=1">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+<script defer src="/static/campus-live.js?v=1"></script>
+{% endblock %}
+{% block description %}<span data-live-status role="status">与研究伙伴交流阅读记录。</span>{% endblock %}
 {% block action %}<a class="ac-btn solid" href="/account/messages?new=1#new-chat">新建会话</a>{% endblock %}
 {% block inbox %}
 <div class="ib-mail">
@@ -96,24 +103,27 @@
     </header>
     {% if previewUnread %}<a class="ib-more" href="{{ url }}#chat">打开会话并标为已读（{{ previewUnread }}）</a>{% endif %}
     {% if c.blocked %}<p>你们之间存在屏蔽关系，暂时不能发送新消息。</p>{% endif %}
+    {% if c.friendsOnly and not c.blocked %}<p>对方仅接收好友私信。<a href="/account/friends?handle={{ c.handle|urlencode }}">添加好友</a></p>{% endif %}
     {% if c.closedAccount %}<p>对方的账号已注销。</p>{% endif %}
     {% if c.state == 'closed' %}<p>会话已关闭。可在「更多」中重新开启。</p>{% endif %}
     {% if c.state == 'expired' %}<p>会话已过期，正文已清空。</p>{% endif %}
-    <ol aria-label="消息记录">
+    <ol aria-label="消息记录" aria-live="polite">
       {% for item in c.messages %}
       {% if loop.changed(item.time) %}<li class="ib-date">{{ item.time }}</li>{% endif %}
       <li class="ib-line{{ ' mine' if item.mine else '' }}">
         <span class="ib-face{{ '' if item.mine else ' peer' }}" aria-label="{{ '我' if item.mine else c.name }}">{{ viewer.nickname[:1] if item.mine else c.name[:1] }}</span>
-        <div>{{ item.body }}</div>
+        <div><span data-dm-text>{{ item.body }}</span>{% if item.image %}<a href="{{ url }}/images/{{ item.id }}" target="_blank" rel="noopener"><img loading="lazy" class="sc-image" src="{{ url }}/images/{{ item.id }}" alt="私信图片"></a>{% endif %}{% if c.canSend %}<button type="button" class="sc-quote" data-quote hidden>引用</button>{% endif %}</div>
       </li>
       {% else %}{% if c.state != 'expired' %}<li class="ib-empty">还没有消息，发一条私信开始交流。</li>{% endif %}
       {% endfor %}
     </ol>
     {% if related %}{{ question(related, true) }}{% endif %}
+    {% if sharedPaper %}<a class="ib-question" href="{{ sharedPaper.href }}"><span>论文库 ↗</span><strong>{{ sharedPaper.title }}</strong></a>{% endif %}
     {% if c.canSend %}
-    <form id="dm-compose" method="post" action="{{ url }}/send">
+    <form id="dm-compose" method="post" enctype="multipart/form-data" action="{{ url }}/send">
       {{ token(true) }}
-      <textarea id="dm-body" aria-label="写一条私信" name="body" rows="3" maxlength="2000" required placeholder="输入消息…" data-private-draft-field></textarea>
+      <textarea id="dm-body" aria-label="写一条私信" name="body" rows="3" maxlength="2000" placeholder="输入消息，支持 $LaTeX$、题号和站内论文链接…" data-private-draft-field></textarea>
+      <label class="sc-upload">附图 · PNG，最大 2 MB<input type="file" name="image" accept="image/png"></label>
       <div>
         <small>仅会话成员可见{% if c.messages and c.messages[-1].mine %} · {{ '对方已读' if c.messages[-1].read else '对方未读' }}{% endif %}</small>
         <button type="submit">发送</button>

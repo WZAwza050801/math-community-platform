@@ -1,0 +1,108 @@
+{% extends "campus_inbox.html" %}
+{% set private_label = '研究空间' %}
+{% set english = 'Research' %}
+{% set private_reopen = '/account/spaces' %}
+{% set private_draft_kind = '协作草稿' %}
+{% set private_draft_recovery = true %}
+{% set url = private_reopen ~ ('/' ~ room.id if room else '') %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/campus-social.css?v=1">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+{% if room %}<script defer src="/static/campus-spaces.js?v=1"></script>{% endif %}
+{% endblock %}
+{% block description %}仅受邀加入的成员可以阅读共享内容。{% endblock %}
+{% block action %}{% if room %}<a class="ac-btn" href="/account/spaces">全部空间</a>{% else %}<a class="ac-btn" href="/account/friends">我的好友</a>{% endif %}{% endblock %}
+{% block inbox %}
+{% if not room %}
+<section class="ib-box sc-card">
+  <h2>围绕一道题开始研究</h2>
+  {% if selected %}<p data-problem-math>{{ selected.title }}</p>{% endif %}
+  <form action="{{ url }}" method="post">{{ token() }}
+    <div class="sc-row">
+      <label>题目编号<input required name="uid" value="{{ selected.uid if selected else '' }}" maxlength="80" placeholder="例如 op-2026-000146"></label>
+      <label>空间名称<input required name="title" maxlength="72" placeholder="为小组取一个名字"></label>
+      <button class="ac-btn solid" name="action" value="create">创建空间</button>
+    </div>
+  </form>
+  <p>也可以从<a href="/problems">题库</a>进入题目，在详情页选择「一起研究」。</p>
+</section>
+<section class="ib-box sc-card">
+  <h2>我的空间与邀请</h2>
+  {% for r in rooms %}
+    <div class="sc-item"><div class="sc-grow"><strong>{{ r.title }}</strong><small>{{ r.uid }} · {{ r.nickname }} 创建</small></div>
+    {% if r.joined %}<a class="ac-btn" href="{{ url }}/{{ r.id }}">进入空间 →</a>
+    {% else %}<form method="post" action="{{ url }}/{{ r.id }}">{{ token() }}
+      <button class="ac-btn solid" name="action" value="join">接受邀请</button>
+      <button class="ac-btn" name="action" value="decline">拒绝</button>
+    </form>{% endif %}</div>
+  {% else %}<p>创建空间后，邀请好友一起阅读论文、写笔记、讨论证明。</p>{% endfor %}
+</section>
+{% else %}
+<section class="ib-box sc-card sc-topic" data-room="{{ url }}" data-revision="{{ room.revision }}" data-latest="{{ events[0].id if events else 0 }}">
+  <small>研究主题 · 从第 {{ room.version }} 版开始 · 当前第 {{ edition.version }} 版</small>
+  <h2>{{ room.title }}</h2>
+  <a href="/problems/{{ room.uid|urlencode }}" data-problem-math>{{ edition.title }}</a>
+  <p><a href="{{ url }}" data-room-update hidden>空间有新内容，请先保存草稿再刷新 →</a></p>
+</section>
+<div class="sc-grid">
+<div>
+<section class="ib-box sc-card">
+  <div class="sc-row"><h2>共享笔记</h2><span class="sc-tag">第 {{ room.revision }} 版</span></div>
+  {% if room.note %}<div class="sc-prose" data-problem-math>{{ room.note }}</div>{% else %}<p>先写下你们的目标、已有结论或需要核查的条件。</p>{% endif %}
+  {% if conflict %}<label>未保存的草稿，请复制后合并<textarea readonly rows="5" data-private-draft-field>{{ conflict }}</textarea></label>{% endif %}
+  <details {% if conflict or not room.note %}open{% endif %}>
+    <summary>编辑共享笔记</summary>
+    <form method="post" action="{{ url }}">{{ token() }}
+      <input type="hidden" name="revision" value="{{ room.revision }}">
+      <textarea required name="body" aria-label="共享笔记" maxlength="16000" rows="7" data-private-draft-field>{{ room.note }}</textarea>
+      <button class="ac-btn solid" name="action" value="note">保存笔记</button>
+    </form>
+  </details>
+</section>
+<section class="ib-box sc-card">
+  <h2>讨论与进展</h2>
+  <form method="post" action="{{ url }}">{{ token() }}
+    <div class="sc-row">
+      <label>记录类型<select name="action" data-entry-kind><option value="discuss">证明讨论</option><option value="progress">研究进展</option>{% if papers %}<option value="paper">分享论文</option>{% endif %}</select></label>
+      {% if papers %}<label data-entry-paper>论文库<select name="paper">{% for ref,title in papers.items() %}<option value="{{ ref }}">{{ title }}</option>{% endfor %}</select></label>{% endif %}
+    </div>
+    <textarea name="body" required maxlength="3000" aria-label="讨论内容" rows="3" placeholder="写下证明思路、问题或论文导读，支持 $LaTeX$" data-private-draft-field></textarea>
+    <button class="ac-btn solid" type="submit">发布到空间</button>
+  </form>
+  <ol class="sc-timeline">
+  {% for e in events %}
+    <li><small>{{ kinds[e.kind] }} · {{ e.author_name }} · {{ local_time(e.created) }}</small>
+    {% if e.paper and e.paper in papers %}<a href="/papers/{{ e.paper|urlencode }}">{{ papers[e.paper] }}</a>{% endif %}
+    <div class="sc-prose" data-problem-math>{{ e.body }}</div></li>
+  {% else %}<li><p>暂无讨论记录。</p></li>{% endfor %}
+  </ol>
+  {% if older %}<a href="?before={{ older }}">查看更早记录 →</a>{% endif %}
+</section>
+</div>
+<aside class="ib-box sc-card">
+  <h2>空间成员</h2>
+  {% for m in members %}
+    <div class="sc-item"><div class="sc-grow"><a href="/users/{{ m.handle|urlencode }}">{{ m.nickname }}</a><small>@{{ m.handle }} · {{ '创建人' if m.actor == room.owner else '成员' if m.joined else '待接受' }}</small></div>
+    {% if owner and m.actor != room.owner %}<details><summary>{{ '移出' if m.joined else '撤回' }}</summary>
+    <form method="post" action="{{ url }}">{{ token() }}<input type="hidden" name="handle" value="{{ m.handle }}"><button class="ac-btn" name="action" value="remove">确认</button></form></details>{% endif %}
+    </div>
+  {% endfor %}
+  {% if owner %}
+    {% if choices %}<form method="post" action="{{ url }}">{{ token() }}
+      <label>邀请好友<select name="handle">{% for r in choices %}<option value="{{ r.handle }}">{{ r.alias or r.nickname }} · @{{ r.handle }}</option>{% endfor %}</select></label>
+      <button class="ac-btn" name="action" value="invite">发送邀请</button>
+    </form>{% else %}<a href="/account/friends">添加更多好友 →</a>{% endif %}
+  {% endif %}
+  <p>成员可以阅读以前的记录。解除好友不会自动退出已加入的空间。共享笔记对全组可见。</p>
+  <details><summary>{{ '解散空间' if owner else '退出空间' }}</summary>
+    <p>{{ '解散会删除空间内全部笔记和讨论，无法恢复。' if owner else '退出后你将无法访问本空间，已有贡献仍会保留。' }}</p>
+    <form method="post" action="{{ url }}">{{ token() }}
+      <button class="ac-btn danger" name="action" value="{{ 'dissolve' if owner else 'leave' }}">{{ '确认解散' if owner else '确认退出' }}</button>
+    </form>
+  </details>
+</aside>
+</div>
+{% endif %}
+{% endblock %}

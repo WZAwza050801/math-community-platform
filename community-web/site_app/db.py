@@ -545,6 +545,10 @@ def init_db(path: Path) -> None:
         conn.executescript(FOLLOWERS_SCHEMA)
         conn.executescript(TAXONOMY_SCHEMA)
         conn.executescript(CONTACT_SCHEMA)
+        from site_app.campus_friends import SCHEMA as friend_schema
+        from site_app.campus_live import SCHEMA as live_schema
+        from site_app.campus_spaces import SCHEMA as room_schema
+        conn.executescript(friend_schema + live_schema + room_schema)
         _upgrade_attachment_tables(conn)
         if not conn.in_transaction:
             conn.execute('BEGIN IMMEDIATE')

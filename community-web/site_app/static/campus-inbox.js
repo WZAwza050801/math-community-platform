@@ -13,16 +13,16 @@
     observer.observe(log);
   }
   const search = page.querySelector('[data-search]');
-  const rows = [...page.querySelectorAll('[data-peer]')];
-  if (!search || !rows.length) return;
+  if (!search) return;
   page.querySelector('[data-search-label]').hidden = false;
   const normalize = text => text.normalize('NFKC').toLowerCase();
   function filter() {
+    const rows = [...page.querySelectorAll('[data-peer]')];
     const term = normalize(search.value.trim());
     for (const row of rows) {
       row.hidden = !normalize(row.textContent + ' @' + row.dataset.peer).includes(term);
     }
-    page.querySelector('[data-no-match]').hidden = rows.some(row => !row.hidden);
+    page.querySelector('[data-no-match]').hidden = !term || rows.some(row => !row.hidden);
   }
   search.addEventListener('input', filter);
   filter();

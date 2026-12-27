@@ -1,0 +1,52 @@
+{% extends "campus_inbox.html" %}
+{% set private_label = '我的好友' %}
+{% set english = 'Friends' %}
+{% set private_reopen = '/account/friends' %}
+{% block head %}{{ super() }}<link rel="stylesheet" href="/static/campus-social.css?v=1">{% endblock %}
+{% block description %}{{ contacts|length }} 位好友 · 双方确认后添加。备注和分组仅自己可见。{% endblock %}
+{% block action %}<a class="ac-btn" href="/account/messages">站内信</a>{% endblock %}
+{% macro fields(r) %}{{ token() }}<input type="hidden" name="handle" value="{{ r.handle }}">{% endmacro %}
+{% macro person(r) %}
+<a class="sc-person" href="/users/{{ r.handle|urlencode }}"><span class="ib-face">{{ (r.alias or r.nickname)[:1] }}</span>
+<span><strong>{{ r.alias or r.nickname }}</strong><small>@{{ r.handle }}{% if r.circle %} · {{ r.circle }}{% endif %}</small></span></a>
+{% endmacro %}
+{% block inbox %}
+<section class="ib-box sc-card">
+  <h2>添加好友</h2>
+  <form method="post" action="/account/friends" class="sc-row">{{ token() }}
+    <input required name="handle" value="{{ handle }}" aria-label="用户名" placeholder="输入站内用户名" maxlength="33">
+    <button name="action" value="request" class="ac-btn solid">发送申请</button>
+  </form>
+</section>
+{% if requests %}
+<section class="ib-box sc-card">
+  <h2>好友申请</h2>
+  {% for r in requests %}
+  <form class="sc-item" method="post" action="/account/friends">{{ fields(r) }}{{ person(r) }}
+    {% if r.sent %}<span>等待对方确认</span><button class="ac-btn" name="action" value="cancel">撤回</button>
+    {% else %}<button class="ac-btn solid" name="action" value="accept">同意申请</button>
+    <button class="ac-btn" name="action" value="decline">婉拒</button>{% endif %}
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
+<section class="ib-box sc-card">
+  <div class="sc-row"><h2>好友列表</h2>
+    {% if circles %}<a href="/account/friends">全部</a>{% for name in circles %}<a class="sc-tag" href="?circle={{ name|urlencode }}">{{ name }}</a>{% endfor %}{% endif %}
+  </div>
+  {% for r in contacts if not circle or r.circle == circle %}
+  <div class="sc-item">{{ person(r) }}
+    <form method="post" action="/account/messages/start"><input type="hidden" name="msgCsrf" value="{{ csrf }}"><input type="hidden" name="handle" value="{{ r.handle }}"><button class="ac-btn">发私信</button></form>
+    <details><summary>管理</summary>
+      <form class="sc-row" method="post" action="/account/friends">{{ fields(r) }}
+        <label>备注<input name="alias" value="{{ r.alias }}" maxlength="40"></label>
+        <label>分组<input name="circle" value="{{ r.circle }}" maxlength="24"></label>
+        <button class="ac-btn" name="action" value="label">保存</button>
+      </form>
+      <details><summary>解除好友关系</summary><form method="post" action="/account/friends">{{ fields(r) }}
+        <button class="ac-btn danger" name="action" value="remove">确认解除</button></form></details>
+    </details>
+  </div>
+  {% else %}<p>这里还没有好友。可以从<a href="/account/following/list">关注列表</a>打开个人主页，发送好友申请。</p>{% endfor %}
+</section>
+{% endblock %}

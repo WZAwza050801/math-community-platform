@@ -3,7 +3,7 @@
 {% block head %}
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="/static/campus-inbox.css?v=1">
-<script defer src="/static/campus-inbox.js?v=1"></script>
+<script defer src="/static/campus-inbox.js?v=2"></script>
 {% include "_private_session_head.html" %}
 {% if private_label == '通知中心' %}<script defer src="/static/notification-push.js?v=l189-w810"></script>{% endif %}
 {% endblock %}
@@ -19,6 +19,7 @@
 {% block body %}
 {% include "_private_session_status.html" %}
 <article class="ib" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}"
+         {% if room %}data-private-session-check="{{ url }}/check"{% endif %}
          data-private-initial-anchor="{{ anchor }}"{% if conversation %} data-dm-conversation="{{ conversation.id }}"{% endif %}>
   <header class="ib-head">
     <div>

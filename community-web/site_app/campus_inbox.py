@@ -38,6 +38,10 @@ def question_card(conn, uid):
 
 def problem_notice(conn, request, row):
     event, _, rest = (row['event_key'] or '').partition(':')
+    if event == 'room':
+        return dict(pageHref='/account/spaces', pageLabel='查看研究邀请')
+    if event == 'friend':
+        return dict(pageHref='/account/friends', pageLabel='查看我的好友')
     if event not in ('trial-correction', 'trial-release') or not may_read_candidates(conn, request):
         return {}
     key, _, _ = rest.rpartition(':')
@@ -71,6 +75,10 @@ def notification_details(conn, request, row):
             actions = {'有人回复了你的主题。': '回复了你的讨论', '有人在公开讨论中提到了你。': '在讨论中提到了你',
                        '有人引用了你的楼层并提出质疑。': '引用了你的楼层并提出质疑'}
             data.update(sender=post['sender'], pageLabel=post['title'], body=actions.get(row['body'], row['body']))
+    elif (row['event_key'] or '').startswith('room:'):
+        data.update(sender='研究空间', **problem_notice(conn, request, row))
+    elif (row['event_key'] or '').startswith('friend:'):
+        data.update(sender='好友助手', **problem_notice(conn, request, row))
     elif kind == 'review':
         data['sender'] = '专题编辑'
     elif (row['event_key'] or '').startswith(('trial-correction:', 'trial-release:')):
@@ -95,8 +103,19 @@ def prepare_mailbox(conn, request, context):
     conversation = context.get('conversation')
     if not conversation:
         return
+    images = {r[0] for r in conn.execute("""SELECT i.message_id FROM dm_images i
+              JOIN dm_messages m ON m.id=i.message_id WHERE m.conversation_id=?""", (conversation['id'],))}
     for item in conversation['messages']:
+        item['image'] = item['id'] in images
         item['time'] = local_time(item['time'])
+    archive = getattr(request.app.state, 'trial_research_archive', None)
+    if archive and may_read_candidates(conn, request):
+        for item in reversed(conversation['messages']):
+            link = re.search(r'/papers/([A-Za-z0-9_-]{1,200})(?![A-Za-z0-9_-])', item['body'])
+            if link:
+                context['sharedPaper'] = next((dict(title=p['title'], href='/papers/' + p['ref'])
+                                               for p in archive.papers(request) if p['ref'] == link[1]), None)
+                break
     for item in reversed(conversation['messages']):
         match = QUESTION.search(item['body'])
         if match:
