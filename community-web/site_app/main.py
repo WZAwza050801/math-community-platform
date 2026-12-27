@@ -136,9 +136,10 @@ async def lifespan(app: FastAPI):
         from site_app.welcome_mail import delivery_worker
         # Keep one idle connection open so the last request never has to rebuild
         # the shared WAL files. All real transactions still use their own connection.
-        full = getattr(app.state, 'trial_full_catalog', False)
-        with closing(connect(settings.db_path)) if full else nullcontext() as keeper:
-            if full and keeper.execute('PRAGMA journal_mode=WAL').fetchone()[0] != 'wal':
+        # Offline trial archives require a sidecar-free store after shutdown.
+        online = getattr(app.state, 'campus_library', None) is not None
+        with closing(connect(settings.db_path)) if online else nullcontext() as keeper:
+            if online and keeper.execute('PRAGMA journal_mode=WAL').fetchone()[0] != 'wal':
                 raise RuntimeError('Campus catalog requires SQLite WAL')
             async with delivery_worker(app):
                 yield
