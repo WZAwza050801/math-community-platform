@@ -6,9 +6,10 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from site_app.campus_friends import contact, directory, friends, notify
 from site_app.campus_inbox import local_time
+from site_app.campus_notes import preview
 from site_app.errors import ApiError
 from site_app.research_access_l184 import may_read_candidates
-from site_app.trial_editions import current
+from site_app.trial_editions import current, installed
 from site_app.writes import (_body, _check_staff_csrf, _db, _html, _now, _private_error,
                              _require_posting_allowed, _require_user, _require_verified, _run)
 
@@ -142,7 +143,17 @@ def update(conn, request, user, rid, data):
     return dest
 
 
-def detail(conn, request, user, rid, before):
+# The timeline and its refresh indicator must use the same visibility rules.
+VISIBLE = """ FROM research_entries e JOIN users u ON u.forum_user_id=e.author
+              WHERE e.room=? AND NOT EXISTS (SELECT 1 FROM blocks b WHERE
+              (b.blocker_id=? AND b.blocked_id=e.author) OR (b.blocker_id=e.author AND b.blocked_id=?))"""
+
+
+def latest_visible(conn, rid, actor):
+    return conn.execute('SELECT max(e.id)' + VISIBLE, (rid, actor, actor)).fetchone()[0] or 0
+
+
+def detail(conn, request, user, rid, before, kind='all'):
     actor = user['forum_user_id']
     room = room_for(conn, actor, rid)
     owner = room['owner'] == actor
@@ -151,43 +162,79 @@ def detail(conn, request, user, rid, before):
         (rid,owner)).fetchall()
     included = {m['handle'] for m in members}
     choices = [r for r in directory(conn, actor) if r['accepted'] and r['handle'] not in included] if owner else []
-    events = conn.execute("""SELECT e.*,CASE WHEN u.closed THEN '已注销用户' ELSE u.nickname END AS author_name
-        FROM research_entries e JOIN users u ON u.forum_user_id=e.author
-        WHERE e.room=? AND e.id<? AND NOT EXISTS (SELECT 1 FROM blocks b WHERE
-          (b.blocker_id=? AND b.blocked_id=e.author) OR (b.blocker_id=e.author AND b.blocked_id=?))
-        ORDER BY e.id DESC LIMIT 51""", (rid, min(before or 2**63-1, 2**63-1), actor, actor)).fetchall()
+    if (kind != 'all' and kind not in KINDS) or before < 0:
+        raise ApiError(422, 'invalid_field', '请检查空间记录筛选条件。')
+    events = conn.execute("""SELECT e.*,CASE WHEN u.closed THEN '已注销用户' ELSE u.nickname END AS author_name"""
+                          + VISIBLE + " AND e.id<? AND (?='all' OR e.kind=?) ORDER BY e.id DESC LIMIT 51",
+                          (rid, actor, actor, min(before or 2**63-1, 2**63-1), kind, kind)).fetchall()
     archive = getattr(request.app.state, 'trial_research_archive', None)
     papers = {p['ref']:p['title'] for p in archive.papers(request)} if archive else {}
     return dict(room=room, owner=owner, members=members, choices=choices, edition=current(conn,room['uid']),
                 events=events[:50], older=events[49]['id'] if len(events)>50 else None,
+                latest=latest_visible(conn, rid, actor), kind=kind, before=before, rendered=preview(room['note']),
                 kinds=KINDS, local_time=local_time, papers=papers, csrf=user['csrf'])
+
+
+def overview(conn, actor, uid, scope):
+    if scope not in ('all', 'owned', 'joined', 'invited'):
+        raise ApiError(422, 'invalid_field', '请选择有效的空间范围。')
+    # Only offer editions that pass the same release checks as the question page.
+    questions = {}
+    releases = conn.execute('SELECT uid FROM trial_releases ORDER BY uid') if installed(conn) else ()
+    for row in releases:
+        edition = current(conn, row['uid'])
+        if edition:
+            questions[row['uid']] = edition['title']
+    counts = dict(all=0, owned=0, joined=0, invited=0)
+    rooms = []
+    rows = conn.execute("""SELECT r.id,r.uid,r.title,u.nickname,p.joined,r.owner=p.actor AS owned,
+                       CASE WHEN p.joined THEN r.updated END AS updated,
+                       CASE WHEN p.joined THEN (SELECT count(*) FROM research_people m
+                            WHERE m.room=r.id AND m.joined=1) END AS size
+                       FROM research_people p JOIN research_rooms r ON r.id=p.room
+                       JOIN users u ON u.forum_user_id=r.owner WHERE p.actor=?
+                       ORDER BY p.joined, updated DESC,r.id""", (actor,))
+    for row in rows:
+        if row['uid'] not in questions:
+            continue
+        role = 'invited' if not row['joined'] else 'owned' if row['owned'] else 'joined'
+        counts['all'] += 1
+        counts[role] += 1
+        if scope in ('all', role):
+            rooms.append(dict(row, question=questions[row['uid']], when=local_time(row['updated'], True)))
+    return dict(rooms=rooms, counts=counts, scope=scope, questions=questions,
+                selected=uid if uid in questions else '', unavailable=bool(uid and uid not in questions))
+
+
+def render(request, data, status=200):
+    response = _html(request, 'campus_spaces.html', data, status)
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
 
 
 def install(app):
     @app.get(ROOT)
-    def rooms(request: Request, uid: str=''):
+    def rooms(request: Request, uid: str = '', scope: str = 'all'):
         with _db(request) as conn:
+            conn.execute('BEGIN')
             user = member(conn, request)
-            rows = conn.execute("""SELECT r.id,r.uid,r.title,r.updated,u.nickname,p.joined
-                FROM research_people p JOIN research_rooms r ON r.id=p.room
-                JOIN users u ON u.forum_user_id=r.owner WHERE p.actor=? ORDER BY p.joined,r.updated DESC""",
-                (user['forum_user_id'],))
-            visible = [r for r in rows if current(conn,r['uid'])]
-            selected = current(conn,uid) if uid else None
-        return _html(request,'campus_spaces.html',dict(rooms=visible, csrf=user['csrf'], selected=selected))
+            data = overview(conn, user['forum_user_id'], uid, scope)
+        return render(request, dict(**data, csrf=user['csrf']))
 
     @app.get(ROOT+'/{rid}')
-    def inside(request: Request, rid: str, before: int=0):
+    def inside(request: Request, rid: str, before: int = 0, kind: str = 'all'):
         with _db(request) as conn:
-            data = detail(conn, request, member(conn,request), rid, before)
-        return _html(request,'campus_spaces.html',data)
+            conn.execute('BEGIN')
+            data = detail(conn, request, member(conn, request), rid, before, kind)
+        return render(request, data)
 
     @app.get(ROOT+'/{rid}/check')
     def check(request: Request, rid: str):
         with _db(request) as conn:
+            conn.execute('BEGIN')
             user = member(conn,request)
             room = room_for(conn, user['forum_user_id'], rid)
-            latest = conn.execute('SELECT max(id) FROM research_entries WHERE room=?',(rid,)).fetchone()[0]
+            latest = latest_visible(conn, rid, user['forum_user_id'])
         return JSONResponse(dict(handle=user['handle'], revision=room['revision'], latest=latest),
                             headers={'Cache-Control':'private, no-store'})
 
@@ -210,6 +257,7 @@ def install(app):
             if exc.code != 'note_changed':
                 return _private_error(request,exc)
             with _db(request) as conn:
+                conn.execute('BEGIN')
                 context = detail(conn,request,member(conn,request),rid,0)
-            return _html(request,'campus_spaces.html',dict(**context, conflict=data['body'], message=exc.message),409)
+            return render(request, dict(**context, conflict=data['body'], message=exc.message), 409)
         return RedirectResponse(target,status_code=303)
