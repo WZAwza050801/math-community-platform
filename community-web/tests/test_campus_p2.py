@@ -163,3 +163,30 @@ def test_companion_mismatch_retains_standalone_snapshot(dataset,tmp_path):
     with pytest.raises(ValueError,match='selection'):
         bundle(dataset,target,'d'*40)
     assert target.is_file() and not target.with_suffix('.campus.zip').exists()
+
+
+def test_new_cursor_rechecks_visibility_after_concurrent_commit(tmp_path):
+    from types import SimpleNamespace
+    from site_app.main import _campus_listing
+
+    path = tmp_path/'queue.sqlite'
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(settings=SimpleNamespace(db_path=path))))
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute('PRAGMA journal_mode=WAL')
+        db.execute('CREATE TABLE visibility(allowed INT)')
+        db.execute('CREATE TABLE cursors(allowed INT)')
+        db.execute('INSERT INTO visibility VALUES(1)')
+    seen = []
+    def listing(conn):
+        allowed = conn.execute('SELECT allowed FROM visibility').fetchone()[0]
+        seen.append(allowed)
+        if len(seen) == 1:
+            with closing(sqlite3.connect(path)) as writer, writer:
+                writer.execute('UPDATE visibility SET allowed=0')
+        conn.execute('INSERT INTO cursors VALUES(?)', (allowed,))
+        return allowed
+
+    assert _campus_listing(request, listing) == 0
+    assert seen == [1,0]
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute('SELECT * FROM cursors').fetchall() == [(0,)]

@@ -484,10 +484,6 @@ async def protect_research_index(request: Request, call_next):
         if path in ('/', '/problems', '/search', '/communities', '/discussions', '/news') or path.startswith(
                 ('/communities/', '/audit-problems/', '/problems/')):
             async with request.app.state.browse_slots:
-                if path == '/search' or re.fullmatch(r'/communities/[^/]+', path):
-                    # Both reserve SQLite's writer for a consistent pagination snapshot.
-                    async with request.app.state.cursor_writer:
-                        return await _protected_response(request, call_next)
                 return await _protected_response(request, call_next)
     return await _protected_response(request, call_next)
 

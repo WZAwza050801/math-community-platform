@@ -122,7 +122,6 @@ async def lifespan(app: FastAPI):
             from site_app.trial_traffic import PageCounter, initialize as initialize_traffic
             initialize_traffic(conn)
             app.state.page_counter = PageCounter(settings.db_path)
-            app.state.cursor_writer = asyncio.Lock()
             app.state.browse_slots = asyncio.Semaphore(6)
     if settings.demo_fixtures:
         with connect(settings.db_path) as conn:
@@ -604,9 +603,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if getattr(request.app.state, 'trial_release_selection', None):
             from site_app.campus_communities import community_context
 
-            with _conn(request) as conn:
-                # Pin the member, moderation state and any pagination snapshot to one transaction.
-                conn.execute('BEGIN IMMEDIATE')
+            def listing(conn):
                 context = community_context(conn, _optional_user(conn, request), slug,
                                             sort=sort, kind=kind, contribution=researchContributionKind,
                                             cursor=cursor, status=request.query_params.get('status', 'all'),
@@ -617,6 +614,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     from site_app.trial_catalog import search as catalog_search
                     picks = catalog_search(conn, field=slug, library=library)
                     context.update(study=picks['items'][:3],studyCount=picks['total'],area=slug)
+                return context
+
+            context = _campus_listing(request, listing)
             response = _page(request, 'campus_community.html', context)
             if context['expired']:
                 response.status_code = 409
@@ -911,12 +911,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if getattr(request.app.state, 'trial_release_selection', None):
             from site_app.campus_search import page_context
 
-            with _conn(request) as conn:
-                conn.execute('BEGIN IMMEDIATE')
-                context = page_context(conn, _origin(request), request.query_params,
-                                       library=getattr(request.app.state, 'campus_library', None),
-                                       include_research=may_read_candidates(conn, request),
-                                       communities=community_index(conn))
+            def listing(conn):
+                return page_context(conn, _origin(request), request.query_params,
+                                    library=getattr(request.app.state, 'campus_library', None),
+                                    include_research=may_read_candidates(conn, request),
+                                    communities=community_index(conn))
+
+            context = _campus_listing(request, listing)
             response = _page(request, 'campus_search.html', context)
             if context['expired']:
                 response.status_code = 409
@@ -1045,6 +1046,22 @@ def _conn(request: Request):
         raise
     finally:
         conn.close()
+
+
+def _campus_listing(request, build):
+    # Most lists reuse an existing cursor and need only a read transaction.
+    # If another commit prevents a snapshot insert, rebuild once from a fresh
+    # transaction with the writer reserved, including all visibility checks.
+    try:
+        with _conn(request) as conn:
+            conn.execute('BEGIN')
+            return build(conn)
+    except sqlite3.OperationalError as exc:
+        if (getattr(exc, 'sqlite_errorcode', 0) & 255) != sqlite3.SQLITE_BUSY:
+            raise
+    with _conn(request) as conn:
+        conn.execute('BEGIN IMMEDIATE')
+        return build(conn)
 
 
 def _origin(request: Request) -> str:
