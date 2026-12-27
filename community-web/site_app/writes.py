@@ -72,7 +72,10 @@ def install(app: FastAPI) -> None:
     export_workers = CapacityLimiter(2)
 
     async def run_campus(operation, request, payload):
-        return await to_thread.run_sync(operation, request, payload, limiter=campus_workers)
+        result = await to_thread.run_sync(operation, request, payload, limiter=campus_workers)
+        if operation is _campus_verify and (wake := getattr(app.state, 'welcome_wakeup', None)) is not None:
+            wake.set()
+        return result
 
     def campus(request):
         return request.app.state.settings.env == "staging"
@@ -2938,7 +2941,8 @@ def _campus_verify(request: Request, payload: dict) -> dict:
     config = pilot_mail.CampusMail.from_settings(settings)
     with _db(request) as conn:
         pilot_mail.limit_attempt(conn, settings, config.email(payload.get("email")), "verify")
-        return pilot_mail.verify(conn, config, payload)
+        enabled = getattr(request.app.state, 'welcome_wakeup', None) is not None
+        return pilot_mail.verify(conn, config, payload, welcome=enabled)
 
 
 def _authenticate(request: Request, payload: dict) -> dict:

@@ -122,7 +122,12 @@ async def lifespan(app: FastAPI):
         from site_app.public_catalog_links_l184 import initialize
         with connect(settings.db_path) as conn:
             initialize(conn)
-    yield
+    if selection and settings.env == 'staging' and not settings.demo_fixtures:
+        from site_app.welcome_mail import delivery_worker
+        async with delivery_worker(app):
+            yield
+    else:
+        yield
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

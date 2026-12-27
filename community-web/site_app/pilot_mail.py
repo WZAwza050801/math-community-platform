@@ -1,5 +1,6 @@
 """Campus mail verification for a private trial. SMTP credentials stay in the service environment."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
@@ -115,12 +116,17 @@ class CampusMail:
                             "如果不是你申请的，请忽略此邮件。不要向他人提供恢复代码。\n")
         self._deliver(message, "暂时没能发出恢复代码，请至少等待一分钟后重试。")
 
-    def _deliver(self, message: EmailMessage, failure_message: str) -> None:
+    @contextmanager
+    def connection(self):
         context = ssl.create_default_context()
         context.minimum_version = ssl.TLSVersion.TLSv1_2
+        with smtplib.SMTP_SSL(self.host, self.port, timeout=8, context=context) as smtp:
+            smtp.login(self.sender, self.authorization)
+            yield smtp
+
+    def _deliver(self, message: EmailMessage, failure_message: str) -> None:
         try:
-            with smtplib.SMTP_SSL(self.host, self.port, timeout=8, context=context) as smtp:
-                smtp.login(self.sender, self.authorization)
+            with self.connection() as smtp:
                 if smtp.send_message(message):
                     raise smtplib.SMTPException("recipient refused")
         except (OSError, smtplib.SMTPException) as exc:
@@ -276,7 +282,7 @@ def resend(conn, config: CampusMail, payload: dict) -> tuple[str, str | None]:
     return email, config.issue(conn, row["forum_user_id"], datetime.now(UTC)) if row else None
 
 
-def verify(conn, config: CampusMail, payload: dict) -> dict:
+def verify(conn, config: CampusMail, payload: dict, *, welcome=False) -> dict:
     email = config.email(payload.get("email"))
     code = str(payload.get("token", "")).strip().upper()
     error = ApiError(400, "invalid_token", "这个验证代码无效、已过期或已经使用。")
@@ -297,4 +303,7 @@ def verify(conn, config: CampusMail, payload: dict) -> dict:
         raise error
     conn.execute("UPDATE users SET email_verified=1 WHERE forum_user_id=?", (uid,))
     audit(conn, uid, "email_verified")
+    if welcome:
+        from site_app.welcome_mail import enqueue
+        enqueue(conn, uid)
     return {"ok": True, "emailVerified": True}
