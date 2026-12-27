@@ -13,7 +13,7 @@
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 <script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
 {% if room %}<script defer src="/static/math-render.js"></script>{% endif %}
-<script defer src="/static/campus-spaces.js?v=sync1"></script>
+<script defer src="/static/campus-spaces.js?v=notebook1"></script>
 {% endblock %}
 {% block description %}
 {% if room %}研究空间　/　{{ '我创建的' if owner else '我加入的' }}　/　{{ members|selectattr('joined')|list|length }} 位成员
@@ -99,7 +99,7 @@
 </div>
 {% else %}
 <nav class="rs-jump" aria-label="空间导航" data-room="{{ url }}" data-revision="{{ room.revision }}" data-latest="{{ latest }}">
-  <a href="#shared-note">共享笔记</a><a href="#compose">发布记录</a><a href="#activity">讨论与进展</a><a href="#members">空间成员</a>
+  <a href="{{ url }}/note">共享笔记</a><a href="#compose">发布记录</a><a href="#activity">讨论与进展</a><a href="#members">空间成员</a>
   <small data-sync-status role="status"></small>
 </nav>
 <div class="rs-grid">
@@ -113,6 +113,10 @@
         {% if room.note %}<div class="sc-prose rs-note">{{ rendered | safe }}</div>
         {% else %}<p>先写下你们的研究目标、已知结论和待核查的条件。</p>{% endif %}
       </div>
+      <div class="rs-line">
+        <a class="ib-more" href="{{ url }}/note">阅读笔记 →</a>
+        <a class="ib-more" href="{{ url }}/note/edit">协作编辑 →</a>
+      </div>
       {% set stale = privateDraft and privateDraft.base != room.revision %}
       <p class="rs-warn" role="status" data-merge-notice {% if not stale %}hidden{% endif %}>组内笔记已更新。请对照上方最新版本，合并后再保存。</p>
       {% if conflict %}<label class="rs-warn">未保存的草稿，请对照最新笔记手动合并
@@ -124,11 +128,7 @@
           <textarea data-note-source hidden readonly>{{ room.note }}</textarea>
           {{ token() }}<input type="hidden" name="revision" value="{{ room.revision }}">
           <input type="hidden" name="draftKey" value="{{ privateDraft.token if privateDraft else '' }}">
-          <div class="rs-tools" hidden role="group" aria-label="笔记格式">
-            {% for key, label, description in [('bold','B','加粗'),('italic','I','斜体'),('heading','H₂','小标题'),('formula','∑ 公式','公式'),('quote','引用','引用'),('code','代码','代码')] %}
-            <button type="button" data-format="{{ key }}" aria-label="{{ description }}" title="{{ description }}">{{ label }}</button>
-            {% endfor %}
-          </div>
+          {% include "_space_note_tools.html" %}
           <textarea required name="body" aria-label="共享笔记" maxlength="16000" rows="7" data-private-draft-field>{{ privateDraft.body if privateDraft else room.note }}</textarea>
           <div class="rs-between">
             <small role="status" data-draft-status>{{ '已载入个人草稿 · 仅自己可见' if privateDraft else '启用脚本后可自动暂存个人草稿' }}</small>

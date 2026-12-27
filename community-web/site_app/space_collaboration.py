@@ -2,11 +2,12 @@
 from secrets import token_hex
 
 from fastapi import Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from site_app.campus_inbox import local_time
 from site_app.campus_notes import preview
 from site_app.errors import ApiError
+from site_app.trial_editions import current
 from site_app.writes import _body, _check_staff_csrf, _db, _html, _now, _run
 
 
@@ -86,8 +87,82 @@ def draft_change(conn, request, rid, data):
     return key
 
 
+def versions(conn, room, actor, before=0):
+    rows = conn.execute("""SELECT v.revision,v.created,CASE WHEN u.closed=0 AND NOT EXISTS (
+            SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=v.author)
+              OR (b.blocker_id=v.author AND b.blocked_id=?)) THEN u.nickname END AS name
+        FROM room_note_versions v LEFT JOIN users u ON u.forum_user_id=v.author
+        WHERE v.room=? AND v.revision<? ORDER BY v.revision DESC LIMIT 21""",
+        (actor, actor, room['id'], before or 2**63-1)).fetchall()
+    if not rows and room['revision'] and not before:
+        rows = [dict(revision=room['revision'],created=None,name=None)]
+    return rows
+
+
+def notebook(request, rid, *, editing=False, conflict=None, message=None):
+    from site_app.campus_spaces import member, render, room_for
+
+    with _db(request) as conn:
+        conn.execute('BEGIN')
+        user = member(conn, request)
+        actor = user['forum_user_id']
+        room = room_for(conn, actor, rid)
+        edition = current(conn, room['uid'])
+        recent = versions(conn, room, actor)[:6]
+        draft = personal(conn, rid, actor) if editing else None
+    source = draft['body'] if draft else room['note']
+    # Preserve a concurrent tab's draft separately from a rejected submission.
+    rejected = None
+    if conflict:
+        if draft and conflict.get('draftKey', '') != draft['token']:
+            rejected = conflict['body']
+        else:
+            source = conflict['body']
+    data = dict(room=room, edition=edition, snapshots=recent, local_time=local_time,
+                editing=editing, rendered=preview(room['note']), message=message,
+                privateDraft=draft, rejected=rejected, conflict=bool(conflict))
+    if editing:
+        data.update(csrf=user['csrf'], source=source,
+                    initial_preview=preview(source) if source != room['note'] else data['rendered'])
+    return render(request, data, 409 if conflict else 200, template='space_notebook.html')
+
+
 def install(app):
     from site_app.campus_spaces import ROOT, member, missing, room_for
+
+    @app.get(ROOT+'/{rid}/note')
+    def shared_note(request: Request, rid: str):
+        return notebook(request, rid)
+
+    @app.get(ROOT+'/{rid}/note/edit')
+    def edit_note(request: Request, rid: str):
+        return notebook(request, rid, editing=True)
+
+    @app.post(ROOT+'/{rid}/note/preview')
+    async def preview_note(request: Request, rid: str):
+        data = await _body(request)
+        with _db(request) as conn:
+            conn.execute('BEGIN')
+            user = member(conn, request)
+            _check_staff_csrf(user, data)
+            room_for(conn, user['forum_user_id'], rid)
+        body = data.get('body')
+        if not isinstance(body, str) or len(body) > 16000:
+            raise ApiError(422, 'invalid_field', '笔记不能超过 16000 字。')
+        return JSONResponse({'html': preview(body)}, headers={'Cache-Control': 'private, no-store'})
+
+    @app.get(ROOT+'/{rid}/note/export')
+    def export_note(request: Request, rid: str):
+        with _db(request) as conn:
+            conn.execute('BEGIN')
+            user = member(conn, request)
+            room = room_for(conn, user['forum_user_id'], rid)
+            if not room['note']:
+                missing()
+        return Response(room['note'], media_type='text/markdown; charset=utf-8', headers={
+            'Content-Disposition': f'attachment; filename="shared-note-v{room["revision"]}.md"',
+            'Cache-Control': 'private, no-store',
+        })
 
     @app.post(ROOT+'/{rid}/draft')
     async def draft(request: Request, rid: str):
@@ -113,14 +188,7 @@ def install(app):
                 if not old:
                     missing()
                 body = old[0]
-            rows = conn.execute("""SELECT v.revision,v.created,CASE WHEN u.closed=0 AND NOT EXISTS (
-                    SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=v.author)
-                      OR (b.blocker_id=v.author AND b.blocked_id=?)) THEN u.nickname END AS name
-                FROM room_note_versions v LEFT JOIN users u ON u.forum_user_id=v.author
-                WHERE v.room=? AND v.revision<? ORDER BY v.revision DESC LIMIT 21""",
-                (actor,actor,rid,before or 2**63-1)).fetchall()
-            if not rows and room['revision'] and not before:
-                rows = [dict(revision=room['revision'],created=None,name=None)]
+            rows = versions(conn, room, actor, before)
         context = dict(room=room, selected=selected, snapshots=rows[:20],
                        cursor=rows[19]['revision'] if len(rows)>20 else None,
                        historical=preview(body), present=preview(room['note']),

@@ -1,0 +1,57 @@
+/* Notebook reading and split Markdown composition in the campus account shell. */
+.sn, .sn .rs-grid > *, .sn-columns > section { min-width: 0; }
+.sn [data-sync-status]:not(:empty) { display: block; margin: 12px 0; color: var(--accent); }
+.sn-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.ib:has(.sn-editor) .ib-head > .sn-actions { flex: none; }
+.sn .sn-reader { grid-template-columns: minmax(205px,27%) minmax(0,1fr); }
+.sn .rs-version { text-decoration: none; margin-top: 6px; padding: 13px 10px; color: var(--ink); }
+.sn .rs-version strong { font-size: 15px; }
+.sn .rs-version[aria-current] { background: var(--ib-blue); border-color: var(--ib-link); }
+.sn .sn-paper h2 { margin-block: 18px 12px; }
+.sn .rs-question { margin-top: 12px; text-decoration: none; }
+.sn .rs-question > span:first-child { background: none; padding: 0; font-size: 13px; }
+.sn .rs-note { margin-top: 16px; padding-bottom: 16px; color: var(--ink); }
+.sn .rs-note :is(h1,h2,h3,h4) { font-size: 18px; line-height: 1.55; margin: 22px 0 10px; }
+.sn .rs-note :first-child { margin-top: 0; }
+.sn .rs-note :is(p,li) { font-size: 16px; line-height: 1.9; }
+.sn .rs-note blockquote { padding: 12px 16px; }
+.sn .rs-note .formula-scroll:not(.formula-inline) { overflow-x: auto; max-width: 100%; border: 0; padding: 0; }
+.sn .rs-note .katex-display { margin: 10px 0; padding: 20px 10px; }
+.sn .rs-note .formula-source-toggle { background: transparent; color: var(--ib-link); font-size: 12px; }
+.sn .rs-note pre { white-space: pre; }
+.sn .sn-editor { grid-template-columns: minmax(0,1fr); }
+.sn .sn-latest { margin-top: 10px; border-top: 1px solid var(--line); }
+.sn .sn-latest:not([open]) { margin-bottom: -10px; }
+.sn .rs-warn { display: block; margin-top: 14px; }
+.sn form.ib-box { padding: 20px 22px; }
+.sn .rs-tools { background: var(--ib-faint); gap: 6px; margin-bottom: 20px; }
+.sn .rs-tools button { border-radius: 2px; cursor: pointer; font-size: 15px; padding: 6px 12px; }
+.sn .rs-tools [data-format=formula] { border-left: 1px solid var(--line); }
+.sn-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.sn-columns h2 label { color: var(--ink); font: inherit; margin: 0; }
+.sn-columns textarea { font: 15px/1.8 ui-monospace, Consolas, monospace; padding: 13px; }
+.sn-columns section > .rs-between { min-height: 30px; margin-bottom: 12px; }
+.sn .sn-columns .rs-note { border: 0; margin: 0; padding: 0; max-height: 65vh; overflow: auto; }
+.sn .sn-expanded .sn-columns { grid-template-columns: minmax(0,1fr); }
+.sn-expanded .sn-columns > section:first-child, .sn-expanded .rs-tools { display: none; }
+.sn .sn-expanded .rs-note { max-height: none; }
+.sn [data-expand], .sn [data-discard-draft] { cursor: pointer; color: var(--ib-link); background: none; border: 0; padding: 5px 0; font-size: 13px; }
+.sn .sn-footer { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; }
+.sn .sn-footer + p { margin-top: 10px; }
+@media (max-width: 1040px) {
+  .sn .sn-reader, .sn-columns { grid-template-columns: minmax(0,1fr); }
+  .sn .sn-paper { grid-row: 1; }
+  .sn .sn-columns .rs-note { max-height: none; }
+}
+@media (max-width: 620px) {
+  .sn form.ib-box { padding: 16px; }
+  .ib:has(.sn-editor) .ib-head > div:first-child { flex-basis: 100%; }
+  .sn .rs-tools:not([hidden]) { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) minmax(74px,1.4fr); }
+  .sn .rs-tools { gap: 2px; margin-bottom: 14px; }
+  .sn .rs-tools button { padding: 4px 2px; min-height: 38px; }
+  .sn .rs-note :is(p,li) { font-size: 15px; }
+  .sn-columns textarea { min-height: 270px; height: 35vh; font-size: 16px; }
+  .sn .sn-footer { gap: 14px; }
+  .sn .sn-actions { gap: 8px; }
+  .sn .ac-btn { padding-inline: 10px; }
+}

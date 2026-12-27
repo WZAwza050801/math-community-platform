@@ -314,14 +314,18 @@ def install(app):
 
     @app.post(ROOT)
     @app.post(ROOT+'/{rid}')
+    @app.post(ROOT+'/{rid}/note/edit')
     async def edit(request: Request):
         data = await _body(request)
         rid = request.path_params.get('rid')
+        editing = request.url.path.endswith('/note/edit')
         try:
             with _db(request) as conn:
                 def work():
                     user = member(conn,request)
                     _check_staff_csrf(user,data)
+                    if editing and data.get('action') != 'note':
+                        raise ApiError(422, 'invalid_field', '请选择保存笔记。')
                     if rid:
                         return update(conn,request,user,rid,data)
                     _require_posting_allowed(conn,user)
@@ -330,8 +334,12 @@ def install(app):
         except ApiError as exc:
             if exc.code != 'note_changed':
                 return _private_error(request,exc)
+            if editing:
+                return space_collaboration.notebook(request, rid, editing=True, conflict=data, message=exc.message)
             with _db(request) as conn:
                 conn.execute('BEGIN')
                 context = detail(conn,request,member(conn,request),rid,0)
             return render(request, dict(**context, conflict=data['body'], message=exc.message), 409)
+        if editing:
+            target += '/note'
         return RedirectResponse(target,status_code=303)

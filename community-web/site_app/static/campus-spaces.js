@@ -29,7 +29,8 @@
     return;
   }
   const page = room.closest('[data-private-owner]');
-  if (room.hasAttribute('data-room')) setupEditor();
+  const editor = page.querySelector('[data-note-editor]');
+  if (editor) setupEditor();
 
   function setupEditor() {
     const kind = page.querySelector('[data-entry-kind]');
@@ -39,12 +40,11 @@
       kind.addEventListener('change', sync);
       sync();
     }
-    const editor = page.querySelector('[data-note-editor]');
     const tools = editor.querySelector('.rs-tools');
     const body = editor.elements.body;
     const formats = {
       bold: ['**', '加粗文字', '**'], italic: ['*', '斜体文字', '*'], heading: ['## ', '小标题', ''],
-      formula: ['$$', 'x^2', '$$'], quote: ['> ', '引用文字', ''], code: ['`', '代码', '`']
+      formula: ['$$', 'x^2', '$$'], quote: ['> ', '引用文字', ''], code: ['`', '代码', '`'], link: ['[', '链接文字', '](https://)'], list: ['- ', '列表项', '']
     };
     tools.hidden = false;
     tools.addEventListener('click', event => {
@@ -68,9 +68,64 @@
     });
   }
 
+  function setupPreview(form, body, csrf) {
+    const panel = form.querySelector('[data-preview]');
+    if (!panel) return;
+    const status = form.querySelector('[data-preview-status]');
+    const toggle = form.querySelector('[data-expand]');
+    toggle.hidden = false;
+    toggle.addEventListener('click', () => {
+      const expanded = form.classList.toggle('sn-expanded');
+      toggle.setAttribute('aria-pressed', String(expanded));
+      toggle.textContent = expanded ? '返回编辑' : '展开预览';
+    });
+    body.addEventListener('invalid', () => {
+      if (form.classList.contains('sn-expanded')) toggle.click();
+    });
+    let timer, active;
+    function update() {
+      clearTimeout(timer);
+      active?.abort();
+      const text = body.value;
+      if (!text.trim()) {
+        panel.replaceChildren();
+        status.textContent = '输入正文后在这里预览。';
+        return;
+      }
+      status.textContent = '更新预览中…';
+      timer = setTimeout(async () => {
+        const request = new AbortController();
+        active = request;
+        const timeout = setTimeout(() => request.abort(), 10000);
+        try {
+          const response = await fetch(room.dataset.room + '/note/preview', {
+            method: 'POST', body: new URLSearchParams({body: text, csrf: csrf.value}),
+            cache: 'no-store', redirect: 'error', signal: request.signal
+          });
+          if (!response.ok) throw new Error();
+          const result = await response.json();
+          if (active !== request || text !== body.value || page.hidden) return;
+          // Use the exact same sanitized Markdown renderer as the published notebook.
+          panel.innerHTML = result.html;
+          window.renderCommunityMath?.(panel);
+          status.textContent = '';
+        } catch {
+          if (active === request) status.textContent = '预览未更新，请检查网络后再试。';
+        } finally {
+          clearTimeout(timeout);
+        }
+      }, 350);
+    }
+    body.addEventListener('input', update);
+    if (!body.value.trim()) update();
+    return update;
+  }
+
   function notebook() {
-    const form = page.querySelector('[data-note-editor]');
+    const form = editor;
     const {body, revision, draftKey, csrf} = form.elements;
+    const preview = setupPreview(form, body, csrf);
+    const manual = form.querySelector('[data-save-draft]');
     const status = form.querySelector('[data-draft-status]');
     const discard = form.querySelector('[data-discard-draft]');
     const merge = form.querySelector('[data-merge-check]');
@@ -83,6 +138,7 @@
 
     function needMerge(required) {
       notice.hidden = !required;
+      if (required && preview) page.querySelector('.sn-latest').open = true;
       merge.closest('label').hidden = !required;
       merge.checked = false;
       merge.required = required;
@@ -110,6 +166,7 @@
           body.value = body.defaultValue = shared;
           draftBase = revision.value;
           needMerge(false);
+          preview?.();
         }
         changed = action === 'draft' && body.value !== text;
         discard.hidden = !draftKey.value;
@@ -134,6 +191,14 @@
       status.textContent = '等待暂存…';
       schedule();
     });
+    if (manual) {
+      manual.hidden = false;
+      manual.addEventListener('click', () => {
+        if (pending || publishing || conflict) return;
+        clearTimeout(timer);
+        pending = save('draft');
+      });
+    }
     discard.addEventListener('click', async () => {
       if (pending || conflict || !confirm('舍弃个人草稿，重新载入最新的共享笔记？')) return;
       clearTimeout(timer);
@@ -163,47 +228,53 @@
       event.returnValue = true;
     });
 
-    return async function refresh() {
-      const response = await fetch(location.pathname + location.search, {
-        cache:'no-store', redirect:'error', signal: AbortSignal.timeout(10000)
-      });
-      if (!response.ok) throw new Error();
-      const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
-      const latest = doc.querySelector('[data-room]');
-      if (!latest || latest.dataset.room !== room.dataset.room || page.hidden ||
-          latest.closest('[data-private-owner]').dataset.privateOwner !== page.dataset.privateOwner) return;
-      if (latest.dataset.revision !== room.dataset.revision) {
-        const view = doc.querySelector('[data-note-view]');
-        page.querySelector('[data-note-view]').replaceWith(view);
-        window.renderCommunityMath?.(view);
-        shared = doc.querySelector('[data-note-source]').value;
-        revision.value = latest.dataset.revision;
-        const dirty = !!draftKey.value || changed || !!pending || body.value !== body.defaultValue;
-        if (!dirty) {
-          draftBase = revision.value;
-          body.value = body.defaultValue = shared;
-        }
-        needMerge(dirty);
+    return (doc, latest) => {
+      shared = doc.querySelector('[data-note-source]').value;
+      revision.value = latest.dataset.revision;
+      const dirty = merge.required || !!draftKey.value || changed || !!pending || body.value !== body.defaultValue;
+      if (!dirty) {
+        draftBase = revision.value;
+        body.value = body.defaultValue = shared;
+        preview?.();
       }
-      if (latest.dataset.latest !== room.dataset.latest) {
-        const current = page.querySelector('#activity');
-        const next = doc.querySelector('#activity');
-        const fresh = [];
-        next.querySelectorAll('[data-event-id]').forEach(item => {
-          const old = current.querySelector('[data-event-id="' + item.dataset.eventId + '"]');
-          if (old) item.replaceWith(old);
-          else fresh.push(item.querySelector('[data-problem-math]'));
-        });
-        current.replaceWith(next);
-        fresh.forEach(el => window.renderArchiveProblemMath?.(el));
-      }
-      room.dataset.latest = latest.dataset.latest;
-      room.dataset.revision = latest.dataset.revision;
-      room.querySelector('[data-sync-status]').textContent = '已同步组内更新';
+      needMerge(dirty);
     };
   }
 
-  const refresh = room.hasAttribute('data-room') ? notebook() : null;
+  const syncEditor = editor ? notebook() : null;
+  async function refresh() {
+    const response = await fetch(location.pathname + location.search, {
+      cache:'no-store', redirect:'error', signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw new Error();
+    const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const latest = doc.querySelector('[data-room]');
+    if (!latest || latest.dataset.room !== room.dataset.room || page.hidden ||
+        latest.closest('[data-private-owner]').dataset.privateOwner !== page.dataset.privateOwner) return;
+    if (latest.dataset.revision !== room.dataset.revision) {
+      const view = doc.querySelector('[data-note-view]');
+      page.querySelector('[data-note-view]').replaceWith(view);
+      window.renderCommunityMath?.(view);
+      view.querySelectorAll('[data-problem-math]').forEach(el => window.renderArchiveProblemMath?.(el));
+      syncEditor?.(doc, latest);
+    }
+    if (latest.dataset.latest !== room.dataset.latest) {
+      const current = page.querySelector('#activity');
+      const next = doc.querySelector('#activity');
+      const fresh = [];
+      next.querySelectorAll('[data-event-id]').forEach(item => {
+        const old = current.querySelector('[data-event-id="' + item.dataset.eventId + '"]');
+        if (old) item.replaceWith(old);
+        else fresh.push(item.querySelector('[data-problem-math]'));
+      });
+      current.replaceWith(next);
+      fresh.forEach(el => window.renderArchiveProblemMath?.(el));
+      room.dataset.latest = latest.dataset.latest;
+    }
+    room.dataset.revision = latest.dataset.revision;
+    room.querySelector('[data-sync-status]').textContent = '已同步组内更新';
+  }
+
   let pending = false;
   async function check() {
     if (page.hidden || document.hidden || pending) return;
@@ -221,7 +292,7 @@
         page.hidden = true;
         location.replace('/account/spaces');
       } else if (room.hasAttribute('data-room') &&
-                 (String(data.revision) !== room.dataset.revision || String(data.latest) !== room.dataset.latest)) {
+                 (String(data.revision) !== room.dataset.revision || (room.hasAttribute('data-latest') && String(data.latest) !== room.dataset.latest))) {
         await refresh();
       }
     } catch { /* The existing private-session guard checks again on focus. */ }
