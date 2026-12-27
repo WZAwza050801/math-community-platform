@@ -42,7 +42,7 @@
   <details class="ac-more">
     <summary>收藏、笔记与更多</summary>
     <nav class="ac-links" aria-label="更多功能">
-      {% for url, label in [('bookmarks','我的收藏'),('notes','研究笔记'),('following','关注动态'),('following/list','关注列表'),('followers','公开粉丝'),
+      {% for url, label in [('bookmarks','我的收藏'),('notes','研究笔记'),('following','关注动态'),('following/list','关注列表'),('followers','粉丝列表'),
                             ('news','投稿新闻'),('annual-review','年度回顾'),('contact','我的反馈'),
                             ('moderation-actions','我的处理记录'),('message-reports','我举报的私信'),('export','导出本人数据')] %}
       <a href="/account/{{ url }}">{{ label }}</a>

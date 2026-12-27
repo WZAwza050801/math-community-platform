@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% set private_label = '粉丝列表' %}
+{% set private_reopen = request.url.path %}
+{% set home = '/users/' ~ ((viewer.handle if owner else target.handle) | urlencode) if owner or target else none %}
+{% block title %}{{ private_label }} · Mathesis{% endblock %}
+{% block body_class %}campus-following{% endblock %}
+{% block head %}
+{% include "_private_session_head.html" %}
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="/static/campus-papers.css?v=1">
+<link rel="stylesheet" href="/static/campus-following.css?v=1">
+<link rel="stylesheet" href="/static/campus-profile.css?v=1">
+{% endblock %}
+{% block body %}
+{% include "_private_session_status.html" %}
+<article class="pp fl" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}" data-private-initial-anchor="visibility">
+  <header>
+    <div>
+      <h1 tabindex="-1">粉丝列表 <em lang="en">Followers</em></h1>
+      {% if target %}<p>{{ target.nickname }} · @{{ target.handle }}</p>
+      {% elif owner %}<p><a href="#visibility">管理公开设置 ↓</a></p>{% endif %}
+    </div>
+    {% if home %}<a class="pp-button" href="{{ home }}">返回主页</a>
+    {% else %}<a class="pp-button" href="/discussions">最新讨论</a>{% endif %}
+  </header>
+  {% if message %}<section role="status">{{ message }}</section>{% endif %}
+  {% if owner or target %}
+  <div class="pp-columns">
+    <section aria-label="粉丝名单">
+      {% if view.available %}
+      <h2>共 {{ view.total }} 人</h2>
+      <ul class="fl-rows">
+        {% for item in rows %}
+        <li data-follower>
+          <span class="fl-avatar" aria-hidden="true">{{ item.nickname[:1] }}</span>
+          <div>
+            <a class="fl-title" href="/users/{{ item.handle | urlencode }}">{{ item.nickname }}</a>
+            <div class="fl-meta">@{{ item.handle }}</div>
+          </div>
+          <a class="pp-button" href="/users/{{ item.handle | urlencode }}">查看主页</a>
+        </li>
+        {% else %}<li class="fl-empty">还没有粉丝。</li>{% endfor %}
+      </ul>
+      {% if pages > 1 %}
+      <nav class="pp-bottom" aria-label="粉丝列表分页">
+        {% if page > 1 %}<a href="?page={{ page - 1 }}">上一页</a>{% endif %}
+        <small>第 {{ page }} / {{ pages }} 页</small>
+        {% if page < pages %}<a href="?page={{ page + 1 }}">下一页</a>{% endif %}
+      </nav>
+      {% endif %}
+      {% if view.truncated %}<p>仅展示最近 {{ view['items'] | length }} 位粉丝。</p>{% endif %}
+      {% else %}
+      <h2>粉丝名单未公开</h2>
+      <p>目前个人主页不显示粉丝数和名单。开启后，其他已登录的校内用户可以查看粉丝的昵称和用户名。</p>
+      {% endif %}
+    </section>
+    <aside>
+      {% if owner %}
+      <section id="visibility">
+        <h2>公开设置</h2>
+        <p>当前为<strong>{{ '公开' if public else '不公开' }}</strong>。{% if public %}关闭后，刷新主页或列表即可隐藏粉丝信息。{% else %}开启后，粉丝人数和名单将同时显示。{% endif %}</p>
+        <form action="/account/followers" method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="public" value="{{ '0' if public else '1' }}">
+          <p><button type="submit" class="pp-button pp-primary">{{ '关闭公开' if public else '开启公开' }}</button></p>
+        </form>
+        {% if public %}<a class="fl-link" href="{{ home }}/followers">查看公开名单 →</a>{% endif %}
+      </section>
+      <section><h2>我的关注</h2><a class="fl-link" href="/account/following/list">查看我的关注列表 →</a></section>
+      {% else %}
+      <section><h2>关于名单</h2><p>本人已公开这份名单。这里仅显示昵称和用户名，已注销账号及与主页主人存在屏蔽关系的账号不在其中。</p>
+        {% if viewer.handle == target.handle %}<a class="fl-link" href="/account/followers">管理公开设置 →</a>{% endif %}
+      </section>
+      {% endif %}
+    </aside>
+  </div>
+  {% endif %}
+</article>
+{% endblock %}

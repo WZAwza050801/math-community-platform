@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% set root = '/users/' ~ (profile.handle | urlencode) %}
+{% set own = viewer and viewer.handle == profile.handle %}
+{% set private_label = '用户主页' %}
+{% set private_reopen = root %}
+{% set replies = counts.total - counts.topics %}
+{% set suffix = ('&q=' ~ (search | urlencode)) if search else '' %}
+{% block title %}{{ profile.nickname }} · Mathesis{% endblock %}
+{% block body_class %}campus-profile{% endblock %}
+{% block head %}
+{% include "_private_session_head.html" %}
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="/static/campus-papers.css?v=1">
+<link rel="stylesheet" href="/static/campus-profile.css?v=1">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+{% endblock %}
+{% block body %}
+{% include "_private_session_status.html" %}
+<article class="pp up" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}" data-private-initial-anchor="works">
+  <nav aria-label="面包屑">用户 / <span aria-current="page">{{ profile.nickname }}</span></nav>
+  <header>
+    <div class="up-cover" aria-hidden="true"></div>
+    <div class="up-body">
+      <div class="up-avatar" aria-hidden="true">
+        {% if avatarPresent %}<img src="{{ root }}/avatar.png" alt="">{% else %}{{ profile.handle[:1] | upper }}{% endif %}
+      </div>
+      <div>
+        <div class="up-name"><h1 tabindex="-1">{{ profile.nickname }}</h1>
+          <span>公开等级 · {{ profile.publicTrustLevel }}</span>
+          {% if profile.campusBadge %}<span>校内成员</span>{% endif %}
+        </div>
+        <div class="up-handle">@{{ profile.handle }}</div>
+        <p>{{ profile.bio or '暂无公开简介。' }}</p>
+        {% if profile.researchAreas %}<p class="up-fields">研究方向　{{ profile.researchAreas | join('、') }}</p>{% endif %}
+        <div class="up-stats" aria-label="公开统计">
+          <a href="{{ root }}?scope=topic#works"><b>{{ counts.topics }}</b>讨论</a>
+          <a href="{{ root }}?scope=reply#works"><b>{{ replies }}</b>回复</a>
+          {% if followerCount is not none %}<a href="{{ root }}/followers"><b>{{ followerCount }}</b>粉丝</a>{% endif %}
+        </div>
+        <details>
+          <summary>查看详细资料</summary>
+          <p>共有 {{ counts.total }} 条公开署名贡献。匿名内容及非公开讨论不计入统计。</p>
+          {% if profile.campusBadge %}<p>本人已选择显示校内成员标识。</p>{% endif %}
+          <a href="{{ root }}">@{{ profile.handle }} 的主页链接</a>
+        </details>
+        <div class="up-actions">
+          {% if own %}
+          <a class="pp-button pp-primary" href="/account/profile">编辑我的资料</a>
+          <a class="pp-button" href="/account/followers">粉丝列表</a>
+          {% endif %}
+          {% if followState %}
+          <form action="{{ root }}/follow" method="post">
+            <input type="hidden" name="csrf" value="{{ followState.csrf }}">
+            <input type="hidden" name="action" value="{{ 'unfollow' if followState.following else 'follow' }}">
+            <button class="pp-button{% if not followState.following %} pp-primary{% endif %}" type="submit">{{ '取消关注用户' if followState.following else '关注用户' }}</button>
+          </form>
+          {% endif %}
+          {% if messageState %}
+          {% if request.app.routes | selectattr('path', 'equalto', '/account/friends') | list %}
+          <a class="pp-button" href="/account/friends?handle={{ profile.handle | urlencode }}">添加或管理好友</a>
+          {% endif %}
+          <form action="/account/messages/start" method="post">
+            <input type="hidden" name="msgCsrf" value="{{ messageState.csrf }}">
+            <input type="hidden" name="handle" value="{{ profile.handle }}">
+            <button class="pp-button" type="submit">发私信</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </header>
+  <div class="pp-columns">
+    <section id="works" aria-label="公开贡献">
+      <div class="up-tools">
+        <nav aria-label="筛选公开贡献">
+          {% for key, label, n in [('all','全部',counts.total),('topic','讨论',counts.topics),('reply','回复',replies)] %}
+          <a href="{{ root }}?scope={{ key }}{{ suffix }}#works" {% if scope == key %}aria-current="page"{% endif %}>{{ label }} <small>{{ n }}</small></a>
+          {% endfor %}
+        </nav>
+        <form action="{{ root }}#works" method="get" role="search" aria-label="在公开贡献中搜索">
+          <input type="hidden" name="scope" value="{{ scope }}">
+          <input type="search" name="q" value="{{ search }}" placeholder="搜索讨论标题" maxlength="100" aria-label="搜索讨论标题">
+          <button class="pp-button" type="submit">查找</button>
+        </form>
+      </div>
+      {% if search %}<p>标题包含“{{ search }}” <a href="{{ root }}?scope={{ scope }}#works">清除筛选</a></p>{% endif %}
+      <ul>
+        {% for item in contributions %}
+        <li data-profile-kind="{{ 'topic' if item.postNumber == 1 else 'reply' }}">
+          <a data-problem-math href="{{ item.href }}">{{ item.title }}</a>
+          <small>{{ '讨论' if item.postNumber == 1 else '回复 · ' ~ item.postNumber ~ ' 楼' }}</small>
+        </li>
+        {% else %}
+        <li class="up-empty">{% if search %}没有匹配的讨论。{% elif after %}没有更多可见贡献。{% elif scope == 'topic' %}还没有公开讨论。{% elif scope == 'reply' %}还没有公开回复。{% else %}还没有公开贡献。{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% if after or nextAfter %}
+      <nav class="pp-bottom" aria-label="公开贡献分页">
+        {% if after %}<a href="{{ root }}?scope={{ scope }}{{ suffix }}#works">返回第一页</a>{% endif %}
+        {% if nextAfter %}<a href="{{ root }}?scope={{ scope }}{{ suffix }}&amp;after={{ nextAfter }}#works">下一页</a>{% endif %}
+      </nav>
+      {% endif %}
+    </section>
+    <aside aria-label="公开信息">
+      {% if own or followerCount is not none %}
+      <section>
+        <h2>关注</h2>
+        {% if followerCount is not none %}<a class="up-link" href="{{ root }}/followers">公开粉丝 {{ followerCount }} 人</a>{% endif %}
+        {% if own %}<a class="up-link" href="/account/following/list">我的关注列表</a><a class="up-link" href="/account/followers">粉丝公开设置</a>{% endif %}
+      </section>
+      {% endif %}
+      <section>
+        <h2>研究方向</h2>
+        {% for area in profile.researchAreas %}<p class="up-topic">{{ area }}</p>
+        {% else %}<p>还没有填写研究方向。</p>{% endfor %}
+      </section>
+    </aside>
+  </div>
+</article>
+{% endblock %}

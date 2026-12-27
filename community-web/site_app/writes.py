@@ -1670,22 +1670,42 @@ def install(app: FastAPI) -> None:
     def public_profile_page(handle: str, request: Request, after: str = ''):
         if after and (not re.fullmatch(r'[1-9][0-9]{0,18}', after) or int(after) > 9223372036854775807):
             raise ApiError(422, 'invalid_field', '贡献分页参数无效。')
+        campus = bool(getattr(request.app.state, 'trial_release_selection', None))
+        section = request.query_params.get('scope', 'all') if campus else 'all'
+        search = request.query_params.get('q', '').strip() if campus else ''
+        if section not in {'all', 'topic', 'reply'} or len(search) > 100:
+            raise ApiError(422, 'invalid_field', '请检查公开贡献筛选条件。')
         with _db(request) as conn:
+            conn.execute('BEGIN')
             profile = _public_profile(conn, handle, include_contributions=False)
             target = _user_by_handle(conn, handle)
             _, avatar_present = avatar_state(conn, target['forum_user_id'])
             avatar_present = avatar_present and not target['closed']
+            visible = (
+                " FROM posts p JOIN topics t ON t.id=p.topic_id JOIN communities c ON c.id=t.community_id "
+                "WHERE p.author_id=? AND p.state='published' AND p.anonymous=0 AND t.state='published' "
+                "AND t.visibility='public' AND c.visibility='public'"
+            )
             params = [target['forum_user_id']]
-            cursor_clause = ''
+            counts = None
+            if campus:
+                counts = conn.execute(
+                    'SELECT COUNT(*) AS total, COUNT(CASE WHEN p.post_number=1 THEN 1 END) AS topics' + visible,
+                    params,
+                ).fetchone()
+            if section == 'topic':
+                visible += ' AND p.post_number=1'
+            elif section == 'reply':
+                visible += ' AND p.post_number>1'
+            if search:
+                visible += ' AND instr(lower(t.title),lower(?))>0'
+                params.append(search)
             if after:
-                cursor_clause = ' AND p.id<?'
+                visible += ' AND p.id<?'
                 params.append(int(after))
             contributions = conn.execute(
-                "SELECT p.id,p.post_number,t.id AS topic_id,t.title FROM posts p "
-                "JOIN topics t ON t.id=p.topic_id JOIN communities c ON c.id=t.community_id "
-                "WHERE p.author_id=? AND p.state='published' AND p.anonymous=0 AND t.state='published' "
-                "AND t.visibility='public' AND c.visibility='public'" + cursor_clause +
-                ' ORDER BY p.id DESC LIMIT 21', params,
+                'SELECT p.id,p.post_number,t.id AS topic_id,t.title' + visible + ' ORDER BY p.id DESC LIMIT 21',
+                params,
             ).fetchall()
             viewer = _optional_user(conn, request)
             follow_state = None
@@ -1706,7 +1726,9 @@ def install(app: FastAPI) -> None:
                     message_state = {'csrf': viewer['csrf']}
         items = [{'title': row['title'], 'postNumber': row['post_number'],
                   'href': floor_path(row['topic_id'], row['post_number'])} for row in contributions[:20]]
-        response = _html(request, "user.html", {"profile": profile, 'followAvailable': not target['closed'] or bool(follow_state),
+        template = 'campus_profile.html' if campus else 'user.html'
+        response = _html(request, template, {'profile': profile, 'counts': counts, 'scope': section, 'search': search,
+                         'followAvailable': not target['closed'] or bool(follow_state),
                          'followState': follow_state, 'messageState': message_state,
                          'contributions': items, 'after': after,
                          'avatarPresent': avatar_present,

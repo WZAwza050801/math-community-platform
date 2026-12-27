@@ -61,6 +61,7 @@
     <p>我的</p>
     {{ navitem('/account/notifications','通知中心','bell','notifications') }}
     {{ navitem('/account/messages','站内信','chat') }}
+    {{ navitem('/users/' ~ (viewer.handle | urlencode),'我的主页','person') }}
     {{ navitem('/account/following','关注动态','layers') }}
     {{ navitem('/account/bookmarks','我的收藏','archive') }}
     {{ navitem('/account/notes','研究笔记','file') }}
