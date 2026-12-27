@@ -1,5 +1,7 @@
 """Aggregate daily website traffic for the campus trial, without visitor identifiers."""
+import asyncio
 from contextlib import closing
+from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
 import logging
 import math
@@ -30,12 +32,42 @@ def initialize(conn):
                     ON campus_auth_events(occurred_at, action, actor_id)''')
 
 
-def _increment(path, day, first):
+def _increment(path, day, visitors, views):
     # Never create an empty database or hold up a reader behind a long write.
-    with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=rw', uri=True, timeout=0.15)) as conn, conn:
-        conn.execute('''INSERT INTO trial_daily_traffic(day, visitors, views) VALUES (?, ?, 1)
-                        ON CONFLICT(day) DO UPDATE SET visitors=visitors+excluded.visitors, views=views+1''',
-                     (day, int(first)))
+    with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=rw', uri=True, timeout=0.75)) as conn, conn:
+        conn.execute('''INSERT INTO trial_daily_traffic(day, visitors, views) VALUES (?, ?, ?)
+                        ON CONFLICT(day) DO UPDATE SET visitors=visitors+excluded.visitors, views=views+excluded.views''',
+                     (day, visitors, views))
+
+
+@dataclass
+class _Batch:
+    visitors: int = 0
+    views: int = 0
+    saved: bool | None = None
+
+
+class PageCounter:
+    """Combine arrivals during a write. Each response waits for its own batch."""
+    def __init__(self, path):
+        self.path = path
+        self.pending = {}
+        self.writer = asyncio.Lock()
+
+    async def add(self, day, first):
+        batch = self.pending.setdefault(day, _Batch())
+        batch.visitors += int(first)
+        batch.views += 1
+        async with self.writer:
+            if batch.saved is None:
+                del self.pending[day]
+                batch.saved = False
+                try:
+                    await run_in_threadpool(_increment, self.path, day, batch.visitors, batch.views)
+                    batch.saved = True
+                except (sqlite3.Error, OSError):
+                    LOG.warning('Skipped campus traffic counter update')
+            return batch.saved
 
 
 async def count_page(request, response):
@@ -50,10 +82,7 @@ async def count_page(request, response):
     stamp = now()
     day = stamp.date().isoformat()
     first = request.cookies.get(COOKIE) != day
-    try:
-        await run_in_threadpool(_increment, request.app.state.settings.db_path, day, first)
-    except (sqlite3.Error, OSError):
-        LOG.warning('Skipped campus traffic counter update')
+    if not await request.app.state.page_counter.add(day, first):
         return
     if first:
         # Same value for all browsers today. Nothing links visits across dates.

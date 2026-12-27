@@ -21,7 +21,7 @@ def _snippet(text):
     return text[:150] + '…' if len(text) > 150 else text
 
 
-def order_results(conn, matches, openings, normalized, sort, period, library=None):
+def order_results(conn, matches, openings, normalized, sort, period, library, exact):
     """Filter before pagination. The generic index date is a placeholder for trial problems."""
     now = datetime.now(UTC)
     cutoff = now - timedelta(days=7 if period == 'week' else 30) if period != 'all' else None
@@ -70,7 +70,7 @@ def order_results(conn, matches, openings, normalized, sort, period, library=Non
             date = date.replace(tzinfo=UTC)
         if cutoff and (not date or not cutoff <= date <= now):
             continue
-        rank = _search_rank(conn, row, normalized) if sort == 'relevance' else 0
+        rank = _search_rank(row, normalized, exact) if sort == 'relevance' else 0
         if rank == 2 and normalized not in row['normalized_title']:
             rank = 3
         rows.append((rank, -(date.timestamp() if date else 0), key, row))

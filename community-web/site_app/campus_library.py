@@ -34,10 +34,17 @@ class Library:
                 if content_digest(row['title'], row['markdown']) == new:
                     self.revisions[uid] = dict(base=old, severity=severity, issues=count)
 
-    def area_uids(self, db, area):
+    def area_members(self, db, areas):
         from site_app.campus_fields import AREA_BY_CODE
-        return self.areas[area].union(uid for uid,code in db.execute('SELECT uid,code FROM trial_catalog_directions')
-                                      if AREA_BY_CODE.get(code[:2])==area)
+        result = {area: self.areas[area].copy() for area in areas}
+        for uid, code in db.execute('SELECT uid,code FROM trial_catalog_directions'):
+            key = AREA_BY_CODE.get(code[:2])
+            if key in result:
+                result[key].add(uid)
+        return result
+
+    def area_uids(self, db, area):
+        return self.area_members(db, [area])[area]
 
     def active(self, db):
         # A later correction or admission takes precedence, even if the ID did not change.

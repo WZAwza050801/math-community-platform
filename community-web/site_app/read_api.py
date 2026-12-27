@@ -627,6 +627,12 @@ def search(
         eligible = {str(row['id']) for row in conn.execute(
             'SELECT t.id FROM topics t JOIN communities c ON c.id=t.community_id WHERE ' + ' AND '.join(conditions), values)}
         rows = [row for row in rows if row['kind'] == 'discussion' and row['entity_id'] in eligible]
+    # Resolve aliases once for this query, including Unicode case folding.
+    exact = {row['entity_id'] for row in rows
+             if row['kind'] == 'problem' and row['entity_id'].casefold() == normalized}
+    if any(row['kind'] == 'problem' for row in rows):
+        exact.update(uid for uid, alias in conn.execute('SELECT problem_uid, alias FROM problem_aliases')
+                     if alias.casefold() == normalized)
     matched = []
     if len(normalized) < 3:
         for row in rows:
@@ -641,15 +647,13 @@ def search(
                 (phrase,),
             )
         }
-        matched = [row for row in rows if row["doc_key"] in found or _exact_id(conn, row, normalized)]
-        for row in rows:
-            if row not in matched and normalized == row["normalized_title"]:
-                matched.append(row)
+        matched = [row for row in rows if row["doc_key"] in found or normalized == row["normalized_title"]
+                   or (row['kind'] == 'problem' and row['entity_id'] in exact)]
     if page_links is not None:
         # Trial identifiers are not included in the full-text index.
         found_keys = {row['doc_key'] for row in matched}
         matched.extend(row for row in rows if row['kind'] == 'problem' and row['doc_key'] not in found_keys
-                       and (normalized in row['entity_id'].casefold() or _exact_id(conn, row, normalized)))
+                       and (normalized in row['entity_id'].casefold() or row['entity_id'] in exact))
     openings = {}
     # Old indexes may contain text which has since become reply-restricted.
     # Recheck discussion matches against the current public projection.
@@ -676,14 +680,14 @@ def search(
     if page_links is not None:
         from site_app.campus_search import order_results
         members = library if include_research and scope in ('all','problem') and not (community or kind) else None
-        matched, metadata = order_results(conn, matched, openings, normalized, sort, period, members)
+        matched, metadata = order_results(conn, matched, openings, normalized, sort, period, members, exact)
         if area and members:
             eligible = members.area_uids(conn, area)
             matched = [row for row in matched if row['doc_key'].partition(':')[2] in eligible]
     else:
         matched.sort(key=lambda row: row["entity_id"])
         matched.sort(key=lambda row: row["published_at"], reverse=True)
-        matched.sort(key=lambda row: _search_rank(conn, row, normalized))
+        matched.sort(key=lambda row: _search_rank(row, normalized, exact))
         matched.sort(key=lambda row: KIND_ORDER[row["kind"]])
     keys = [row["doc_key"] for row in matched]
     signature = f"search:{scope}:{normalized}"
@@ -856,20 +860,8 @@ def _discussion_source_floor(conn: sqlite3.Connection, href: str) -> tuple[int, 
     return (topic, number, post["version"]) if post else None
 
 
-def _exact_id(conn: sqlite3.Connection, row: sqlite3.Row, normalized: str) -> bool:
-    if row["kind"] == "problem":
-        if row["entity_id"].casefold() == normalized:
-            return True
-        alias = conn.execute(
-            "SELECT alias FROM problem_aliases WHERE problem_uid = ?",
-            (row["entity_id"],),
-        ).fetchall()
-        return any(item["alias"].casefold() == normalized for item in alias)
-    return False
-
-
-def _search_rank(conn: sqlite3.Connection, row: sqlite3.Row, normalized: str) -> int:
-    if _exact_id(conn, row, normalized):
+def _search_rank(row: sqlite3.Row, normalized: str, exact: set[str]) -> int:
+    if row["kind"] == "problem" and row["entity_id"] in exact:
         return 0
     if row["normalized_title"] == normalized:
         return 1

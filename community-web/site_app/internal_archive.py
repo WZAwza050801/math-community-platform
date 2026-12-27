@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
 
 from fastapi import HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 
 from site_app.config import Settings
@@ -457,8 +458,41 @@ async def submit_editorial_review(request: Request, uid: str):
         return _editorial_detail_page(request, uid, form, '审校记录暂时不可用，请复制意见并稍后重试。', 503)
 
 
+def _campus_user(request):
+    from site_app.writes import _optional_user
+    with closing(read_db()) as db:
+        return _optional_user(db, request)
+
+
+def _busy():
+    return PlainTextResponse('服务暂时繁忙，请稍后重试。', status_code=503,
+                             headers={'Cache-Control': 'private, no-store', 'Retry-After': '2'})
+
+
+@app.exception_handler(sqlite3.OperationalError)
+async def temporary_database_error(request, exc):
+    if access_mode == 'campus' and (getattr(exc, 'sqlite_errorcode', 0) & 255) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+        return _busy()
+    raise exc
+
+
 @app.middleware('http')
 async def protect_research_index(request: Request, call_next):
+    # Bound concurrent HTML work without queuing health, static files or writes.
+    if release_selection and request.method == 'GET':
+        path = request.url.path
+        if path in ('/', '/problems', '/search', '/communities', '/discussions', '/news') or path.startswith(
+                ('/communities/', '/audit-problems/', '/problems/')):
+            async with request.app.state.browse_slots:
+                if path == '/search' or re.fullmatch(r'/communities/[^/]+', path):
+                    # Both reserve SQLite's writer for a consistent pagination snapshot.
+                    async with request.app.state.cursor_writer:
+                        return await _protected_response(request, call_next)
+                return await _protected_response(request, call_next)
+    return await _protected_response(request, call_next)
+
+
+async def _protected_response(request, call_next):
     landing = False
     if access_mode == 'loopback':
         hostname = urlsplit('http://' + request.headers.get('host', '')).hostname
@@ -476,6 +510,18 @@ async def protect_research_index(request: Request, call_next):
         if request.url.scheme != 'https':
             return PlainTextResponse('HTTPS required.', status_code=403, headers={'Cache-Control': 'no-store'})
         path, method = request.url.path, request.method
+        if method not in ('GET', 'HEAD', 'OPTIONS'):
+            sources = request.headers.getlist('origin')
+            sites = request.headers.getlist('sec-fetch-site')
+            allowed = {settings.public_origin.rstrip('/')}
+            # The campus IP and the QR hostname terminate at the same reverse proxy.
+            alternate = os.environ.get('PROBLEM_TRIAL_ALTERNATE_ORIGIN', '')
+            if release_selection and alternate.startswith('https://'):
+                allowed.add(alternate)
+            if ((sources and (len(sources) != 1 or sources[0] not in allowed))
+                    or (sites and sites != ['same-origin'])):
+                return PlainTextResponse('请在本站页面提交。', status_code=403,
+                                         headers={'Cache-Control': 'private, no-store'})
         public = ((method in {'GET', 'HEAD'} and (path.startswith('/static/') or path == '/health/live'))
                   or (method in {'GET', 'POST'} and path in {'/login', '/register', '/verify', '/contact'})
                   or (release_selection and method in {'GET', 'POST'} and path == '/recovery')
@@ -484,12 +530,10 @@ async def protect_research_index(request: Request, call_next):
                                                      '/api/v1/auth/verify', '/api/v1/auth/resend-verification',
                                                      '/api/v1/auth/request-password-reset', '/api/v1/auth/reset-password'}))
         if not public:
-            from site_app.writes import _optional_user
             try:
-                with closing(read_db()) as db:
-                    user = _optional_user(db, request)
+                user = await run_in_threadpool(_campus_user, request)
             except (OSError, sqlite3.Error):
-                return PlainTextResponse('服务暂不可用。', status_code=503, headers={'Cache-Control': 'no-store'})
+                return _busy()
             if not user:
                 if path.startswith('/api/') or method not in {'GET', 'HEAD'}:
                     return JSONResponse({'code': 'unauthenticated', 'message': '请先登录。'}, status_code=401,
@@ -523,6 +567,8 @@ async def protect_research_index(request: Request, call_next):
     if access_mode == 'campus':
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'same-origin'
+        response.headers['Permissions-Policy'] = 'geolocation=(), payment=()'
+        response.headers['Cross-Origin-Resource-Policy'] = 'same-origin'
         if release_selection:
             from site_app.trial_traffic import count_page
             await count_page(request, response)

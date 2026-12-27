@@ -12,4 +12,7 @@ if [ -z "$database" ] || [ ! -f "$database" ]; then
   exit 1
 fi
 name="community-$(date -u +%Y%m%dT%H%M%SZ).sqlite"
+if grep -Fxq 'PROBLEM_TRIAL_FULL_CATALOG=1' "$base/deploy/staging.env"; then
+  exec .venv/bin/python -B -m ops.staging.campus_bundle backup "$database" "$store/$name"
+fi
 exec .venv/bin/python ops/staging/snapshot.py "$database" "$store/$name"

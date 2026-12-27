@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import secrets
 import re
 import json
 import hashlib
 import os
 import sqlite3
-from contextlib import asynccontextmanager, closing, contextmanager
+from contextlib import asynccontextmanager, closing, contextmanager, nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlencode
@@ -118,8 +119,11 @@ async def lifespan(app: FastAPI):
                                       os.environ['PROBLEM_EDITORIAL_DB'], extra=extra)
             if index:
                 expert_store.initialize(conn, index, app.state.expert_snapshot)
-            from site_app.trial_traffic import initialize as initialize_traffic
+            from site_app.trial_traffic import PageCounter, initialize as initialize_traffic
             initialize_traffic(conn)
+            app.state.page_counter = PageCounter(settings.db_path)
+            app.state.cursor_writer = asyncio.Lock()
+            app.state.browse_slots = asyncio.Semaphore(6)
     if settings.demo_fixtures:
         with connect(settings.db_path) as conn:
             seed_demo(conn)
@@ -130,8 +134,14 @@ async def lifespan(app: FastAPI):
             initialize(conn)
     if selection and settings.env == 'staging' and not settings.demo_fixtures:
         from site_app.welcome_mail import delivery_worker
-        async with delivery_worker(app):
-            yield
+        # Keep one idle connection open so the last request never has to rebuild
+        # the shared WAL files. All real transactions still use their own connection.
+        full = getattr(app.state, 'trial_full_catalog', False)
+        with closing(connect(settings.db_path)) if full else nullcontext() as keeper:
+            if full and keeper.execute('PRAGMA journal_mode=WAL').fetchone()[0] != 'wal':
+                raise RuntimeError('Campus catalog requires SQLite WAL')
+            async with delivery_worker(app):
+                yield
     else:
         yield
 
@@ -570,7 +580,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             index = community_index(conn)
             from site_app.campus_fields import public_areas
             library = getattr(request.app.state, 'campus_library', None)
-            counts = {slug:len(library.area_uids(conn,slug)) for slug in public_areas(conn)} if library else {}
+            members = library.area_members(conn, public_areas(conn)) if library else {}
+            counts = {slug: len(uids) for slug, uids in members.items()}
         normalized = normalize_query(q)
         if normalized:
             groups = []
