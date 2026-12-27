@@ -1,0 +1,112 @@
+{% extends "campus_inbox.html" %}
+{% set private_label = '分享' %}
+{% set english = 'Share' %}
+{% set private_reopen = '/account/spaces' if item.private else item.path %}
+{% set anchor = 'send' %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/campus-share.css?v=1">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+{% if item.edition or item.owner %}<script defer src="/static/vendor/qrcode-generator/qrcode.js"></script>{% endif %}
+{% if item.edition %}<script defer src="/static/vendor/html2canvas/html2canvas.min.js"></script>{% endif %}
+<script defer src="/static/campus-share.js?v=1"></script>
+{% endblock %}
+{% block description %}{{ item.label }}　/　{{ '仅原空间成员可打开' if item.private else '校园网登录可见' }}{% endblock %}
+{% block action %}<a class="ac-btn" href="{{ item.path }}">返回{{ item.label }}</a>{% endblock %}
+
+{% macro copy(value, label) %}
+<div class="sh-copy">
+  <input type="text" readonly aria-label="{{ label }}" value="{{ value }}">
+  <button type="button" class="ac-btn" data-copy-link>复制{{ label }}</button>
+</div>
+{% endmacro %}
+
+{% macro send(target, label, rows) %}
+<section class="ib-box sh-box" id="{{ target }}">
+  <h2>{{ label }}</h2>
+  {% if rows %}
+  <form method="post">
+    {{ token() }}
+    <select name="{{ 'handle' if target == 'friend' else 'dest' }}" required aria-label="{{ label }}">
+      <option value="" selected disabled>{{ '选择好友' if target == 'friend' else '选择已加入的空间' }}</option>
+      {% for r in rows %}
+      {% if target == 'friend' %}<option value="{{ r.handle }}">{{ r.alias or r.nickname }} · @{{ r.handle }}</option>
+      {% else %}<option value="{{ r.id }}">{{ r.title }} · {{ r.uid }}</option>{% endif %}
+      {% endfor %}
+    </select>
+    <textarea name="note" rows="2" maxlength="500" aria-label="{{ label }}附言" placeholder="写几句想法（选填）"></textarea>
+    <button class="ac-btn solid" name="action" value="{{ target }}">{{ '发送私信' if target == 'friend' else '发布到空间' }}</button>
+  </form>
+  {% elif target == 'friend' %}
+  <p>{{ '暂无同在此空间的好友。' if item.private else '还没有可转发的好友。' }}<a href="/account/friends">我的好友 →</a></p>
+  {% else %}<p>加入或创建空间后即可发布。<a href="/account/spaces">研究空间 →</a></p>{% endif %}
+</section>
+{% endmacro %}
+
+{% block inbox %}
+<div class="sh-grid" id="send">
+  <div class="sh-column">
+    <section class="ib-box sh-box">
+      <h2>{{ '数学题目分享卡片' if item.edition else item.label }}</h2>
+      {% if item.edition %}
+      <article class="sh-card" data-card>
+        <div class="sh-mark"><b>Mathesis</b><span>开放问题　/　{{ item.ref.removeprefix('op-2026-') }}</span></div>
+        <div class="sh-title" data-problem-math>{{ item.title }}</div>
+        {% if item.summary %}<div class="sh-summary" data-problem-math>{{ item.summary }}</div>{% endif %}
+        {% if item.paper %}<div class="sh-source" data-problem-math>来源 · {{ item.paper.title }}{% if item.paper.year %} ({{ item.paper.year }}){% endif %}</div>{% endif %}
+        <div class="sh-foot">
+          <div><b>第 {{ item.edition.version }} 版 · {{ '人工已审' if item.edition.review == 'reviewed' else '待核对' }}</b>
+            <span>题目摘录 · 校园内测</span><span>连接校园网，扫码登录读原题</span></div>
+          <img data-qr="{{ link }}" alt="题目二维码" width="110" height="110">
+        </div>
+      </article>
+      <button type="button" class="ac-btn" data-card-download="{{ item.ref }}" disabled>下载题卡 PNG</button>
+      <p>图片含可直接阅读的内容，请仅与内测同学分享。完整条件以题目页为准。</p>
+      {% else %}
+      <strong data-problem-math>{{ item.title }}</strong>
+      {% if item.private %}<p>只转发入口。接收者仍需是原空间成员才能查看。{% if item.owner %}<a href="#invite">邀请新成员 ↓</a>{% endif %}</p>{% endif %}
+      {% endif %}
+      {{ copy(link, '链接') }}
+    </section>
+    {% if item.owner %}
+    <section class="ib-box sh-box" id="invite">
+      <h2>邀请二维码</h2>
+      <p>好友扫码登录后可申请加入，由你审核。二维码有效期为 24 小时。重新生成或撤销将清除未处理的申请，已加入的成员不受影响。</p>
+      {% if invite %}
+      <div class="sh-code">
+        <img data-qr="{{ invite }}" alt="申请加入空间的二维码" width="196" height="196">
+        <div><strong>扫码申请加入</strong><p>{{ expiry }} 失效</p><a data-qr-save download="mathesis-invite.png" hidden>下载邀请二维码 ↓</a></div>
+      </div>
+      {{ copy(invite, '邀请链接') }}
+      <h3>加入申请 · {{ pending|length }}</h3>
+      {% for person in pending %}
+      <form method="post" class="sh-review">
+        {{ token() }}<input type="hidden" name="code" value="{{ code }}"><input type="hidden" name="handle" value="{{ person.handle }}">
+        <strong>{{ person.nickname }} · @{{ person.handle }}</strong>
+        <button class="ac-btn solid" name="action" value="approve">同意加入</button>
+        <button class="ac-btn" name="action" value="reject">拒绝</button>
+      </form>
+      {% endfor %}
+      {% endif %}
+      <form method="post" class="sh-review">
+        {{ token() }}
+        {% if invite %}<input type="hidden" name="code" value="{{ code }}">
+        <button class="ac-btn" name="action" value="revoke">撤销二维码</button>{% endif %}
+        <button class="ac-btn" name="action" value="issue">{{ '重新生成' if invite else '生成邀请二维码' }}</button>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+  <div class="sh-column">
+    {{ send('friend','转发给好友', contacts) }}
+    {{ send('space','分享到研究空间', spaces) }}
+  </div>
+</div>
+<div role="status" class="sh-status" data-share-status hidden></div>
+<dialog class="sh-result" aria-label="题卡预览">
+  <form method="dialog"><button class="ac-btn">关闭</button> 长按图片即可保存</form>
+  <img alt="已生成的数学题目分享卡片">
+  <a class="ac-btn" data-save>保存图片</a>
+</dialog>
+{% endblock %}

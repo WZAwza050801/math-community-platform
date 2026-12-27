@@ -101,6 +101,7 @@
 <nav class="rs-jump" aria-label="空间导航" data-room="{{ url }}" data-revision="{{ room.revision }}" data-latest="{{ latest }}">
   <a href="{{ url }}/note">共享笔记</a><a href="#compose">发布记录</a><a href="#activity">讨论与进展</a><a href="#members">空间成员</a>
   <a href="{{ url }}/tasks">任务分配</a><a href="{{ url }}/proof">证明步骤</a><a href="{{ url }}/board">数学白板</a>
+  <a href="/account/share/room/{{ room.id }}">分享{% if owner %}与邀请{% endif %}</a>
   <small data-sync-status role="status"></small>
 </nav>
 <div class="rs-grid">
@@ -175,6 +176,7 @@
           <div class="rs-line"><strong>{{ e.author_name }}</strong><span class="rs-tag">{{ kinds[e.kind] }}</span><small>{{ local_time(e.created) }}</small></div>
           {% if e.paper and e.paper in papers %}<a class="rs-paper" href="/papers/{{ e.paper|urlencode }}">{{ papers[e.paper] }} ↗</a>{% endif %}
           <div class="sc-prose" data-problem-math>{{ e.body }}</div>
+          {% if e.share and not e.paper %}<a class="rs-paper" data-shared-link href="{{ e.share }}">打开分享内容 ↗</a>{% endif %}
         </li>
         {% else %}<li class="ib-empty">暂无{{ kinds.get(kind, '') }}记录。</li>{% endfor %}
       </ol>

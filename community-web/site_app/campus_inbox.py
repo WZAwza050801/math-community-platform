@@ -36,11 +36,28 @@ def question_card(conn, uid):
                     title=edition['title'], review='已核对' if edition['review'] == 'reviewed' else '待核对')
 
 
+def shared_link(body):
+    # Keep user-authored text inert except for complete, same-site resource paths.
+    first, _, rest = body.partition('\n')
+    path = rest.partition('\n')[0]
+    if first.startswith('分享了') and re.fullmatch(
+            r'/(?:problems/[A-Za-z0-9_-]{1,80}|papers/[A-Za-z0-9_-]{1,200}|discussions/[1-9][0-9]{0,17}'
+            r'|account/spaces/[a-f0-9]{24}(?:/board)?)', path):
+        return path
+
+
 def problem_notice(conn, request, row):
     event, _, rest = (row['event_key'] or '').partition(':')
     if event in ('space-mention', 'space-assign', 'space-review'):
         from site_app.space_workroom import notice
         return notice(conn, request, row)
+    if event in ('spacejoin', 'joined'):
+        rid = rest.partition(':')[0]
+        if re.fullmatch('[0-9a-f]{24}', rid):
+            if event == 'spacejoin':
+                return dict(pageHref='/account/share/room/'+rid+'#invite', pageLabel='审核加入申请')
+            return dict(pageHref='/account/spaces/'+rid, pageLabel='进入研究空间')
+        return {}
     if event == 'room':
         return dict(pageHref='/account/spaces/invitations', pageLabel='查看空间邀请')
     if event == 'friend':
@@ -80,7 +97,7 @@ def notification_details(conn, request, row):
             actions = {'有人回复了你的主题。': '回复了你的讨论', '有人在公开讨论中提到了你。': '在讨论中提到了你',
                        '有人引用了你的楼层并提出质疑。': '引用了你的楼层并提出质疑'}
             data.update(sender=post['sender'], pageLabel=post['title'], body=actions.get(row['body'], row['body']))
-    elif (row['event_key'] or '').startswith(('room:', 'space-mention:', 'space-assign:', 'space-review:')):
+    elif (row['event_key'] or '').startswith(('room:', 'spacejoin:', 'joined:', 'space-mention:', 'space-assign:', 'space-review:')):
         data.update(sender='研究空间', **problem_notice(conn, request, row))
     elif (row['event_key'] or '').startswith('friend:'):
         data.update(sender='好友助手', **problem_notice(conn, request, row))
@@ -111,6 +128,7 @@ def prepare_mailbox(conn, request, context):
     images = {r[0] for r in conn.execute("""SELECT i.message_id FROM dm_images i
               JOIN dm_messages m ON m.id=i.message_id WHERE m.conversation_id=?""", (conversation['id'],))}
     for item in conversation['messages']:
+        item['share'] = shared_link(item['body'])
         item['image'] = item['id'] in images
         item['time'] = local_time(item['time'])
     archive = getattr(request.app.state, 'trial_research_archive', None)

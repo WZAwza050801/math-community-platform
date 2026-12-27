@@ -112,7 +112,7 @@
       {% if loop.changed(item.time) %}<li class="ib-date">{{ item.time }}</li>{% endif %}
       <li class="ib-line{{ ' mine' if item.mine else '' }}">
         <span class="ib-face{{ '' if item.mine else ' peer' }}" aria-label="{{ '我' if item.mine else c.name }}">{{ viewer.nickname[:1] if item.mine else c.name[:1] }}</span>
-        <div><span data-dm-text>{{ item.body }}</span>{% if item.image %}<a href="{{ url }}/images/{{ item.id }}" target="_blank" rel="noopener"><img loading="lazy" class="sc-image" src="{{ url }}/images/{{ item.id }}" alt="私信图片"></a>{% endif %}{% if c.canSend %}<button type="button" class="sc-quote" data-quote hidden>引用</button>{% endif %}</div>
+        <div><span data-dm-text>{{ item.body }}</span>{% if item.share %}<a class="ib-question" data-shared-link href="{{ item.share }}">打开分享内容 ↗</a>{% endif %}{% if item.image %}<a href="{{ url }}/images/{{ item.id }}" target="_blank" rel="noopener"><img loading="lazy" class="sc-image" src="{{ url }}/images/{{ item.id }}" alt="私信图片"></a>{% endif %}{% if c.canSend %}<button type="button" class="sc-quote" data-quote hidden>引用</button>{% endif %}</div>
       </li>
       {% else %}{% if c.state != 'expired' %}<li class="ib-empty">还没有消息，发一条私信开始交流。</li>{% endif %}
       {% endfor %}

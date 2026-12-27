@@ -17,7 +17,7 @@
 {% if room %}<script defer src="/static/campus-spaces.js?v=3"></script>{% endif %}
 {% endblock %}
 {% block description %}
-{% if room %}<a href="{{ url }}">{{ room.title }}</a>
+{% if room %}<a href="{{ url }}">{{ room.title }}</a>{% if owner %}　/　<a href="/account/share/room/{{ room.id }}#invite">邀请二维码与申请</a>{% endif %}
 {% else %}待处理 {{ received }} 份 · 待确认 {{ sent }} 份{% endif %}
 {% endblock %}
 {% block action %}

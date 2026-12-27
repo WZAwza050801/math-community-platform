@@ -1,0 +1,23 @@
+{% extends "campus_inbox.html" %}
+{% set private_label = '空间邀请' %}
+{% set english = 'Invitation' %}
+{% set private_reopen = '/account/spaces' %}
+{% set anchor = 'join' %}
+{% block description %}研究空间　/　扫码申请{% endblock %}
+{% block inbox %}
+<section class="ib-box ib-notices" id="join">
+  {% if status and status.joined %}
+    <h2>{{ group.title }}</h2><a class="ac-btn solid" href="/account/spaces/{{ group.id }}">进入研究空间</a>
+  {% elif status %}
+    <p>创建人已邀请你加入。</p><a class="ac-btn" href="/account/spaces/invitations">查看空间邀请</a>
+  {% elif not friendship %}
+    <p>请先与创建人 @{{ group.handle }} 成为好友，确认后再扫描此码。</p>
+    <a class="ac-btn" href="/account/friends/requests?handle={{ group.handle|urlencode }}#add-friend">添加好友</a>
+  {% else %}
+    <h2>{{ group.title }}</h2>
+    <p>创建人 @{{ group.handle }}　·　申请通过后可查看空间历史、共享笔记和数学白板。</p>
+    {% if pending %}<strong>已提交申请，等待创建人审核。结果将发送至通知中心。</strong>
+    {% else %}<form method="post">{{ token() }}<button class="ac-btn solid" name="action" value="apply">申请加入</button></form>{% endif %}
+  {% endif %}
+</section>
+{% endblock %}

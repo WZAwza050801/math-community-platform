@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from site_app import space_collaboration, space_workroom
 from site_app.campus_friends import contact, directory, friends, notify
-from site_app.campus_inbox import local_time
+from site_app.campus_inbox import local_time, shared_link
 from site_app.campus_notes import preview
 from site_app.errors import ApiError
 from site_app.research_access_l184 import may_read_candidates
@@ -214,7 +214,8 @@ def detail(conn, request, user, rid, before, kind='all'):
     archive = getattr(request.app.state, 'trial_research_archive', None)
     papers = {p['ref']:p['title'] for p in archive.papers(request)} if archive else {}
     return dict(**roster(conn, room, actor), privateDraft=space_collaboration.personal(conn, rid, actor),
-                events=events[:50], older=events[49]['id'] if len(events)>50 else None,
+                events=[dict(e, share=shared_link(e['body'])) for e in events[:50]],
+                older=events[49]['id'] if len(events)>50 else None,
                 latest=latest_visible(conn, rid, actor), kind=kind, before=before, rendered=preview(room['note']),
                 kinds=KINDS, local_time=local_time, papers=papers, csrf=user['csrf'])
 

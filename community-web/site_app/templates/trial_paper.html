@@ -22,6 +22,7 @@
       <p><a href="/papers">论文库</a>　/　{{ uid.removeprefix('op-2026-') }}　·　{{ question.field }} / {{ question.topic }}</p>
     </div>
     <div class="pp-actions">
+      <a class="pp-button" href="/account/share/paper/{{ paper.ref | urlencode }}">分享论文</a>
       <button class="pp-button" type="button" data-copy hidden>复制引用</button>
       {% if favoriteCsrf %}
       <form method="post" action="/account/bookmarks/papers/save" data-reading-owner="{{ viewer.handle }}">

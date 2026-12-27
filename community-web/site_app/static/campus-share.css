@@ -1,0 +1,48 @@
+.sh-grid, .sh-column, .sh-box, .sh-box form { display: grid; gap: 16px; min-width: 0; align-content: start; }
+.sh-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); margin: 16px 0; }
+.ib .sh-box h2, .sh-box h3 { margin: 0; }
+.sh-box form { gap: 10px; }
+.sh-box .ac-btn { justify-self: start; white-space: nowrap; min-height: 42px; }
+.sh-box :is(select, textarea, input:not([type=hidden])) {
+  width: 100%; min-width: 0; min-height: 42px; background: var(--ib-faint); color: inherit;
+  border: 1px solid var(--line); border-radius: 6px; padding: 9px 12px; font: inherit; font-size: 16px;
+}
+.sh-box textarea { resize: vertical; }
+.sh-box strong { overflow-wrap: anywhere; }
+.sh-box input[readonly] { font-size: 13px; }
+.sh-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.sh-box form.sh-review, .sh-code, .sh-mark, .sh-foot {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+}
+.sh-review strong { margin-right: auto; }
+.sh-code { justify-content: center; background: var(--ib-faint); border-radius: 8px; padding: 12px; }
+.sh-code p { margin: 5px 0; }
+.sh-code img { width: min(100%,196px); height: auto; }
+.sh-status { position: fixed; z-index: 100; bottom: 48px; left: 50%; transform: translateX(-50%);
+  padding: 12px 18px; border-radius: 8px; color: white; background: #115244; width: max-content; max-width: 88%; }
+.sh-card {
+  background: #faf9f3; border: 1px solid #d4dfd8; border-top: 5px solid #146650; color: #172e2e;
+  padding: clamp(16px, 2.3vw, 32px); overflow-wrap: anywhere; min-width: 0; line-height: 1.65; color-scheme: light;
+}
+.sh-mark, .sh-foot { justify-content: space-between; font-size: 13px; color: #146650; }
+.sh-mark b { font: italic bold 25px Georgia, serif; }
+.sh-title { font: 600 clamp(21px, 2vw, 27px)/1.35 Georgia, 'Songti SC', serif; margin: 22px 0 14px; }
+.sh-summary { font-size: 16px; line-height: 1.85; white-space: pre-wrap; }
+.sh-source { font-size: 13px; color: #485f58; margin-top: 18px; }
+.sh-foot { border-top: 1px solid #bbcfc5; padding-top: 15px; margin-top: 22px; flex-wrap: nowrap; }
+.sh-foot img { flex: none; width: min(42%, 110px); height: auto; }
+.sh-foot span { display: block; font-size: 12px; color: #485f58; }
+.sh-card :is(.problem-math-display,.katex-display,.is-wide) { overflow: auto hidden; max-width: 100%; }
+.sh-card .katex { font-size: 1.06em; white-space: normal; }
+.sh-card .katex * { white-space: nowrap; }
+.sh-card .katex-mathml { white-space: normal; }
+.sh-result { max-width: min(96vw, 530px); max-height: 90vh; background: var(--panel); color: inherit;
+  border: 0; border-radius: 10px; padding: 14px; }
+.sh-result::backdrop { background: rgba(9,29,31,.55); }
+.sh-result img { display: block; max-width: 100%; margin: 12px 0; }
+@media (max-width: 800px) {
+  .sh-grid { grid-template-columns: minmax(0, 1fr); }
+  .sh-box { padding: 15px; }
+  .ib-head { flex-wrap: wrap; }
+  .sh-copy .ac-btn { padding-inline: 10px; }
+}

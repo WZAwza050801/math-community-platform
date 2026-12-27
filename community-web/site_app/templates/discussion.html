@@ -36,6 +36,7 @@
         <h1>{{ item.topic.title }}</h1>
         {% if campusUI %}
         <div class="ct-meta">
+          {% if campusUI and viewer %}<a class="ct-tag" href="/account/share/discussion/{{ item.topic.id }}">分享讨论</a>{% endif %}
           <a class="ct-tag" href="/communities/{{ item.topic.communitySlug | urlencode }}">{{ item.topic.communityName }}</a>
           {% if item.topic.topicKind %}<span class="ct-tag">{{ topic_kind(item.topic.topicKind) }}</span>{% endif %}
           <span>{{ floorCount }} 楼</span>
