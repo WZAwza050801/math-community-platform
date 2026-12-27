@@ -65,7 +65,7 @@
           {% if item.snippet %}<p class="cs-snippet">{{ item.snippet }}</p>{% endif %}
           <p class="cs-meta">
             {% if item.kind == 'community' %}专题目录{% elif item.kind == 'problem' %}开放问题 · {{ item.caption }}{% else %}{{ item.caption }}{% endif %}
-            {% if item.date %} · {% if item.kind == 'discussion' %}<time datetime="{{ item.timestamp }}">{{ item.date }}</time>{% else %}{{ '版本入库 ' if item.kind == 'problem' else '' }}{{ item.date }}{% endif %}{% endif %}
+            {% if item.date %} · {% if item.kind == 'discussion' %}<time datetime="{{ item.timestamp }}">{{ item.date }}</time>{% else %}{{ '初审 ' if item.reading else '版本入库 ' if item.kind == 'problem' else '' }}{{ item.date }}{% endif %}{% endif %}
           </p>
         </a>
       </li>

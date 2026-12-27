@@ -2,7 +2,7 @@
 {% block title %}{{ item.problemUid }} · 数学社区{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
-{% if catalogInfo %}<link rel="stylesheet" href="/static/campus-problems.css?v=1">
+{% if catalogInfo %}{% include "_library_assets.html" %}<link rel="stylesheet" href="/static/campus-problems.css?v=1">
 {% else %}<link rel="stylesheet" href="/static/problem-page.css">{% endif %}
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 <script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
@@ -15,6 +15,7 @@
 {% set research = request.app.state.lookup_research_index(item.problemUid) if internal and not edition else none %}
 {% set editorial = request.app.state.lookup_editorial(item.problemUid, item.statement) if not edition and request.app.state.lookup_editorial is defined else none %}
 <article class="{{ 'op op-detail' if catalogInfo else 'problem-page' }}">
+  {% set revised = catalogInfo and catalogInfo.revision and request.query_params.get('edition')!='original' %}
   {% if catalogInfo %}
   <nav class="op-crumb" aria-label="面包屑"><a href="/">首页</a> / <a href="/problems">开放问题</a> / {{ item.problemUid }}</nav>
   <header class="op-hero">
@@ -22,16 +23,24 @@
       <span class="op-uid">{{ item.problemUid }}</span>
       <a class="op-discuss" href="/internal/problems/{{ item.problemUid | urlencode }}/discuss" aria-label="围绕这个问题发起讨论">发起讨论</a>
     </div>
-    <h1 data-problem-math>{{ item.title }}</h1>
+    <h1 data-problem-math>{{ catalogInfo.revision.title if revised else item.title }}</h1>
+    {% if catalogInfo.revision %}
+    <div class="lib-note">
+      {% if revised %}修订试读稿 · AI 初审 {{ catalogInfo.revision.grade }} · 待专家审定
+      <a href="?edition=original">对照原稿</a>
+      <p>待核对　{{ catalogInfo.revision.pending|join('、') or '专家意见' }}　<a href="/contact">反馈修订稿</a></p>
+      {% else %}原试读稿有已知待改项。<a href="?edition=revised">阅读修订稿</a>{% endif %}
+    </div>
+    {% endif %}
     <div class="op-meta">
       <span class="op-badge">{{ '人工已审' if edition.review == 'reviewed' else '待核对 · 试读' }}</span>
       {% if catalogInfo.directions %}{% set first = catalogInfo.directions[0] %}
       <span class="op-badge">{{ first.branch_zh or first.name_zh or first.code }}</span>{% endif %}
-      <span>第 {{ edition.version }} 版{% if catalogInfo.date %} · 更新于 {{ catalogInfo.date }}{% endif %}</span>
-      {% if request.app.state.audit_reading_count | default(0) %}
+      <span>{% if revised %}原稿{% endif %}第 {{ edition.version }} 版{% if catalogInfo.date %} · 更新于 {{ catalogInfo.date }}{% endif %}</span>
+      {% if not revised and request.app.state.audit_reading_count | default(0) %}
       <a href="/audit-problems/{{ item.problemUid | urlencode }}">对照 AI 初审稿（待专家审定）</a>
       {% endif %}
-      <a href="/problems/{{ item.problemUid | urlencode }}/correction?version={{ edition.version }}">报告题目错误</a>
+      <a href="/problems/{{ item.problemUid | urlencode }}/correction?version={{ edition.version }}">{{ "报告原稿错误" if revised else "报告题目错误" }}</a>
       <a href="/account/notes?uid={{ item.problemUid | urlencode }}">添加笔记</a>
       <a href="/account/spaces?uid={{ item.problemUid | urlencode }}">一起研究</a>
       <a href="/account/share/problem/{{ item.problemUid | urlencode }}">分享题目</a>
@@ -44,6 +53,7 @@
       {% endif %}
     </div>
   </header>
+  {% include "_reading_tools.html" %}
   <div class="op-layout">
   {% else %}
   <p class="problem-breadcrumb"><a href="/problems">{{ '内部研究索引' if internal else '开放问题' }}</a><span aria-hidden="true"> / </span><span>问题详情</span></p>
@@ -88,7 +98,7 @@
   {% if research and research.source_findings %}<div class="problem-notice"><strong>来源对照需复核</strong>{% for finding in research.source_findings %}<p>{{ finding.summary }}（论文 {{ finding.arxiv }}，{{ finding.location }}；记录时间 {{ finding.created_at }}{% if finding.stale %}；旧稿第 {{ finding.revision }} 版的线索，当前稿需重新核对{% endif %}）</p>{% endfor %}</div>{% endif %}
   {% if research and research.incomplete_macro_cache %}<p class="problem-notice">阅读稿曾依据缺少外部输入的论文缓存展开公式宏；固定版本源码及相关定义已留存，但当前稿的公式含义仍需对照来源核查。</p>{% elif research and research.unpinned_macro_history %}<p class="problem-notice">阅读稿曾依据论文缓存展开公式宏，相关修订未记录固定版本源码包证据；公式含义仍需对照来源核查。</p>{% endif %}
   {% if internal and review_links and request.app.state.lookup_editorial is defined %}<p><a href="/internal/editorial/{{ item.problemUid | urlencode }}">对照原文并参与审校</a></p>{% endif %}
-  <div class="problem-prose" data-problem-math data-problem-statement-source>{{ editorial.markdown if editorial and not editorial.source_primary else item.statement }}</div>
+  <div class="problem-prose" data-problem-math data-problem-statement-source>{{ catalogInfo.revision.markdown if revised else editorial.markdown if editorial and not editorial.source_primary else item.statement }}</div>
   <p class="problem-math-warning" data-math-warning hidden>部分公式或定界符需要检查，已保留源码，请查阅原始资料。</p>
   {% if editorial %}<details class="problem-source"><summary>{{ '查看受损机器稿源码' if editorial.source_primary else '查看阅读稿源码' }}</summary><pre>{{ editorial.markdown }}</pre></details>{% endif %}
   <details class="problem-source"><summary>{{ '查看原始陈述' if editorial else '查看陈述源码' }}</summary><pre>{{ item.statement }}</pre></details>

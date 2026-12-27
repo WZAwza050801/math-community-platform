@@ -1,0 +1,52 @@
+.lib-tabs, .lib-tools, .lib-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-block: 14px;
+  grid-column: 1 / -1;
+}
+.lib-tabs a, .lib-tools a { color: var(--accent); text-decoration: none; font-size: 14px; }
+.lib-tabs a { padding: 6px 10px; border-radius: 5px; background: var(--soft); }
+.lib-tabs a[aria-current], .lib-search button, .op .lib-search button, .op .lib-tools button[aria-pressed=true] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--panel);
+}
+.lib-search input, .lib-search button {
+  min-height: 39px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  font: inherit;
+  padding: 7px 12px;
+}
+.lib-search input { min-width: 0; flex: 1; color: var(--ink); background: var(--panel); }
+.lib-search button { cursor: pointer; }
+.lib-search button:hover { opacity: .88; }
+.lib-start { overflow-wrap: anywhere; }
+.lib-daily, .lib-note {
+  background: var(--soft);
+  border-inline-start: 3px solid var(--accent);
+  padding: 14px 18px;
+  margin-block: 16px;
+  line-height: 1.7;
+}
+.lib-daily h3 { margin: 8px 0; font-size: 21px; }
+.lib-daily p { margin: 0; font-size: 14px; }
+.lib-note { font-size: 14px; }
+.lib-note a { margin-inline-start: 8px; }
+.lib-tools[hidden], .lib-tools select[hidden] { display: none; }
+.lib-tools { position: sticky; top: 56px; z-index: 3; border: 1px solid var(--line); padding: 9px 14px; border-radius: 6px; background: var(--panel); }
+.lib-tools select { min-width: 0; max-width: 100%; flex: 1 1 150px; }
+.lib-tools a { margin-inline-start: auto; }
+.op .problem-prose.lib-large, .op .lib-large .problem-paragraph { font-size: 20px; line-height: 1.95; }
+.op .lib-large .problem-prose-heading { font-size: 23px; }
+.op .problem-prose-heading, .op #problem-statement { scroll-margin-top: 190px; }
+.op .lib-E { color: var(--ink); border: 1px solid #c27157; }
+.op .op-row .op-badge { overflow-wrap: anywhere; max-width: 100%; }
+@media (max-width: 600px) {
+  .lib-tabs, .lib-search { gap: 6px; }
+  .lib-tabs a { font-size: 13px; padding: 6px 8px; }
+  .lib-tools select { flex-basis: 100%; }
+  .lib-daily { padding: 12px; }
+}

@@ -376,8 +376,10 @@ def install(app):
     def workbench(request: Request):
         with _db(request) as conn:
             _actor(conn, request, 'staff')
+            from site_app.campus_library import station
+            overview = station(conn, getattr(request.app.state, 'campus_library', None))
             today = traffic_report(conn)['rows'][0]
-        return _html(request, 'trial_workbench.html', {'today': today})
+        return _html(request, 'trial_workbench.html', {'today': today, 'overview': overview})
 
     @app.get('/staff/traffic')
     def traffic(request: Request, days: int = 7, offset: int = 0):

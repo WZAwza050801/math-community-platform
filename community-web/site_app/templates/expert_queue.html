@@ -25,6 +25,7 @@
   <section class="er-card er-main">
     <nav class="er-row er-tabs">
       <a href="{{ root }}">全部题目</a>
+      <a href="{{ root }}?revised=1" {% if filters.revised=='1' %}aria-current="page"{% endif %}>初审修订待核 {{ active_revisions|length }}</a>
       {% if editor %}<a href="{{ root }}?state=open">可认领</a><a href="{{ root }}?mine=1">我负责的</a>
       <a href="{{ root }}?mine=review">等我复核</a>{% endif %}
       {% if publisher %}<a href="{{ root }}?state=ready">待我批准</a>{% endif %}
@@ -38,6 +39,7 @@
       <select name="issue" aria-label="待核项"><option value="">全部待核项</option>
         {% for name,count in issues %}<option {% if filters.issue==name %}selected{% endif %}>{{ name }}</option>{% endfor %}
       </select>
+      {% if filters.revised=='1' %}<input type="hidden" name="revised" value="1">{% endif %}
       {% if filters.mine %}<input type="hidden" name="mine" value="{{ filters.mine }}">{% endif %}
       {% if filters.active=='1' %}<input type="hidden" name="active" value="1">{% endif %}
       <button>筛选</button>
@@ -50,7 +52,7 @@
       <a href="{{ root }}/{{ row.uid }}" class="er-item">
         <i class="er-grade er-{{ row.grade }}">{{ row.grade }}</i>
         <div><small>{{ row.uid }}　{{ kinds[row.kind] }}　{{ row.msc|join(' · ') }}</small>
-          <strong>{{ row.title }}</strong><small>{{ row.pending|join(' · ') or '待人工核对' }}</small></div>
+          <strong>{{ row.title }}</strong>{% if row.uid in active_revisions %}<small>原稿 {{ revisions[row.uid].severity }} · {{ revisions[row.uid].issues }} 项修订待核</small>{% endif %}<small>{{ row.pending|join(' · ') or '待人工核对' }}</small></div>
         <div><span class="er-badge er-{{ task.state }}">{{ states[task.state] }}</span>
           <small>{{ '@'+task.handle if task.handle else '未分配' }}{% if task.state in ['review','ready'] %} · {{ task.votes }}/2{% endif %}</small></div>
       </a>

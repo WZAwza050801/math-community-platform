@@ -494,10 +494,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             now = _content_now()
             notices = public_notices(conn, now)
             features = public_features(conn, now) if _forum_ok(request) else []
-            stats = public_statistics(conn, _forum_ok(request), include_research=may_read_candidates(conn, request))
+            visible = may_read_candidates(conn, request)
+            stats = public_statistics(conn, _forum_ok(request), include_research=visible)
+            library = getattr(request.app.state, 'campus_library', None)
+            reading = library.highlights(conn) if library and visible else None
         selected = request.query_params.get('featured', '0')
         index = int(selected) % len(features) if features and re.fullmatch(r'[0-9]{1,6}', selected) else 0
-        return _page(request, "home.html", {"home": home, 'notices': notices, 'features': features, 'featureIndex': index, 'siteStats': stats})
+        return _page(request, "home.html", {"home": home, 'notices': notices, 'features': features, 'featureIndex': index, 'siteStats': stats, 'reading': reading})
 
     @app.get("/help", response_class=HTMLResponse)
     def page_help(request: Request):
@@ -834,7 +837,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 if not may_read_candidates(conn, request):
                     raise ApiError(404, 'not_found', '问题档案暂不可访问。')
                 from site_app.trial_catalog import search as search_catalog
+                conn.execute('BEGIN')
                 catalog = search_catalog(conn, q=q, paper=paper, direction=direction,
+                                         library=getattr(request.app.state, 'campus_library', None),
+                                         group=request.query_params.get('group', ''),
                                          year_from=year_from, year_to=year_to, offset=offset,
                                          field=field, subfield=subfield, status=status, size=size)
                 return _page(request, 'problems.html', {'catalog': catalog})
@@ -854,6 +860,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 from site_app.campus_graph import available
                 catalog_info = reading_info(conn, item['problemUid'], item['trialEdition']['version'])
                 has_graph = available(conn, request, item['problemUid'])
+                library = getattr(request.app.state, 'campus_library', None)
+                if library and uid in library.active(conn):
+                    catalog_info['revision'] = library.index[uid]
         if item["aliasUsed"]:
             suffix = f"?{urlencode(origin_floor)}" if origin_floor else ""
             return RedirectResponse(f"/problems/{item['problemUid']}{suffix}", status_code=302)
@@ -876,6 +885,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             with _conn(request) as conn:
                 conn.execute('BEGIN IMMEDIATE')
                 context = page_context(conn, _origin(request), request.query_params,
+                                       library=getattr(request.app.state, 'campus_library', None),
                                        include_research=may_read_candidates(conn, request),
                                        communities=community_index(conn))
             response = _page(request, 'campus_search.html', context)

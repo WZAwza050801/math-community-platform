@@ -34,9 +34,11 @@ def _context(user):
 
 def _overview(db, request, user):
     index = request.app.state.expert_index
+    library = request.app.state.campus_library
+    active = library.active(db)
     params = request.query_params
     q = params.get('q','').strip()[:120]
-    filters = {k:params.get(k,'') for k in ('grade','kind','state','mine','issue','active')}
+    filters = {k:params.get(k,'') for k in ('grade','kind','state','mine','issue','active','revised')}
     mine = user['forum_user_id']
     counts = Counter()
     issues = Counter()
@@ -53,6 +55,8 @@ def _overview(db, request, user):
         if state != 'released':
             issues.update(item['pending'])
             counts[item['grade']] += 1
+        if filters['revised']=='1' and task['uid'] not in active:
+            continue
         if filters['active']=='1' and state=='released':
             continue
         if filters['state'] and filters['state']!=state:
@@ -79,7 +83,7 @@ def _overview(db, request, user):
         query.update(values)
         return ROOT+'?'+urlencode({k:v for k,v in query.items() if v})
 
-    return dict(rows=queue[(page-1)*SIZE:page*SIZE],total=len(queue),size=len(index),q=q,
+    return dict(revisions=library.revisions, active_revisions=active, rows=queue[(page-1)*SIZE:page*SIZE],total=len(queue),size=len(index),q=q,
                 filters=filters,counts=counts,issues=issues.most_common(),pending=sum(issues.values()),
                 page=page,pages=pages,href=href)
 
@@ -128,6 +132,8 @@ def _detail(db,request,user,uid,left,right):
 
 
 def install(app):
+    from site_app.campus_library import Library
+    app.state.campus_library = Library(app.state.expert_index)
     @app.get(ROOT,include_in_schema=False)
     def dashboard(request: Request):
         with _db(request) as db:

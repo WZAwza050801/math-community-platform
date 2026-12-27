@@ -1,5 +1,6 @@
 """Search the member trial's released editions and their linked paper metadata."""
 from urllib.parse import urlencode
+import json
 import re
 
 from site_app.db import normalize_query
@@ -47,7 +48,10 @@ def _verified_topics(conn):
 
 
 def search(conn, *, q='', paper='', direction='', year_from='', year_to='', offset=0,
-           field='', subfield='', status='', size=30):
+           field='', subfield='', status='', size=30, library=None, group=''):
+    from site_app.campus_library import LABELS
+    if group not in LABELS or (group and not library):
+        raise ApiError(422, 'invalid_field', '题目分组无效。')
     if size not in PAGE_SIZES or status not in ('', 'pending', 'reviewed', 'discussed'):
         raise ApiError(422, 'invalid_field', '请核对筛选状态和每页题数。')
     q, paper, direction = (value.strip() for value in (q, paper, direction))
@@ -83,12 +87,24 @@ def search(conn, *, q='', paper='', direction='', year_from='', year_to='', offs
         args.extend(topic_uids)
     if selected_field:
         conditions.append('(' + ' OR '.join(field_conditions or ['0']) + ')')
+    active = library.active(conn) if library else set()
+    drafts = list(library.matching(conn, q)) if library else []
+    if group in ('added', 'candidate'):
+        conditions.append('0')
+    if group in ('base','revision'):
+        selected = sorted(active) if group=='revision' else [
+            uid for uid, row in library.index.items() if row['kind']=='existing']
+        conditions.append('r.uid IN (SELECT value FROM json_each(?))')
+        args.append(json.dumps(selected))
     if q:
         term = '%' + _escape_like(normalize_query(q)) + '%'
         conditions.append("""(r.uid LIKE ? ESCAPE '\\' OR EXISTS(
             SELECT 1 FROM search_doc d WHERE d.doc_key='problem:'||r.uid
             AND (d.normalized_title LIKE ? ESCAPE '\\' OR d.body LIKE ? ESCAPE '\\')))""")
         args.extend(('%' + _escape_like(q) + '%', term, term))
+        if library:
+            conditions[-1] = '(' + conditions[-1] + ' OR r.uid IN (SELECT value FROM json_each(?)))'
+            args.append(json.dumps([r['uid'] for r in drafts if r['kind']=='existing']))
     paper_conditions, paper_args = ['p.uid=r.uid'], []
     if paper:
         term = '%' + _escape_like(paper) + '%'
@@ -114,6 +130,23 @@ def search(conn, *, q='', paper='', direction='', year_from='', year_to='', offs
         args.extend((literal + '%', term, term, term, term))
     where = ' WHERE ' + ' AND '.join(conditions) if conditions else ''
     total = conn.execute('SELECT count(*) FROM trial_releases r' + where, args).fetchone()[0]
+    # Only catalogued releases have verified paper/year metadata and discussion counts.
+    extra = []
+    if library and not paper_args and status in ('', 'pending') and group not in ('base','revision'):
+        for draft in drafts:
+            if draft['kind']=='existing' or (group and group!=draft['kind']):
+                continue
+            codes = [code.lower() for code in draft['msc']]
+            if selected_field and field_codes.isdisjoint(codes):
+                continue
+            if direction and not any(code.startswith(direction.lower()) or
+                                     direction.casefold() in MSC_LABELS.get(code.upper(),'').casefold()
+                                     for code in codes):
+                continue
+            extra.append(draft)
+    extra.sort(key=lambda row:row['uid'])
+    start = max(0, offset-total)
+    total += len(extra)
     rows = conn.execute(f"""SELECT r.uid AS problemUid,e.title,r.review,
         match.title AS paper_title,match.arxiv,match.year,
         date(ev.created_at,'+8 hours') AS released,
@@ -127,6 +160,8 @@ def search(conn, *, q='', paper='', direction='', year_from='', year_to='', offs
     items = {row['problemUid']: dict(row) for row in rows}
     for uid, item in items.items():
         item['topics'] = list(topics.get(uid, {}).values())
+        if uid in active:
+            item.update(draft=library.index[uid],title=library.index[uid]['title'])
     direction_uids = [uid for uid, item in items.items() if field_codes or item['topics']]
     if direction_uids:
         uid_params = ','.join('?' for _ in direction_uids)
@@ -140,9 +175,14 @@ def search(conn, *, q='', paper='', direction='', year_from='', year_to='', offs
             if match['code'] in field_codes:
                 label = MSC_LABELS.get(code) or match['name_zh'] or match['name_en']
                 item.setdefault('field_matches', []).append({'code': code, 'label': label})
+    for draft in extra[start:start+size-len(items)]:
+        items[draft['uid']] = dict(problemUid=draft['uid'], title=draft['title'], draft=draft,
+                                   released=draft['checked'], discussions=None)
     filters = dict(q=q, paper=paper, direction=direction, year_from=year_from,
                    year_to=year_to, field=field, subfield=subfield)
     params = {key: value for key, value in filters.items() if value not in ('', None)}
+    if group:
+        params['group'] = group
     if size != 30:
         params['size'] = size
 
@@ -156,7 +196,9 @@ def search(conn, *, q='', paper='', direction='', year_from='', year_to='', offs
 
     tabs = [(label, href(tab=key), status == key) for key, label in
             (('', '全部'), ('pending', '待核对'), ('reviewed', '人工已审'), ('discussed', '有讨论'))]
-    return {'items': list(items.values()), 'total': total, 'filters': filters, 'fields': RESEARCH_FIELDS,
+    groups = [(label,'/problems?'+urlencode({'group':key}) if key else '/problems',key==group)
+              for key,label in LABELS.items()] if library else []
+    return {'items': list(items.values()), 'total': total, 'groups':groups, 'group':group, 'filters': filters, 'fields': RESEARCH_FIELDS,
             'tabs': tabs, 'status': status, 'size': size, 'sizes': PAGE_SIZES,
             'pages': [(i // size + 1, href(i), i <= offset < i + size) for i in range(0, total, size)],
             'previous': href(max(0, offset-size)) if offset else None,

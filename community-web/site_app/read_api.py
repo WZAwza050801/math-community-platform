@@ -562,6 +562,7 @@ def search(
     sort: str = 'relevance',
     period: str = 'all',
     page_links: dict | None = None,
+    library=None,
 ) -> dict:
     if scope not in {"all", "problem", "news", "discussion", "community"}:
         raise ApiError(422, "invalid_field", "搜索范围无效。", {"scope": "选择问题、讨论、新闻或全部。"})
@@ -661,7 +662,8 @@ def search(
     matched = [row for row in matched if current_public_match(row)]
     if page_links is not None:
         from site_app.campus_search import order_results
-        matched, metadata = order_results(conn, matched, openings, normalized, sort, period)
+        members = library if include_research and scope in ('all','problem') and not (community or kind) else None
+        matched, metadata = order_results(conn, matched, openings, normalized, sort, period, members)
     else:
         matched.sort(key=lambda row: row["entity_id"])
         matched.sort(key=lambda row: row["published_at"], reverse=True)
@@ -681,6 +683,13 @@ def search(
     for key in chosen:
         row = by_key.get(key)
         if row is None:
+            continue
+        if page_links is not None and 'reading' in metadata[key]:
+            draft = metadata[key]['reading']
+            items.append(dict(kind='problem', id=draft['uid'], title=draft['title'],
+                              publicUrl=origin+metadata[key]['route']+draft['uid'],
+                              snippet=draft['markdown'], caption=metadata[key]['caption'],
+                              date=draft['checked'], reading=True))
             continue
         item = _search_hit(conn, origin, row)
         if item is not None:

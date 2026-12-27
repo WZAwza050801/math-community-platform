@@ -20,15 +20,35 @@ def _snippet(text):
     return text[:150] + '…' if len(text) > 150 else text
 
 
-def order_results(conn, matches, openings, normalized, sort, period):
+def order_results(conn, matches, openings, normalized, sort, period, library=None):
     """Filter before pagination. The generic index date is a placeholder for trial problems."""
     now = datetime.now(UTC)
     cutoff = now - timedelta(days=7 if period == 'week' else 30) if period != 'all' else None
     rows = []
     metadata = {}
+    revised = library.active(conn) if library else set()
+    if library:
+        from site_app.campus_audit_reading import GRADES
+        originals = {r['entity_id'] for r in matches if r['kind']=='problem'}
+        for draft in library.matching(conn, normalized):
+            uid = draft['uid']
+            if uid in originals and uid not in revised:
+                continue
+            date = datetime.fromisoformat(draft['checked']).replace(tzinfo=NEWS_TIMEZONE)
+            if cutoff and not cutoff <= date <= now:
+                continue
+            rank = 0 if normalized in (uid,uid.removeprefix('op-2026-')) else (
+                1 if normalized==draft['title'].casefold() else 2 if normalized in draft['title'].casefold() else 3)
+            key = 'reading:'+uid
+            rows.append((rank if sort=='relevance' else 0, -date.timestamp(), key, {'doc_key':key}))
+            label = '外部候选' if draft['kind']=='candidate' else '修订试读' if uid in revised else '审校试读'
+            metadata[key] = dict(reading=draft,caption=label+' · '+GRADES[draft['grade']],
+                                 route='/problems/' if uid in revised else '/audit-problems/')
     for row in matches:
         key, entity = row['doc_key'], row['entity_id']
         if row['kind'] == 'problem':
+            if 'reading:'+entity in metadata:
+                continue
             edition = current(conn, entity)
             if not edition:
                 continue
@@ -59,7 +79,7 @@ def order_results(conn, matches, openings, normalized, sort, period):
     return [entry[-1] for entry in sorted(rows)], metadata
 
 
-def page_context(conn, origin, params, *, include_research, communities):
+def page_context(conn, origin, params, *, include_research, communities, library=None):
     query = params.get('q', '').strip()
     scope, sort = params.get('scope', 'all'), params.get('sort', 'relevance')
     period, size = params.get('period', 'all'), params.get('size', '10')
@@ -78,7 +98,7 @@ def page_context(conn, origin, params, *, include_research, communities):
         try:
             result = search(conn, origin, q=query, scope=scope, cursor=params.get('cursor'), limit=int(size),
                             community=community, kind=kind, include_research=include_research,
-                            sort=sort, period=period, page_links=links)
+                            sort=sort, period=period, page_links=links, library=library)
         except ApiError as exc:
             if exc.code == 'snapshot_expired':
                 expired = True

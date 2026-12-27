@@ -15,7 +15,7 @@
 <header class="er-head">
   <div><h1>{{ record.title }}</h1><p>{{ kinds[record.kind] }}　{{ record.uid }}　{{ record.msc|join(' · ') }}</p></div>
   <div class="er-row"><a href="/audit-problems/{{ record.uid }}">试读原稿 ↗</a>
-  {% if edition %}<a href="/problems/{{ record.uid }}">主库第 {{ base }} 版 ↗</a>{% endif %}</div>
+  {% if edition %}<a href="/problems/{{ record.uid }}?edition=original">主库第 {{ base }} 版 ↗</a>{% endif %}</div>
 </header>
 {% if error %}
 <section class="er-card er-alert" role="alert"><b>操作未完成 · {{ error.message }}</b>
