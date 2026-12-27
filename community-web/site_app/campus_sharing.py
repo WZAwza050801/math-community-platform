@@ -155,6 +155,12 @@ def manage(conn, user, item, data):
     if not item.get('owner'):
         forbidden()
     rid, actor, action = item['ref'], user['forum_user_id'], data.get('action')
+    if action in ('issue', 'revoke') and 'previous' in data:
+        # Do not discard applications that arrived after the owner reviewed the list.
+        panel = invitation_panel(conn, rid, '')
+        handles = ','.join(p['handle'] for p in panel.get('pending', ()))
+        if data['previous'] != panel.get('code', '') or data.get('reviewed', '') != handles:
+            changed()
     if action == 'issue':
         conn.execute('DELETE FROM space_share_invites WHERE room=?', (rid,))
         conn.execute('INSERT INTO space_share_invites VALUES(?,?,?)', (rid, token_hex(16), int(time())+86400))
@@ -183,7 +189,7 @@ def manage(conn, user, item, data):
 
 
 def scan(conn, user, code):
-    row = conn.execute("""SELECT r.id,r.title,r.uid,r.owner,u.handle FROM space_share_invites i
+    row = conn.execute("""SELECT r.id,r.title,r.uid,r.owner,u.handle,i.expires FROM space_share_invites i
                            JOIN research_rooms r ON r.id=i.room JOIN users u ON u.forum_user_id=r.owner
                            WHERE i.code=? AND i.expires>? AND u.closed=0""", (code, time())).fetchone()
     actor = user['forum_user_id']
@@ -195,7 +201,8 @@ def scan(conn, user, code):
     pending = conn.execute('SELECT 1 FROM space_join_requests WHERE code=? AND actor=?',
                            (code, actor)).fetchone()
     return dict(group=row, friendship=edge['id'] if edge and edge['accepted'] else None,
-                status=status, pending=pending, csrf=user['csrf'])
+                status=status, pending=pending, csrf=user['csrf'],
+                expiry=local_time(datetime.fromtimestamp(row['expires'], UTC).isoformat()))
 
 
 def apply(conn, user, code, data):
@@ -230,7 +237,13 @@ def install(app):
     def invitation(request: Request, code: str):
         with _db(request) as conn:
             conn.execute('BEGIN')
-            context = scan(conn, member(conn, request), code)
+            user = member(conn, request)
+            try:
+                context = scan(conn, user, code)
+            except ApiError as exc:
+                if exc.status != 404:
+                    raise
+                return render(request, {}, 404, template='campus_join.html')
         return render(request, context, template='campus_join.html')
 
     @app.post(SHARE+'{kind}/{ref}')

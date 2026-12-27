@@ -1,23 +1,51 @@
 {% extends "campus_inbox.html" %}
-{% set private_label = '空间邀请' %}
-{% set english = 'Invitation' %}
+{% set private_label = '扫码加入' %}
+{% set english = 'Join' %}
 {% set private_reopen = '/account/spaces' %}
 {% set anchor = 'join' %}
-{% block description %}研究空间　/　扫码申请{% endblock %}
+{% set state = 'unavailable' if not group else 'joined' if status and status.joined else 'invited' if status else 'friend' if not friendship else 'pending' if pending else 'apply' %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/space-join.css?v=1">
+{% if state in ('pending','friend','apply') %}<script defer src="/static/space-join.js?v=1"></script>{% endif %}
+{% endblock %}
+{% block description %}研究空间　/　以 @{{ viewer.handle }} 的身份访问{% endblock %}
 {% block inbox %}
-<section class="ib-box ib-notices" id="join">
-  {% if status and status.joined %}
-    <h2>{{ group.title }}</h2><a class="ac-btn solid" href="/account/spaces/{{ group.id }}">进入研究空间</a>
-  {% elif status %}
-    <p>创建人已邀请你加入。</p><a class="ac-btn" href="/account/spaces/invitations">查看空间邀请</a>
-  {% elif not friendship %}
-    <p>请先与创建人 @{{ group.handle }} 成为好友，确认后再扫描此码。</p>
-    <a class="ac-btn" href="/account/friends/requests?handle={{ group.handle|urlencode }}#add-friend">添加好友</a>
+<section id="join" class="ib-box" aria-live="polite" data-join-state="{{ state }}">
+  {% if state == 'unavailable' %}
+    <h2>邀请已失效或无法访问</h2>
+    <p>请联系空间创建人，确认邀请仍然有效，或请对方发送新的二维码。</p>
+    <a class="ac-btn solid" href="/account/spaces">查看我的研究空间</a>
+  {% elif state == 'friend' %}
+    <h2>请先添加创建人为好友</h2>
+    <p>与 @{{ group.handle }} 成为好友后，重新打开邀请链接或扫描原二维码即可申请加入。</p>
+    <a class="ac-btn solid" href="/account/friends/requests?handle={{ group.handle|urlencode }}#add-friend">添加好友</a>
+  {% elif state == 'invited' %}
+    <h2>你已收到空间邀请</h2>
+    <p>创建人已直接邀请你加入。在空间邀请中确认即可，无需重复申请。</p>
+    <a class="ac-btn solid" href="/account/spaces/invitations">查看空间邀请</a>
   {% else %}
-    <h2>{{ group.title }}</h2>
-    <p>创建人 @{{ group.handle }}　·　申请通过后可查看空间历史、共享笔记和数学白板。</p>
-    {% if pending %}<strong>已提交申请，等待创建人审核。结果将发送至通知中心。</strong>
-    {% else %}<form method="post">{{ token() }}<button class="ac-btn solid" name="action" value="apply">申请加入</button></form>{% endif %}
+    <div class="sj-group">
+      <span class="ib-face" aria-hidden="true">{{ group.title[:1] }}</span>
+      <div><h2>{{ group.title }}</h2><p>创建人　@{{ group.handle }}</p></div>
+    </div>
+    <ol class="sj-steps" aria-label="加入进度">
+      {% for step in ['申请加入','创建人审核','进入空间'] %}
+      {% set active = loop.index == (3 if state == 'joined' else 2 if state == 'pending' else 1) %}
+      <li{% if active %} aria-current="step"{% endif %}><span>{{ loop.index }}</span>{{ step }}</li>
+      {% endfor %}
+    </ol>
+    {% if state == 'joined' %}
+      <p>你已是空间成员，可以查看讨论与进展、共享笔记和数学白板。</p>
+      <a class="ac-btn solid" href="/account/spaces/{{ group.id }}">进入研究空间</a>
+    {% elif state == 'pending' %}
+      <div><strong>已提交申请，等待创建人审核</strong><p>审核结果会发送到通知中心。你可以关闭此页，稍后查看。</p></div>
+      <a class="ac-btn solid" href="/account/notifications">查看通知</a>
+    {% else %}
+      <p>申请通过后，你可以查看空间内的历史讨论、共享笔记和数学白板。</p>
+      <form method="post">{{ token() }}<button class="ac-btn solid" name="action" value="apply">申请加入</button></form>
+    {% endif %}
   {% endif %}
+  {% if state in ('friend','apply','pending') %}<p class="sj-expiry">邀请于 {{ expiry }} 失效。{% if state == 'pending' %}若二维码被撤销或更换，请重新申请。{% endif %}</p>{% endif %}
+  {% if state != 'unavailable' %}<a href="/account/spaces">返回研究空间 →</a>{% endif %}
 </section>
 {% endblock %}
