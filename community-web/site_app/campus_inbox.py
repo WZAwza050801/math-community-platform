@@ -41,6 +41,8 @@ def problem_notice(conn, request, row):
     if event == 'room':
         return dict(pageHref='/account/spaces', pageLabel='查看研究邀请')
     if event == 'friend':
+        if rest.startswith('request:') or row['body'] == '你收到了一条好友申请。':
+            return dict(pageHref='/account/friends/requests', pageLabel='处理好友申请')
         return dict(pageHref='/account/friends', pageLabel='查看我的好友')
     if event not in ('trial-correction', 'trial-release') or not may_read_candidates(conn, request):
         return {}

@@ -1,52 +1,150 @@
 {% extends "campus_inbox.html" %}
-{% set private_label = '我的好友' %}
-{% set english = 'Friends' %}
-{% set private_reopen = '/account/friends' %}
-{% block head %}{{ super() }}<link rel="stylesheet" href="/static/campus-social.css?v=1">{% endblock %}
-{% block description %}{{ contacts|length }} 位好友 · 双方确认后添加。备注和分组仅自己可见。{% endblock %}
-{% block action %}<a class="ac-btn" href="/account/messages">站内信</a>{% endblock %}
-{% macro fields(r) %}{{ token() }}<input type="hidden" name="handle" value="{{ r.handle }}">{% endmacro %}
+{% set root = '/account/friends' %}
+{% set inbox = root ~ '/requests' %}
+{% set private_label = '好友申请' if applying else '好友列表' %}
+{% set english = 'Requests' if applying else 'Friends' %}
+{% set private_reopen = inbox if applying else root %}
+{% set anchor = 'add-friend' %}
+{% block head %}{{ super() }}<link rel="stylesheet" href="/static/campus-friends.css?v=1">{% endblock %}
+{% block description %}
+{% if applying %}收到 {{ received }} 条待处理申请，已发出 {{ sent }} 条。{% else %}{{ total }} 位好友 · 备注和分组仅自己可见。{% endif %}
+{% endblock %}
+{% block action %}
+{% if applying %}<a class="ac-btn" href="{{ root }}">好友列表</a>
+{% else %}<a class="ac-btn solid" href="{{ inbox }}#add-friend">添加好友</a>{% endif %}
+{% endblock %}
+
+{% macro fields(r) %}
+  {{ token() }}<input type="hidden" name="handle" value="{{ r.handle }}">
+{% endmacro %}
 {% macro person(r) %}
-<a class="sc-person" href="/users/{{ r.handle|urlencode }}"><span class="ib-face">{{ (r.alias or r.nickname)[:1] }}</span>
-<span><strong>{{ r.alias or r.nickname }}</strong><small>@{{ r.handle }}{% if r.circle %} · {{ r.circle }}{% endif %}</small></span></a>
+<a class="fr-person" data-peer-name href="/users/{{ r.handle | urlencode }}">
+  <span class="ib-face" aria-hidden="true">{{ (r.alias or r.nickname)[:1] }}</span>
+  <span><strong>{{ r.alias or r.nickname }}</strong>
+    <small>{% if r.alias %}{{ r.nickname }} · {% endif %}@{{ r.handle }}</small>
+    {% if r.circle %}<small class="fr-group">{{ r.circle }}</small>{% endif %}
+  </span>
+</a>
+{% endmacro %}
+{% macro pending(r) %}
+<li class="fr-row{% if r.handle == focus %} fr-focus{% endif %}" data-request="{{ r.handle }}">
+  {{ person(r) }}
+  <span class="fr-when">{{ r.when }}</span>
+  <form method="post" action="{{ root }}" class="fr-actions" aria-label="处理与 {{ r.nickname }} 的申请">
+    {{ fields(r) }}
+    {% if r.sent %}
+    <small>等待对方确认</small>
+    <button class="ac-btn" name="action" value="cancel">撤回</button>
+    {% else %}
+    <button class="ac-btn" name="action" value="decline">婉拒</button>
+    <button class="ac-btn solid" name="action" value="accept">同意申请</button>
+    {% endif %}
+  </form>
+</li>
 {% endmacro %}
 {% block inbox %}
-<section class="ib-box sc-card">
-  <h2>添加好友</h2>
-  <form method="post" action="/account/friends" class="sc-row">{{ token() }}
-    <input required name="handle" value="{{ handle }}" aria-label="用户名" placeholder="输入站内用户名" maxlength="33">
-    <button name="action" value="request" class="ac-btn solid">发送申请</button>
-  </form>
-</section>
-{% if requests %}
-<section class="ib-box sc-card">
-  <h2>好友申请</h2>
-  {% for r in requests %}
-  <form class="sc-item" method="post" action="/account/friends">{{ fields(r) }}{{ person(r) }}
-    {% if r.sent %}<span>等待对方确认</span><button class="ac-btn" name="action" value="cancel">撤回</button>
-    {% else %}<button class="ac-btn solid" name="action" value="accept">同意申请</button>
-    <button class="ac-btn" name="action" value="decline">婉拒</button>{% endif %}
-  </form>
-  {% endfor %}
-</section>
-{% endif %}
-<section class="ib-box sc-card">
-  <div class="sc-row"><h2>好友列表</h2>
-    {% if circles %}<a href="/account/friends">全部</a>{% for name in circles %}<a class="sc-tag" href="?circle={{ name|urlencode }}">{{ name }}</a>{% endfor %}{% endif %}
-  </div>
-  {% for r in contacts if not circle or r.circle == circle %}
-  <div class="sc-item">{{ person(r) }}
-    <form method="post" action="/account/messages/start"><input type="hidden" name="msgCsrf" value="{{ csrf }}"><input type="hidden" name="handle" value="{{ r.handle }}"><button class="ac-btn">发私信</button></form>
-    <details><summary>管理</summary>
-      <form class="sc-row" method="post" action="/account/friends">{{ fields(r) }}
-        <label>备注<input name="alias" value="{{ r.alias }}" maxlength="40"></label>
-        <label>分组<input name="circle" value="{{ r.circle }}" maxlength="24"></label>
-        <button class="ac-btn" name="action" value="label">保存</button>
+<div class="ib-notices fr{% if applying %} fr-requests{% endif %}">
+  {% if applying %}
+  <section class="ib-box fr-main" aria-label="申请记录">
+    <nav class="ib-tabs" aria-label="申请方向">
+      <a href="{{ inbox }}" {% if scope == 'received' %}aria-current="page"{% endif %}>收到的申请 {{ received }}</a>
+      <a href="{{ inbox }}?scope=sent" {% if scope == 'sent' %}aria-current="page"{% endif %}>已发出的申请 {{ sent }}</a>
+    </nav>
+    <ul>
+      {% for r in requests %}{{ pending(r) }}
+      {% else %}<li class="ib-empty">{% if scope == 'sent' %}没有等待对方确认的申请。{% else %}暂无待处理的好友申请。{% endif %}</li>{% endfor %}
+    </ul>
+    {% if pages > 1 %}
+    <nav class="fr-pager" aria-label="申请分页">
+      {% if page > 1 %}<a href="?scope={{ scope }}&amp;page={{ page - 1 }}">上一页</a>{% endif %}
+      <small>第 {{ page }} / {{ pages }} 页</small>
+      {% if page < pages %}<a href="?scope={{ scope }}&amp;page={{ page + 1 }}">下一页</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+  <section id="add-friend" class="ib-box">
+    <h2>添加好友</h2>
+    <form method="post" action="{{ root }}">
+      {{ token() }}
+      {% if requestError %}<p class="fr-error" role="alert" id="friend-error">{{ requestError }}</p>{% endif %}
+      <input required name="handle"{% if requestError %} aria-invalid="true" aria-describedby="friend-error"{% endif %} value="{{ handle }}" aria-label="站内用户名" placeholder="输入站内用户名" maxlength="33" autocomplete="off" autocapitalize="none">
+      <button name="action" value="request" class="ac-btn solid">发送申请</button>
+    </form>
+    <p>对方同意后即可成为好友。最多同时发出 30 条待确认申请。</p>
+    <a class="ib-more" href="/account/following/list">从关注列表查看主页 →</a>
+  </section>
+  {% else %}
+  <section class="ib-box fr-main" aria-label="我的好友">
+    <nav class="ib-tabs" aria-label="好友与申请">
+      <a href="{{ root }}" aria-current="page">我的好友 {{ total }}</a>
+      <a href="{{ inbox }}">好友申请{% if received %} <span class="ib-count">{{ received }}</span>{% endif %}</a>
+      <a href="{{ inbox }}?scope=sent">已发出 {{ sent }}</a>
+    </nav>
+    {% if total %}
+    <div class="fr-filters">
+      <label data-search-label hidden><span class="ac-sr">查找好友</span>
+        <input type="search" data-search autocomplete="off" placeholder="查找昵称、用户名或备注">
+      </label>
+      {% if circles or circle %}
+      <form method="get" action="{{ root }}">
+        <select aria-label="好友分组" name="circle">
+          <option value="">全部分组</option>
+          {% for name in circles %}<option {% if name == circle %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+        <button class="ac-btn">筛选</button>
       </form>
-      <details><summary>解除好友关系</summary><form method="post" action="/account/friends">{{ fields(r) }}
-        <button class="ac-btn danger" name="action" value="remove">确认解除</button></form></details>
-    </details>
-  </div>
-  {% else %}<p>这里还没有好友。可以从<a href="/account/following/list">关注列表</a>打开个人主页，发送好友申请。</p>{% endfor %}
-</section>
+      {% endif %}
+    </div>
+    {% endif %}
+    <ul>
+      {% for r in contacts %}
+      <li class="fr-row{% if r.handle == focus %} fr-focus{% endif %}" data-peer="{{ r.handle }}">
+        {{ person(r) }}
+        <form method="post" action="/account/messages/start">
+          <input type="hidden" name="msgCsrf" value="{{ csrf }}">
+          <input type="hidden" name="handle" value="{{ r.handle }}">
+          <button class="ac-btn">发私信</button>
+        </form>
+        <details class="fr-manage">
+          <summary>管理</summary>
+          <form method="post" action="{{ root }}">
+            {{ fields(r) }}
+            <label>备注<input name="alias" value="{{ r.alias }}" maxlength="40" placeholder="仅自己可见"></label>
+            <label>分组<input name="circle" value="{{ r.circle }}" maxlength="24" placeholder="输入分组名称"></label>
+            <button class="ac-btn solid" name="action" value="label">保存</button>
+          </form>
+          <details>
+            <summary>解除好友关系</summary>
+            <p>解除后会删除双方的好友备注和分组，撤回尚未接受的研究空间邀请。</p>
+            <form method="post" action="{{ root }}">{{ fields(r) }}
+              <button class="ac-btn danger" name="action" value="remove">确认解除</button>
+            </form>
+          </details>
+        </details>
+      </li>
+      {% else %}
+      <li class="ib-empty">{% if circle %}这个分组暂无好友。<a href="{{ root }}">查看全部</a>
+        {% else %}还没有好友。<a href="{{ inbox }}#add-friend">按用户名添加 →</a>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    <p class="ib-empty" data-no-match hidden role="status">没有找到匹配的好友。</p>
+  </section>
+  <aside>
+    <section class="ib-box fr-preview">
+      <h2>好友申请</h2>
+      {% if requests %}<ul>{% for r in requests %}{{ pending(r) }}{% endfor %}</ul>
+      {% else %}<p>暂无待处理的申请。</p>{% endif %}
+      <a class="ib-more" href="{{ inbox }}">查看全部申请 →</a>
+    </section>
+    <section class="ib-box">
+      <h2>研究交流</h2>
+      <nav class="fr-links" aria-label="研究交流">
+        <a href="/account/messages">站内信 →</a>
+        <a href="/account/spaces">研究空间 →</a>
+        <a href="/account/following/list">关注列表 →</a>
+      </nav>
+    </section>
+  </aside>
+  {% endif %}
+</div>
 {% endblock %}

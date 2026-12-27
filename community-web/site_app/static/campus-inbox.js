@@ -20,7 +20,8 @@
     const rows = [...page.querySelectorAll('[data-peer]')];
     const term = normalize(search.value.trim());
     for (const row of rows) {
-      row.hidden = !normalize(row.textContent + ' @' + row.dataset.peer).includes(term);
+      const identity = row.querySelector('[data-peer-name]') || row;
+      row.hidden = !normalize(identity.textContent + ' @' + row.dataset.peer).includes(term);
     }
     page.querySelector('[data-no-match]').hidden = !term || rows.some(row => !row.hidden);
   }
