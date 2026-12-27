@@ -1,4 +1,7 @@
 """Revision snapshots and per-membership private drafts for campus notebooks."""
+import re
+from difflib import SequenceMatcher
+from os.path import commonprefix
 from secrets import token_hex
 
 from fastapi import Request
@@ -7,8 +10,9 @@ from fastapi.responses import JSONResponse, Response
 from site_app.campus_inbox import local_time
 from site_app.campus_notes import preview
 from site_app.errors import ApiError
+from site_app.textutil import parse_blocks
 from site_app.trial_editions import current
-from site_app.writes import _body, _check_staff_csrf, _db, _html, _now, _run
+from site_app.writes import _body, _check_staff_csrf, _db, _now, _run
 
 
 SCHEMA = """
@@ -87,16 +91,97 @@ def draft_change(conn, request, rid, data):
     return key
 
 
-def versions(conn, room, actor, before=0):
+def versions(conn, room, actor, before=0, *, limit=21):
     rows = conn.execute("""SELECT v.revision,v.created,CASE WHEN u.closed=0 AND NOT EXISTS (
             SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=v.author)
               OR (b.blocker_id=v.author AND b.blocked_id=?)) THEN u.nickname END AS name
         FROM room_note_versions v LEFT JOIN users u ON u.forum_user_id=v.author
-        WHERE v.room=? AND v.revision<? ORDER BY v.revision DESC LIMIT 21""",
-        (actor, actor, room['id'], before or 2**63-1)).fetchall()
+        WHERE v.room=? AND v.revision<? ORDER BY v.revision DESC LIMIT ?""",
+        (actor, actor, room['id'], before or 2**63-1, limit)).fetchall()
     if not rows and room['revision'] and not before:
         rows = [dict(revision=room['revision'],created=None,name=None)]
     return rows
+
+
+def revision_body(conn, room, number):
+    from site_app.campus_spaces import missing
+
+    if number == room['revision']:
+        return room['note']
+    row = conn.execute('SELECT body FROM room_note_versions WHERE room=? AND revision=?',
+                       (room['id'], number)).fetchone()
+    if not row:
+        missing()
+    return row[0]
+
+
+def differences(left, right):
+    """Keep each source intact. Only refine small changed regions character by character."""
+    old, new = [], []
+    removed = added = 0
+
+    def append(tag, a, b):
+        nonlocal removed, added
+        changed = tag != 'equal'
+        if a:
+            old.append((changed, a))
+            if changed:
+                removed += len(a)
+        if b:
+            new.append((changed, b))
+            if changed:
+                added += len(b)
+
+    a, b = left.splitlines(True), right.splitlines(True)
+    for tag, i, j, k, end in SequenceMatcher(None, a, b).get_opcodes():
+        x, y = ''.join(a[i:j]), ''.join(b[k:end])
+        if tag != 'replace':
+            append(tag, x, y)
+        elif max(len(x), len(y)) <= 1024:
+            for kind, p, q, r, s in SequenceMatcher(None, x, y, autojunk=False).get_opcodes():
+                append(kind, x[p:q], y[r:s])
+        else:
+            # Bound the work on long repetitive lines while preserving unchanged ends.
+            prefix = commonprefix((x, y))
+            x, y = x[len(prefix):], y[len(prefix):]
+            suffix = commonprefix((x[::-1], y[::-1]))[::-1]
+            append('equal', prefix, prefix)
+            append(tag, x.removesuffix(suffix), y.removesuffix(suffix))
+            append('equal', suffix, suffix)
+    return dict(old=old, new=new, removed=removed, added=added)
+
+
+def display_diff(left, right):
+    result = differences(left, right)
+    if '$$' not in left or '$$' not in right:
+        return result
+
+    # A literal delimiter in code or prose makes the mapping ambiguous. Keep the source then.
+    def formulas(body):
+        values = [item['text'] for item in parse_blocks(body) if item['type'] == 'formula']
+        return set(values) if body.count('$$') == 2 * len(values) else set()
+
+    shared = formulas(left) & formulas(right)
+    if not shared:
+        return result
+    numbers = {}
+
+    def compact(spans):
+        for changed, part in spans:
+            if changed or '$$' not in part:
+                yield changed, part
+                continue
+            for i, piece in enumerate(re.split(r'(\$\$[^$]+\$\$)', part)):
+                if i % 2 and piece[2:-2].strip() in shared:
+                    value = piece[2:-2].strip()
+                    yield False, numbers.setdefault(value, len(numbers) + 1)
+                elif piece:
+                    yield False, piece
+
+    for side in ('old', 'new'):
+        result[side] = list(compact(result[side]))
+    result['common'] = list(numbers)
+    return result
 
 
 def notebook(request, rid, *, editing=False, conflict=None, message=None):
@@ -128,7 +213,7 @@ def notebook(request, rid, *, editing=False, conflict=None, message=None):
 
 
 def install(app):
-    from site_app.campus_spaces import ROOT, member, missing, room_for
+    from site_app.campus_spaces import ROOT, member, missing, render, room_for
 
     @app.get(ROOT+'/{rid}/note')
     def shared_note(request: Request, rid: str):
@@ -181,16 +266,34 @@ def install(app):
             actor = user['forum_user_id']
             room = room_for(conn, actor, rid)
             selected = version or room['revision']
-            body = room['note']
-            if selected != room['revision']:
-                old = conn.execute('SELECT body FROM room_note_versions WHERE room=? AND revision=?',
-                                   (rid,selected)).fetchone()
-                if not old:
-                    missing()
-                body = old[0]
+            body = revision_body(conn, room, selected)
             rows = versions(conn, room, actor, before)
+            if version and not before and rows and version < rows[min(len(rows), 20)-1]['revision']:
+                rows = versions(conn, room, actor, version + 1)
         context = dict(room=room, selected=selected, snapshots=rows[:20],
-                       cursor=rows[19]['revision'] if len(rows)>20 else None,
-                       historical=preview(body), present=preview(room['note']),
+                       cursor=rows[19]['revision'] if len(rows) > 20 else None,
+                       historical=preview(body), present=preview(room['note']) if selected != room['revision'] else None,
                        local_time=local_time, csrf=user['csrf'])
-        return _html(request, 'space_history.html', context)
+        return render(request, context, template='space_history.html')
+
+    @app.get(ROOT+'/{rid}/compare')
+    def compare(request: Request, rid: str, left: int | None = None, right: int | None = None):
+        with _db(request) as conn:
+            conn.execute('BEGIN')
+            user = member(conn, request)
+            actor = user['forum_user_id']
+            room = room_for(conn, actor, rid)
+            rows = versions(conn, room, actor, limit=-1)
+            options = {row['revision']: row for row in rows}
+            if any(n is not None and n not in options for n in (left, right)):
+                missing()
+            context = dict(room=room, snapshots=rows, csrf=user['csrf'], local_time=local_time)
+            if len(rows) > 1:
+                right = right or room['revision']
+                left = left or next((n for n in options if n < right), room['revision'])
+                a = revision_body(conn, room, left)
+                b = revision_body(conn, room, right)
+                context.update(left=options[left], right=options[right])
+        if len(rows) > 1:
+            context.update(display_diff(a, b))
+        return render(request, context, template='space_compare.html')

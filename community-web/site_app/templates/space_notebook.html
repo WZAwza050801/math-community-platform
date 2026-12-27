@@ -54,6 +54,7 @@
           </a>
           {% else %}<p>保存第一版后可在这里查阅历史。</p>{% endfor %}
         </nav>
+        {% if snapshots|length > 1 %}<a class="ac-btn" href="{{ url }}/compare">版本对比</a>{% endif %}
       </section>
     </aside>
     <section class="ib-box sn-paper">
