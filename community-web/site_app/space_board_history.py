@@ -46,19 +46,30 @@ def mark(row):
     return dict(id=row['mark'], **json.loads(row['shape']))
 
 
-def page(conn, room, at):
+def page(conn, room, at, after=None):
     rid = room['id']
     head = latest(conn, rid)
-    if at:
-        check(conn, rid, at)
-    rows = conn.execute('SELECT * FROM room_board_events WHERE room=? AND seq<=? ORDER BY seq DESC LIMIT 81',
-                        (rid, at or head)).fetchall()
-    events = [dict(seq=r['seq'], mark=mark(r), when=local_time(r['created']) or '历史笔迹')
-              for r in reversed(rows[:80])]
-    base = [mark(r) for r in before(conn, rid, events[0]['seq'])] if len(rows)>80 else []
+    if after is not None:
+        # Legacy boards can have gaps. Continue from the last actual event.
+        if at:
+            raise ApiError(422, 'invalid', '请选择一个回放起点。')
+        if after:
+            check(conn, rid, after)
+        rows = conn.execute('SELECT * FROM room_board_events WHERE room=? AND seq>? ORDER BY seq LIMIT 80',
+                            (rid, after)).fetchall()
+        older = after
+    else:
+        if at:
+            check(conn, rid, at)
+        rows = conn.execute('SELECT * FROM room_board_events WHERE room=? AND seq<=? ORDER BY seq DESC LIMIT 81',
+                            (rid, at or head)).fetchall()
+        older = rows[80]['seq'] if len(rows)>80 else 0
+        rows = reversed(rows[:80])
+    events = [dict(seq=r['seq'], mark=mark(r), when=local_time(r['created']) or '历史笔迹') for r in rows]
+    base = [mark(r) for r in before(conn, rid, events[0]['seq'])] if older and events else []
     pins = [dict(r) for r in conn.execute('SELECT seq,name FROM room_board_pins WHERE room=? ORDER BY seq DESC',
                                           (rid,))]
-    return dict(head=head, base=base, events=events, older=rows[80]['seq'] if len(rows)>80 else 0, pins=pins)
+    return dict(head=head, base=base, events=events, older=older, pins=pins)
 
 
 def edit(conn, room, user, data):

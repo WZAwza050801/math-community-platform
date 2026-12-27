@@ -1,9 +1,10 @@
 {% extends "campus_inbox.html" %}
 {% set url = '/account/spaces/' ~ room.id %}
-{% set private_label = '白板历史与导出' %}
-{% set english = 'History' %}
+{% set private_label = '回放导出' if replay else '白板历史' %}
+{% set english = 'Replay' if replay else 'History' %}
 {% set private_reopen = '/account/spaces' %}
 {% set anchor = 'workspace' %}
+{% set other = url ~ '/board/' ~ ('history' if replay else 'replay') %}
 {% block head %}{{ super() }}
 <link rel="stylesheet" href="/static/campus-spaces.css?v=sync1">
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
@@ -11,52 +12,105 @@
 <link rel="stylesheet" href="/static/space-workroom.css?v=ink1">
 <script defer src="/static/space-drawing.js?v=1"></script>
 <script defer src="/static/vendor/html2canvas/html2canvas.min.js"></script>
-<link rel="stylesheet" href="/static/space-realtime.css?v=2">
+<link rel="stylesheet" href="/static/space-realtime.css?v=3">
 <script defer src="/static/space-realtime.js?v=1"></script>
-<script defer src="/static/space-replay.js?v=1"></script>
+<script defer src="/static/space-replay.js?v=2"></script>
 {% endblock %}
-{% block description %}<a href="{{ url }}">{{ room.title }}</a> · 组内可见{% endblock %}
-{% block action %}<a class="ac-btn" href="{{ url }}">返回空间</a>{% endblock %}
+{% block description %}<a href="{{ url }}">研究空间</a>　/　{{ room.title }}{% endblock %}
+{% block action %}
+<nav aria-label="白板工具" class="rt-row">
+  <a href="{{ url }}/board">数学白板</a>
+  <a class="ac-btn{% if not replay %} solid{% endif %}" href="{{ other }}{% if at %}?at={{ at }}{% endif %}" data-other="{{ other }}">{{ '白板历史' if replay else '回放导出' }}</a>
+</nav>
+{% endblock %}
+
+{% macro picker() %}
+<select aria-label="定位快照" data-pins disabled><option value="">已保存的快照</option></select>
+{% endmacro %}
+{% macro paging() %}
+<div class="rt-row rt-paging">
+  <button type="button" data-earlier hidden>← 更早记录</button>
+  <button type="button" data-next hidden>之后记录 →</button>
+</div>
+{% endmacro %}
+
 {% block inbox %}
-<div id="workspace" class="rt" data-base="{{ url }}">
+<div id="workspace" class="rt" data-base="{{ url }}" data-at="{{ at }}">
   {{ token() }}
-  <nav class="rs-jump" aria-label="空间工具">
-    {% for path,label in [('chat','群聊'),('chat/history','聊天记录'),('document/read','实时文档'),('document','多人协同编辑'),('note','共享笔记'),('board','数学白板'),('board/history','白板历史'),('activity','讨论与进展')] %}
-    <a href="{{ url }}/{{ path }}" {% if path == 'board/history' %}aria-current="page"{% endif %}>{{ label }}</a>
-    {% endfor %}
-    <small role="status" data-sync>正在连接…</small>
-  </nav>
   <p class="ib-error" role="alert" data-error hidden></p>
-  <noscript>使用实时协作与导出功能需要开启浏览器脚本。</noscript>
-  <section class="ib-box rt-history">
-    <div class="rt-row">
-      <strong data-position>载入画布</strong><small data-time></small>
-      <button class="ac-btn rt-end" type="button" data-newest>载入最新</button>
+  <noscript>请开启浏览器脚本以载入已保存的画布。</noscript>
+  <div class="rs-grid rt-history{% if replay %} rt-replay{% endif %}">
+    {% if not replay %}
+    <aside class="ib-box rt-index">
+      <div class="rs-between"><h2>操作记录</h2><small data-step-range></small></div>
+      {{ picker() }}
+      <nav data-steps aria-label="已保存的步骤"></nav>
+      {{ paging() }}
+    </aside>
+    {% endif %}
+    <div class="rs-main">
+      <section class="ib-box rt-stage" aria-label="白板回放">
+        <div class="rs-between">
+          <div class="rt-row">
+            <span class="rs-tag" data-kind>组内可见</span>
+            <strong data-position>正在载入画布…</strong>
+            <small data-time></small>
+          </div>
+          <div class="rt-row rt-zoom" role="group" aria-label="画布大小">
+            <button type="button" aria-label="缩小" data-minus>−</button>
+            <small data-scale>100%</small>
+            <button type="button" aria-label="放大" data-plus>＋</button>
+            <button type="button" data-fit>适应画布</button>
+          </div>
+        </div>
+        <div class="wk-paper">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" aria-label="历史画布" role="img">
+            <defs><pattern id="grid" patternUnits="userSpaceOnUse" width="30" height="30"><circle cx="15" cy="15" r="1.25" fill="#cbd6df"/></pattern></defs>
+            <rect width="1200" height="750" fill="url(#grid)"/><g data-strokes></g>
+          </svg>
+          <div class="ib-empty" data-empty hidden>还没有已保存的笔迹。<a href="{{ url }}/board">去白板书写 →</a></div>
+        </div>
+        <div class="rt-row rt-bar" role="group" aria-label="回放控制">
+          <button class="ac-btn solid" type="button" data-play disabled>播放</button>
+          <button type="button" aria-label="上一步" title="上一步" data-back disabled>‹</button>
+          <input type="range" min="0" max="0" value="0" aria-label="本段历史进度" data-range disabled>
+          <button type="button" aria-label="下一步" title="下一步" data-forward disabled>›</button>
+          <select aria-label="播放速度" data-speed>
+            {% for rate in [0.5,1,1.5,2] %}<option value="{{ rate }}"{% if rate == 1 %} selected{% endif %}>{{ rate }}×</option>{% endfor %}
+          </select>
+          <button type="button" data-newest>载入最新</button>
+        </div>
+        {% if replay %}
+        <div class="rt-row rt-seek">
+          {{ picker() }} <small data-step-range></small> {{ paging() }}
+        </div>
+        {% endif %}
+      </section>
+      <section class="ib-box rt-tools">
+        <div class="rs-between">
+          <h2 data-title>{{ '导出画布' if replay else '版本快照' }}</h2>
+          <small data-sync role="status">正在连接…</small>
+        </div>
+        {% if not replay %}
+        <form class="rt-row" data-snapshot hidden>
+          <input type="text" placeholder="快照名称" aria-label="快照名称" maxlength="48" required data-name>
+          <button class="ac-btn" type="submit" data-pin disabled>保存快照</button>
+        </form>
+        {% endif %}
+        <div class="rt-row">
+          <button class="ac-btn solid" type="button" data-export="png" disabled>导出 PNG</button>
+          <button class="ac-btn" type="button" data-export="pdf" disabled>导出 PDF</button>
+          <button class="ac-btn" type="button" data-attach disabled>插入实时文档</button>
+          {% if owner and not replay %}<button class="ac-btn" type="button" data-restore disabled>恢复到白板</button>{% endif %}
+        </div>
+        <p>导出所选步骤的完整画布，含文字与公式。PNG 为 2400 × 1500 像素，PDF 为单页图片。文件仅供组内使用。</p>
+        <nav class="rt-row rt-links" aria-label="空间工具">
+          {% for path,label in [('board/collaborate','多人协作'),('chat','群聊'),('chat/history','聊天记录'),('document/read','实时文档'),('document','多人协同编辑'),('note','共享笔记'),('activity','讨论与进展')] %}
+          <a href="{{ url }}/{{ path }}">{{ label }}</a>
+          {% endfor %}
+        </nav>
+      </section>
     </div>
-    <div class="wk-paper">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" aria-label="历史画布" role="img">
-        <defs><pattern id="grid" patternUnits="userSpaceOnUse" width="30" height="30"><circle cx="15" cy="15" r="1.25" fill="#cbd6df"/></pattern></defs>
-        <rect width="1200" height="750" fill="url(#grid)"/><g data-strokes></g>
-      </svg>
-    </div>
-    <div class="rt-row">
-      <button class="ac-btn" type="button" data-earlier hidden>更早记录</button>
-      <button class="ac-btn" type="button" data-play>播放</button>
-      <input type="range" min="0" max="0" value="0" aria-label="历史进度" data-range>
-      <button class="ac-btn" type="button" data-next hidden>之后记录</button>
-    </div>
-    <div class="rt-row">
-      <select aria-label="定位快照" data-pins><option value="">已保存的快照</option></select>
-      <input type="text" placeholder="快照名称" aria-label="快照名称" maxlength="48" data-name>
-      <button class="ac-btn" type="button" data-pin>保存快照</button>
-    </div>
-    <div class="rt-row">
-      <button class="ac-btn solid" type="button" data-export="png">导出 PNG</button>
-      <button class="ac-btn" type="button" data-export="pdf">导出 PDF</button>
-      <button class="ac-btn" type="button" data-attach>插入实时文档</button>
-      {% if owner %}<button class="ac-btn rt-end" type="button" data-restore>恢复到白板</button>{% endif %}
-    </div>
-    <p>展示已保存的笔迹，按时间分段回放。导出当前所选画布，不含未松笔的临时轨迹。导出的图片和 PDF 可直接阅读，请仅在组内流转。</p>
-  </section>
+  </div>
 </div>
 {% endblock %}

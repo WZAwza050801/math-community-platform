@@ -195,11 +195,15 @@ def install(app):
             **HEADERS, 'Content-Disposition': 'attachment; filename="Mathesis-document.md"'})
 
     @app.get(ROOT+'/{rid}/board/history')
-    def page(request: Request, rid: str):
+    @app.get(ROOT+'/{rid}/board/replay')
+    def board_history(request: Request, rid: str, at: int = 0):
         with _db(request) as conn:
             conn.execute('BEGIN')
             user, room = access(conn, request, rid)
-            data = dict(room=room, owner=room['owner']==user['forum_user_id'], csrf=user['csrf'])
+            if at:
+                history.check(conn, rid, at)
+            data = dict(room=room, owner=room['owner']==user['forum_user_id'], csrf=user['csrf'],
+                        replay=request.url.path.endswith('/replay'), at=at)
         return render(request, data, template='space_realtime.html')
 
     @app.get(CHAT+'/{mid}/image')
@@ -216,7 +220,7 @@ def install(app):
     @app.get(CHAT)
     @app.get(DOC)
     @app.get(HISTORY)
-    def read(request: Request, rid: str, before: int = 0, at: int = 0, known: str = ''):
+    def read(request: Request, rid: str, before: int = 0, at: int = 0, known: str = '', after: int | None = None):
         with _db(request) as conn:
             conn.execute('BEGIN')
             user, room = access(conn, request, rid)
@@ -226,7 +230,7 @@ def install(app):
                 doc = document.state(conn, room)
                 packet = dict(body=doc['body'], **document.summary(room, doc))
             else:
-                packet = history.page(conn, room, at)
+                packet = history.page(conn, room, at, after)
         return JSONResponse(dict(handle=user['handle'], **packet), headers=HEADERS)
 
     @app.post(CHAT)

@@ -5,10 +5,14 @@
   const layer = $('[data-strokes]'), slider = $('[data-range]'), play = $('[data-play]');
   const pins = $('[data-pins]'), restore = $('[data-restore]'), earlier = $('[data-earlier]'), next = $('[data-next]');
   const controls = $('.rt-history');
+  const steps = $('[data-steps]'), form = $('[data-snapshot]'), speed = $('[data-speed]');
+  const other = page.querySelector('[data-other]');
+  const kinds = {pen:'画笔', line:'直线', oval:'椭圆', math:'公式', text:'文字'};
+  const kind = mark => mark.gone ? '移除笔迹' : kinds[mark.tool];
   let packet, index = -1, tick, busy = false;
   const selected = () => packet?.events[index]?.seq;
   function stop() {
-    clearInterval(tick);
+    clearTimeout(tick);
     tick = null;
     play.textContent = '播放';
   }
@@ -19,6 +23,37 @@
     layer.append(group);
     fitLabel(group);
   }
+  function records() {
+    pins.replaceChildren(new Option('定位快照 · '+packet.pins.length,''));
+    const names = new Map();
+    for (const pin of packet.pins) {
+      names.set(pin.seq,pin.name);
+      pins.add(new Option(pin.name+' · 第 '+pin.seq+' 步',pin.seq));
+    }
+    pins.disabled = !names.size;
+    if (!steps) return;
+    steps.replaceChildren();
+    packet.events.forEach((event, at) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.dataset.seq = event.seq;
+      const number = document.createElement('span');
+      number.textContent = '第 '+event.seq+' 步';
+      number.style.setProperty('--dot',window.MathesisBoard.colors[event.mark.color] || 'var(--muted)');
+      const label = document.createElement('strong');
+      label.textContent = names.get(event.seq) || kind(event.mark);
+      const time = document.createElement('small');
+      time.textContent = (names.has(event.seq) ? '快照 · ' : '')+event.when;
+      row.append(number,label,time);
+      row.onclick = () => {
+        stop();
+        show(at);
+        if (matchMedia('(max-width: 1080px)').matches) $('.rt-stage').scrollIntoView({block:'nearest'});
+      };
+      steps.prepend(row);
+    });
+    steps.scrollTop = 0;
+  }
   function show(at) {
     if (at < index) {
       layer.replaceChildren();
@@ -28,63 +63,137 @@
     while (index < at) apply(packet.events[++index].mark);
     slider.value = Math.max(0,at);
     const event = packet.events[index];
-    $('[data-position]').textContent = event ? '第 '+event.seq+' 步 / '+packet.head : '还没有已保存的笔迹';
+    const position = event ? '第 '+event.seq+' 步 / '+packet.head : '暂无记录';
+    $('[data-position]').textContent = position;
+    slider.setAttribute('aria-valuetext', position);
+    $('[data-kind]').textContent = event ? kind(event.mark) : '组内可见';
     $('[data-time]').textContent = event?.when || '';
-    pins.value = packet.pins.some(p=>p.seq === selected()) ? String(selected()) : '';
+    $('[data-empty]').hidden = !!event;
+    const pin = packet.pins.find(p=>p.seq === selected());
+    pins.value = pin ? String(pin.seq) : '';
+    other.href = other.dataset.other+(event ? '?at='+event.seq : '');
+    if (steps) {
+      steps.querySelector('[aria-current]')?.removeAttribute('aria-current');
+      const active = steps.querySelector('[data-seq="'+selected()+'"]');
+      if (active) {
+        active.setAttribute('aria-current','step');
+        const box = steps.getBoundingClientRect(), row = active.getBoundingClientRect();
+        if (row.top < box.top) steps.scrollTop += row.top-box.top;
+        else if (row.bottom > box.bottom) steps.scrollTop += row.bottom-box.bottom;
+      }
+    }
     if (restore) restore.disabled = !event || packet.head === event.seq;
-    $('[data-pin]').disabled = !event || !!pins.value;
+    if (form) {
+      if (form.dataset.seq !== String(selected())) $('[data-name]').value = '';
+      form.dataset.seq = selected();
+      form.hidden = !event || !!pin;
+    }
+    $('[data-title]').textContent = pin ? pin.name : (form ? '版本快照' : '导出画布');
+    $('[data-back]').disabled = !event || (!index && !packet.older);
+    $('[data-forward]').disabled = !event || event.seq === packet.head;
     $('[data-attach]').disabled = !event;
     root.querySelectorAll('[data-export]').forEach(b => b.disabled = !event);
-    if (index === packet.events.length-1) stop();
+    if (!event || event.seq === packet.head) stop();
   }
   function lock(value) {
     busy = value;
     controls.inert = value;
     if (value) { stop(); warn(''); }
   }
-  async function load(at=0, start=false) {
-    if (busy) return;
+  async function load(query='', first=false) {
+    if (busy) return false;
     lock(true);
     try {
-      packet = await api(path+(at ? '?at='+at : ''));
-      status('已获取最新记录');
+      const data = await api(path+query);
+      if (page.hidden) return false;
+      packet = data;
       index = -1;
       layer.replaceChildren();
       packet.base.forEach(apply);
-      slider.max = Math.max(0,packet.events.length-1);
-      play.disabled = slider.disabled = packet.events.length < 2;
+      const events = packet.events;
+      slider.max = Math.max(0,events.length-1);
+      slider.disabled = events.length < 2;
+      play.disabled = !events.length || (events.length === 1 && !packet.older && events[0].seq === packet.head);
       earlier.hidden = !packet.older;
-      next.hidden = !at || at >= packet.head;
-      pins.replaceChildren(new Option('定位快照 · '+packet.pins.length,''));
-      for (const pin of packet.pins) pins.add(new Option(pin.name+' · 第 '+pin.seq+' 步',pin.seq));
-      show(start ? 0 : packet.events.length-1);
-    } catch (e) { warn(e.message); status('加载失败，请重试'); }
+      next.hidden = !events.length || events.at(-1).seq === packet.head;
+      $('[data-step-range]').textContent = events.length ? '第 '+events[0].seq+'–'+events.at(-1).seq+' 步' : '';
+      records();
+      show(first && events.length ? 0 : events.length-1);
+      status('已载入 · 仅组内可见');
+      return true;
+    } catch (e) { warn(e.message); status('加载失败，请重试'); return false; }
     finally { lock(false); }
   }
-  slider.oninput = () => { stop(); show(Number(slider.value)); };
-  play.onclick = () => {
-    if (tick) return stop();
-    if (index === packet.events.length-1) show(0);
+  function move(direction) {
+    const at = index+direction;
+    if (at < 0) return load('?at='+packet.older);
+    if (at >= packet.events.length) return load('?after='+selected(),true);
+    show(at);
+    return true;
+  }
+  function schedule() {
+    clearTimeout(tick);
+    if (selected() === packet.head || document.hidden || page.hidden) return stop();
     play.textContent = '暂停';
-    tick = setInterval(() => show(index+1),420);
+    tick = setTimeout(async () => {
+      if (await move(1)) schedule();
+    },420 / Number(speed.value));
+  }
+  play.onclick = async () => {
+    if (tick) return stop();
+    if (selected() === packet.head) {
+      if (packet.older) {
+        if (!await load('?after=0',true)) return;
+      } else show(0);
+    }
+    schedule();
   };
-  pins.onchange = () => { if (pins.value) load(Number(pins.value)); };
-  earlier.onclick = () => load(packet.older);
-  next.onclick = () => load(Math.min(packet.events.at(-1).seq+80,packet.head),true);
+  speed.onchange = () => { if (tick) schedule(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  slider.oninput = () => { stop(); show(Number(slider.value)); };
+  $('[data-back]').onclick = () => { stop(); move(-1); };
+  $('[data-forward]').onclick = () => { stop(); move(1); };
+  pins.onchange = () => { if (pins.value) load('?at='+pins.value); };
+  earlier.onclick = () => load('?at='+packet.older);
+  next.onclick = () => load('?after='+packet.events.at(-1).seq,true);
   $('[data-newest]').onclick = () => load();
+  const paper = $('.wk-paper');
+  let scale = 100;
+  function resize(value) {
+    const x = (paper.scrollLeft+paper.clientWidth/2)/paper.scrollWidth;
+    const y = (paper.scrollTop+paper.clientHeight/2)/paper.scrollHeight;
+    scale = value;
+    paper.querySelector('svg').style.width = scale+'%';
+    paper.scrollLeft = x*paper.scrollWidth-paper.clientWidth/2;
+    paper.scrollTop = y*paper.scrollHeight-paper.clientHeight/2;
+    $('[data-scale]').textContent = scale+'%';
+    $('[data-minus]').disabled = scale === 100;
+    $('[data-plus]').disabled = scale === 300;
+  }
+  $('[data-minus]').onclick = () => resize(scale-25);
+  $('[data-plus]').onclick = () => resize(scale+25);
+  $('[data-fit]').onclick = () => resize(100);
+  resize(100);
   async function change(data) {
     if (busy || !selected()) return;
     lock(true);
     try {
       const result = await api(path,{...data,seq:selected(),head:packet.head});
-      $('[data-name]').value = '';
       lock(false);
-      await load(result.seq);
-      status(data.action === 'pin' ? '快照已保存' : '已恢复，原画布保留在快照中');
+      if (await load('?at='+result.seq)) {
+        status(data.action === 'pin' ? '快照已保存' : '已恢复，原画布保留在快照中');
+      }
     } catch (e) { warn(e.message); }
     finally { lock(false); }
   }
-  $('[data-pin]').onclick = () => change({action:'pin', name:$('[data-name]').value.trim()});
+  if (form) {
+    $('[data-name]').onfocus = stop;
+    form.onsubmit = e => {
+      e.preventDefault();
+      change({action:'pin', name:$('[data-name]').value.trim()});
+    };
+    $('[data-pin]').disabled = false;
+  }
   if (restore) restore.onclick = () => {
     stop();
     if (confirm('将全组白板恢复到第 '+selected()+' 步？当前画布会自动保留为快照。')) change({action:'restore'});
@@ -169,13 +278,13 @@
       const canvas = await raster();
       const blob = type === 'pdf' ? pdf(canvas) : await new Promise(resolve => canvas.toBlob(resolve));
       if (!blob) throw new Error('未能生成文件。');
+      await api('/check');
       save(blob,'Mathesis-board-'+selected()+'.'+type);
       status('已生成 '+type.toUpperCase());
     } catch (e) { warn(e.message); }
     finally { lock(false); }
   });
-  const at = new URLSearchParams(location.search).get('at');
-  load(/^[1-9][0-9]{0,17}$/.test(at) ? Number(at) : 0);
+  load(root.dataset.at === '0' ? '' : '?at='+root.dataset.at);
   setInterval(async () => {
     if (busy || page.hidden || document.hidden) return;
     try { await api('/check'); } catch { status('等待重新连接'); }
