@@ -1,0 +1,200 @@
+{% extends "campus_inbox.html" %}
+{% set url = '/account/spaces/' ~ room.id %}
+{% set folder = url ~ '/files' %}
+{% set current = folder ~ '/' ~ item.id if item else folder %}
+{% set private_label = '文件预览' if item else '文件管理' %}
+{% set english = 'File reader' if item else 'Files' %}
+{% set private_reopen = folder %}
+{% set anchor = 'workspace' %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/campus-papers.css?v=1">
+<link rel="stylesheet" href="/static/space-files.css?v=1">
+<script defer src="/static/space-files.js?v=1"></script>
+{% if item %}
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+{% if body.html %}<script defer src="/static/math-render.js"></script>{% endif %}
+{% if item.kind == 'pdf' %}
+<link rel="stylesheet" href="/static/vendor/pdfjs/6.5.438/text_layer_builder.css">
+<script type="module" src="/static/pdf-preview.js?v=room1"></script>
+{% endif %}
+{% else %}<script defer src="/static/campus-papers.js?v=1"></script>{% endif %}
+{% endblock %}
+{% block description %}<a href="{{ url }}">研究空间</a>　/　{{ room.title }}{% if not item %}　·　{{ total }} 个文件{% endif %}{% endblock %}
+{% block action %}
+<div class="sf-actions">
+  {% if item %}<a href="{{ folder }}">全部文件</a><a class="ac-btn solid" href="{{ current }}/download" download>下载文件</a>
+  {% else %}<a class="ac-btn solid" href="#upload">上传文件</a>{% endif %}
+</div>
+{% endblock %}
+
+{% macro page_link(n) %}{{ folder }}?{{ dict(q=q,kind=kind,mine=mine,page=n)|urlencode }}#workspace{% endmacro %}
+
+{% macro pdf() %}
+<div data-pdf-preview data-pdf-url="{{ current }}/download">
+  <div class="pp-tools">
+    <span class="filename" data-pdf-sensitive>PDF</span>
+    <div class="controls pp-controls" data-pdf-sensitive>
+      <button type="button" data-pdf-previous disabled>上一页</button>
+      <span data-pdf-page>—</span>
+      <button type="button" data-pdf-next disabled>下一页</button>
+      <button type="button" data-pdf-smaller disabled aria-label="缩小页面">−</button>
+      <span data-pdf-zoom>100%</span>
+      <button type="button" data-pdf-larger disabled aria-label="放大页面">＋</button>
+    </div>
+  </div>
+  <p role="status" data-pdf-status></p>
+  <button class="pp-button" type="button" data-pdf-retry hidden>重试</button>
+  <div class="pp-document" data-pdf-container data-pdf-sensitive>
+    <div class="pdf-sheet" data-pdf-sheet>
+      <canvas data-pdf-canvas aria-label="PDF 页面图像"></canvas>
+      <div class="textLayer" data-pdf-text-layer aria-label="PDF 页面文字"></div>
+    </div>
+  </div>
+  <noscript>请启用脚本预览，或下载文件后阅读。</noscript>
+</div>
+{% endmacro %}
+
+{% macro file_panel() %}
+<section class="sf-preview">
+  <h2 class="pp-mobile-title">{{ item.name }}</h2>
+  {% if item.kind=='pdf' %}
+    {{ pdf() }}
+  {% elif item.kind=='image' %}
+    <div class="pp-tools">
+      <span>{{ item.suffix[1:]|upper }}</span>
+      <div class="pp-controls" data-zoom hidden>
+        <button type="button" aria-label="缩小图片" data-minus>−</button>
+        <span data-size>100%</span>
+        <button type="button" aria-label="放大图片" data-plus>＋</button>
+        <button type="button" data-fit>适应宽度</button>
+      </div>
+    </div>
+    <div class="pp-document sf-image"><img src="{{ current }}/image" alt="{{ item.name }}"></div>
+  {% else %}
+    <div class="pp-tools"><span>{{ item.suffix[1:]|upper }}</span>
+      {% if body.html %}<button class="pp-button" type="button" data-source aria-pressed="false" hidden>查看源码</button>
+      {% elif item.kind=='docx' %}正文摘录
+      {% elif item.kind=='zip' %}文件目录{% endif %}
+    </div>
+    {% if body.truncated %}<p>仅预览前{{ ' 100 项' if item.kind=='zip' else ' 16000 字' }}，下载后可查看全部内容。</p>{% endif %}
+    {% if body.html %}<div class="pp-page sf-markdown" data-rendered>{{ body.html|safe }}</div>{% endif %}
+    {% if body.source %}
+    <div class="pp-page pp-document" data-original {% if body.html %}hidden{% endif %}><pre>{{ body.source }}</pre></div>
+    {% elif body.entries %}
+    <ol class="pp-page sf-entries">{% for entry in body.entries %}<li>{{ entry }}</li>{% endfor %}</ol>
+    {% else %}<p class="sf-fallback">没有可预览的正文，请下载文件后查看。</p>{% endif %}
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% block inbox %}
+<div id="workspace" class="pp sf" data-check="{{ current if item else url }}/check">
+  <p class="ib-error" role="alert" data-error hidden></p>
+  {% if not item %}
+  <section id="upload">
+    <div class="pp-row"><h2>上传到当前空间</h2><a href="#workspace">取消</a></div>
+    <p>支持 PDF、图片、Markdown、LaTeX、文本、DOCX 和 ZIP。每个文件最多 20 MB，每个空间最多 100 个文件、共 100 MB。</p>
+    <form class="sf-actions" method="post" action="{{ folder }}" enctype="multipart/form-data" data-file-form>
+      {{ token() }}
+      <input type="file" name="file" aria-label="选择文件" required accept="{% for ext in formats %}.{{ ext }}{% if not loop.last %},{% endif %}{% endfor %}">
+      <button type="submit" class="pp-button pp-primary">确认上传</button>
+    </form>
+    <p>仅空间成员可见。请确认有权共享，勿上传含个人隐私的文件。</p>
+  </section>
+  <form method="get" action="{{ folder }}" class="pp-filter" role="search" aria-label="搜索空间文件">
+    <input type="search" name="q" value="{{ q }}" maxlength="120" placeholder="按文件名、上传者或 @用户名搜索" aria-label="搜索文件">
+    <select name="kind" aria-label="文件类型">
+      <option value="">全部类型</option>
+      {% for key,label in kinds.items() %}<option value="{{ key }}"{% if key==kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="mine" aria-label="上传者">
+      <option value="">全部成员</option><option value="1"{% if mine %} selected{% endif %}>我上传的</option>
+    </select>
+    <button class="pp-button pp-primary" type="submit">搜索</button>
+    {% if q or kind or mine %}<a href="{{ folder }}">清除筛选</a>{% endif %}
+  </form>
+  <div class="pp-grid">
+    {% for file in files %}
+    {% set href = folder ~ '/' ~ file.id %}
+    <section class="pp-card">
+      <a href="{{ href }}" aria-label="预览 {{ file.name }}"><canvas class="pp-art" width="720" height="270" aria-hidden="true"></canvas></a>
+      <div>
+        <p class="pp-meta">{{ file.when }}　 /　 {{ file.size_label }}</p>
+        <h2 class="pp-title"><a href="{{ href }}">{{ file.name }}</a></h2>
+        <p class="pp-authors">{{ file.author }}{% if file.handle %}　@{{ file.handle }}{% endif %}</p>
+        <div class="pp-bottom">
+          <span class="pp-badge">{{ file.suffix[1:]|upper }}</span>
+          <a href="{{ href }}/download" download aria-label="下载 {{ file.name }}">下载</a>
+          <a href="{{ href }}">预览文件 →</a>
+        </div>
+      </div>
+    </section>
+    {% else %}
+    <section class="pp-empty">
+      {% if q or kind or mine %}<h2>未找到匹配的文件</h2><p><a href="{{ folder }}">查看全部文件 →</a></p>
+      {% else %}<h2>这里还没有文件</h2><p>与空间成员共享论文、推导笔记或白板导出图。<a href="#upload">上传第一个文件 →</a></p>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+  {% if pages>1 %}<nav class="pp-row" aria-label="文件翻页">
+    {% if page>1 %}<a href="{{ page_link(page-1) }}">← 上一页</a>{% endif %}
+    <span>共 {{ found }} 个文件　·　第 {{ page }} / {{ pages }} 页</span>
+    {% if page<pages %}<a href="{{ page_link(page+1) }}">下一页 →</a>{% endif %}
+  </nav>{% endif %}
+  {% else %}
+  <div class="pp-columns">
+    {{ file_panel() }}
+    <aside>
+      <section>
+        <h2>文件信息</h2>
+        <h3 class="pp-title">{{ item.name }}</h3>
+        <p class="pp-authors">{{ item.author }}{% if item.handle %}　@{{ item.handle }}{% endif %}</p>
+        <dl>
+          <div><dt>文件格式</dt><dd>{{ item.suffix[1:]|upper }}</dd></div>
+          <div><dt>文件大小</dt><dd>{{ item.size_label }}</dd></div>
+          <div><dt>上传时间</dt><dd>{{ item.when }}</dd></div>
+          <div><dt>可见范围</dt><dd>空间成员</dd></div>
+        </dl>
+      </section>
+      {% if item.manage %}
+      <section class="sf-manage">
+        <h2>管理文件</h2>
+        <details>
+          <summary>重命名</summary>
+          <form method="post" action="{{ current }}" data-file-form>
+            {{ token() }}
+            <input type="hidden" name="revision" value="{{ item.revision }}">
+            <input type="hidden" name="action" value="rename">
+            <label>文件名（保留 {{ item.suffix }}）<input name="stem" value="{{ item.stem }}" maxlength="{{ 200-item.suffix|length }}" required></label>
+            <button class="pp-button pp-primary" type="submit">保存名称</button>
+          </form>
+        </details>
+        <details>
+          <summary>删除文件</summary>
+          <form method="post" action="{{ current }}" data-file-form>
+            {{ token() }}
+            <input type="hidden" name="revision" value="{{ item.revision }}">
+            <input type="hidden" name="action" value="delete">
+            <label><input type="checkbox" name="confirm" value="yes" required> 确认从空间永久删除此文件，所有成员将无法再访问。</label>
+            <button class="pp-button" type="submit">确认删除</button>
+          </form>
+        </details>
+      </section>
+      {% endif %}
+      <section>
+        <h2>关联问题</h2>
+        <span class="pp-badge">{{ question_info.number }}</span>
+        <p data-problem-math>{{ question_info.title }}</p>
+        <p><a href="{{ question_info.href }}">进入题目档案 →</a></p>
+      </section>
+    </aside>
+  </div>
+  {% endif %}
+  <nav class="sf-actions" aria-label="空间工具">
+    <a href="{{ url }}">返回空间</a><a href="{{ url }}/chat">群聊</a><a href="{{ url }}/document/read">实时文档</a>
+    <a href="{{ url }}/note">共享笔记</a><a href="{{ url }}/board/replay">回放导出</a>
+  </nav>
+</div>
+{% endblock %}

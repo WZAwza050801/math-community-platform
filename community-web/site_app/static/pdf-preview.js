@@ -14,6 +14,7 @@ const filename = root.querySelector('.filename');
 const controls = root.querySelector('.controls');
 const retry = root.querySelector('[data-pdf-retry]');
 const url = root.dataset.pdfUrl;
+const roomFile = /^\/account\/spaces\/[a-f0-9]{24}\/files\/[a-f0-9]{24}\/download$/.test(url);
 let documentPdf = null;
 let currentPage = 1;
 let requestedPage = 1;
@@ -71,13 +72,19 @@ async function renderPage(number) {
     const timeout = setTimeout(() => controller.abort(), 10000);
     let permission;
     try {
-      permission = await fetch(location.pathname, {credentials: 'same-origin', cache: 'no-store', signal: controller.signal});
+      permission = await fetch(roomFile ? location.pathname + '/check' : location.pathname, {credentials: 'same-origin', cache: 'no-store', signal: controller.signal});
     } finally {
       clearTimeout(timeout);
       if (permissionRequest === controller) permissionRequest = null;
     }
     if (current !== generation) return;
     if (!permission.ok) throw new Error([401, 403, 404].includes(permission.status) ? 'permission' : 'network');
+    if (roomFile) {
+      if (permission.redirected || (await permission.json()).handle !== root.closest('[data-private-owner]').dataset.privateOwner) {
+        throw new Error('permission');
+      }
+      if (current !== generation) return;
+    }
     authorized = true;
     page = await documentPdf.getPage(number);
     if (current !== generation) return;
@@ -172,7 +179,7 @@ retry.addEventListener('click', () => { if (documentPdf) void renderPage(request
 
 async function start() {
   status.textContent = '正在加载 PDF…';
-  if (!/^\/api\/v1\/(?:attachments|me\/file-drafts)\/[A-Za-z0-9_-]{1,80}\/content$/.test(url) &&
+  if (!roomFile && !/^\/api\/v1\/(?:attachments|me\/file-drafts)\/[A-Za-z0-9_-]{1,80}\/content$/.test(url) &&
       !/^\/(?:account|staff)\/(?:replies\/\d+\/\d+|topics\/\d+)\/attachments\/[A-Za-z0-9_-]{1,80}$/.test(url) &&
       !/^\/problems\/[A-Za-z0-9_-]{1,80}\/evidence\/[A-Za-z0-9_-]{1,200}\/content$/.test(url)) {
     fail('资料地址无效。');

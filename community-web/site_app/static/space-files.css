@@ -1,0 +1,62 @@
+/* File cards and reading panes follow the campus paper library. */
+body.campus-inbox:has(.sf) { --channel: #397bd9; --accent: #2467ca; --tint: #eaf3ff; }
+[data-color-scheme=dark] body.campus-inbox:has(.sf) { --accent: #97c4ff; --tint: #213655; }
+.ib:has(.sf) .ib-head { flex-wrap: wrap; }
+.ib:has(.sf) .ib-head > div:first-child { flex: 1 1 220px; min-width: 0; }
+.ib:has(.sf) .ib-head a:not(:hover,:focus-visible) { text-decoration: none; }
+.sf, .sf :is(section,form,aside,.pp-grid,.pp-columns,.pp-card > div,.pp-tools,details,.pp-controls) { min-width: 0; overflow-wrap: anywhere; }
+.sf { margin-top: 16px; }
+.sf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.sf .pp-title a { font-size: inherit; }
+.sf .pp-card .pp-title { min-height: 55px; }
+.sf .pp-card .pp-authors { min-height: 24px; }
+.sf .pp-bottom { gap: 8px; }
+.sf .pp-bottom .pp-badge { margin-right: auto; }
+.sf .pp-filter { margin: 0; }
+.sf .pp-empty { text-align: center; padding-block: 46px; }
+.sf .ib-error { color: var(--stop); margin: 0; }
+.sf #upload:not(:target) { display: none; }
+.sf #upload, .sf [data-error] { scroll-margin-top: 76px; }
+.sf #upload form, .sf .sf-manage form { margin-top: 12px; }
+.sf input[type=file] { height: auto; padding: 6px; max-width: 100%; cursor: pointer; }
+.sf .sf-manage :is(form,label) { display: block; margin-bottom: 10px; font-size: 14px; line-height: 1.7; }
+.sf .sf-manage input[name=stem] { width: 100%; margin-top: 7px; }
+.sf input[type=checkbox] { height: auto; width: auto; accent-color: var(--accent); }
+.sf .sf-manage details:last-child { border-top: 1px solid var(--line); }
+.sf .sf-manage details:last-child :is(summary,button) { color: var(--stop); }
+.sf .sf-manage h2 { margin-bottom: 6px; }
+.sf .sf-manage summary { font-size: 14px; }
+.sf .pp-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.sf .pp-controls button { border-radius: 4px; font-size: 13px; min-width: 32px; min-height: 32px; }
+.sf .pp-controls span { padding: 3px; font-size: 13px; }
+.sf [hidden] { display: none !important; }
+.sf .pp-document { margin-top: 14px; }
+.sf .sf-preview { overflow: hidden; }
+.sf [data-pdf-container] { background: var(--ib-faint); text-align: left; }
+.sf [data-pdf-status]:empty { display: none; }
+.sf .pdf-sheet { position: relative; margin: auto; background: white; }
+.sf .pdf-sheet canvas, .sf .sf-image img { display: block; max-width: none; }
+.sf .sf-image img { width: 100%; }
+.sf .pp-document pre { font-size: 14px; background: none; }
+.sf .sf-entries { list-style: decimal inside; }
+.sf .sf-entries li { font-size: 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.sf .sf-markdown { font: 16px/1.85 Georgia,serif; }
+.sf .sf-markdown :is(p,li) { font-size: 16px; color: var(--ink); line-height: 1.85; }
+.sf .sf-markdown :is(h1,h2,h3) { margin: 14px 0; font-size: 20px; }
+.sf .sf-markdown :first-child { margin-top: 0; }
+.sf .sf-markdown :is(pre,.formula-scroll) { overflow-x: auto; max-width: 100%; border: 0; background: var(--ib-faint); }
+.sf .sf-markdown .formula-inline { padding: 0; background: transparent; }
+.sf .sf-markdown .formula-source-toggle, .sf .sf-markdown .formula-scroll > .meta { display: none; }
+.sf .sf-markdown :is(ol,ul) { list-style: revert; padding-left: 22px; }
+.sf > nav { font-size: 13px; color: var(--muted); }
+@media (max-width: 620px) {
+  .sf :is(input,select,.pp-button) { font-size: 16px; }
+  .sf .pp-controls button { min-height: 40px; }
+  .sf .pp-tools { gap: 6px; }
+  .sf .pp-controls { gap: 3px; }
+  .sf .sf-actions { gap: 9px 14px; }
+  .sf .pp-card .pp-title { min-height: 0; }
+  .sf .pp-filter select { flex: 1 1 94px; width: auto; max-width: 100%; padding-inline: 6px; font-size: 14px; }
+  .sf .pp-filter .pp-button { padding-inline: 10px; font-size: 14px; }
+  .sf .pp-page { padding: 14px; }
+}
