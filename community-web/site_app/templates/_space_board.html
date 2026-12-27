@@ -1,13 +1,33 @@
-<section class="ib-box wk-board" data-board>
+<div class="wb{% if collaborate %} wb-live{% endif %}">
+<section class="ib-box wk-board" data-board aria-label="数学白板">
   {{ token() }}
   <div class="wk-board-head">
-    <div><span data-live-status role="status">连接中</span> <small data-writers></small></div>
+    <div>
+      <span data-live-status role="status">连接中</span>
+      <small data-present></small>
+      <small data-status role="status"></small>
+    </div>
     <a href="/account/share/board/{{ room.id }}">分享白板</a>
     <button class="ac-btn" type="button" aria-pressed="false" data-focus>专注书写</button>
   </div>
+  <p data-work-error role="alert" hidden></p>
+  <div class="wb-toolbar">
   <div class="wk-tools" role="group" aria-label="绘图工具">
+    {% set icons = {
+      'pen':'M4 20l5-1L21 7l-4-4L5 15z M14 6l4 4 M5 15l4 4',
+      'line':'M6 18L18 6 M2 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M18 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+      'oval':'M2 12a10 7 0 1 0 20 0a10 7 0 1 0 -20 0',
+      'math':'M19 8V4H5l8 8-8 8h14v-4',
+      'text':'M4 8V4h16v4 M12 4v16 M8 20h8',
+      'erase':'M11 20H7l-5-5L14 3l7 7-10 10H21 M7 10l7 7',
+      'pan':'M12 2v20 M2 12h20 M8 6l4-4 4 4 M8 18l4 4 4-4 M6 8l-4 4 4 4 M18 8l4 4-4 4'
+    } %}
     {% for tool,label in [('pen','画笔'),('line','直线'),('oval','椭圆'),('math','公式'),('text','文字'),('erase','橡皮'),('pan','移动')] %}
-    <button type="button" data-tool="{{ tool }}" aria-pressed="{{ 'true' if tool == 'pen' else 'false' }}">{{ label }}</button>
+    <button type="button" data-tool="{{ tool }}" aria-pressed="{{ 'true' if tool == 'pen' else 'false' }}">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ icons[tool] }}"/></svg>
+      {{ label }}
+    </button>
     {% endfor %}
   </div>
   <div class="wk-tools wk-settings" role="group" aria-label="书写设置">
@@ -21,14 +41,26 @@
     </select>
     <button type="button" data-only-pen aria-pressed="false">仅笔书写</button>
     <button type="button" data-undo disabled aria-label="撤销我的一笔">撤销</button>
-    <button type="button" data-zoom aria-pressed="false">放大</button>
+    <div class="wb-scale">
+      <button type="button" data-scale="out" aria-label="缩小画布" disabled>−</button>
+      <output data-percent>100%</output>
+      <button type="button" data-scale="in" aria-label="放大画布">＋</button>
+      <button type="button" data-zoom aria-pressed="false">放大</button>
+    </div>
+  </div>
   </div>
   <div class="wk-label" hidden>
+    <div data-symbols hidden role="group" aria-label="插入 LaTeX">
+      {% for name,code in [('分数','\\frac{}{}'),('根号','\\sqrt{}'),('上标','^{}'),('下标','_{}'),('求和','\\sum_{}^{}'),('积分','\\int_{}^{}')] %}
+      <button type="button" data-insert="{{ code }}">{{ name }}</button>
+      {% endfor %}
+    </div>
     <input type="text" maxlength="300" aria-label="白板标注" data-private-draft-field autocomplete="off">
     <div data-sample aria-live="polite"></div>
   </div>
   <div class="rs-between wk-guide">
     <small data-guide>单指书写，双指缩放或移动。</small>
+    <small data-writers></small>
     <small data-count></small>
     <button class="ac-btn" type="button" data-retry hidden>重试同步</button>
   </div>
@@ -43,6 +75,22 @@
       <g data-layer></g><g data-live-strokes></g><g data-preview></g>
     </svg>
   </div>
-  <p>书写时组员可见，松笔后保存。只可撤销自己的笔迹，空间创建人可用橡皮整理全板。公式使用 LaTeX 输入，无需美元符号。</p>
+  <p>松笔后自动保存。撤销只影响自己的笔迹，空间创建人可擦除全板上的任意一笔。</p>
   <noscript>共享白板需要启用浏览器脚本。</noscript>
 </section>
+{% if collaborate %}
+<aside aria-label="实时协作">
+  <section class="ib-box">
+    <div class="rs-between"><h2>同屏成员</h2><small data-total>连接中</small></div>
+    <ul data-viewers></ul>
+    <p>显示近 7 秒连接过这块白板的成员。</p>
+  </section>
+  <section class="ib-box">
+    <h2>最近标注</h2>
+    <p data-no-labels>在画布上添加公式或文字后，可以从这里定位。</p>
+    <ol data-labels></ol>
+    <p data-locate-tip hidden>选择标注可在自己的画布上放大查看。</p>
+  </section>
+</aside>
+{% endif %}
+</div>

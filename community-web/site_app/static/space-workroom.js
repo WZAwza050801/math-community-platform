@@ -108,7 +108,7 @@
 
   function setupBoard() {
     const board = root.querySelector('[data-board]');
-    const svg = board.querySelector('svg');
+    const svg = board.querySelector('.wk-paper > svg');
     const layer = svg.querySelector('[data-layer]');
     const preview = svg.querySelector('[data-preview]');
     const field = board.querySelector('.wk-label input');
@@ -143,6 +143,21 @@
       return false;
     }
     field.addEventListener('input', sample);
+    const symbols = board.querySelector('[data-symbols]');
+    symbols.addEventListener('click', e => {
+      const code = e.target.dataset.insert;
+      if (!code) return;
+      if (field.value.length + code.length > field.maxLength) {
+        warn('标注最多 300 个字符。');
+        return;
+      }
+      const start = field.selectionStart, end = field.selectionEnd;
+      const cursor = start + code.indexOf('{') + 1;
+      field.setRangeText(code.replace('{}', () => '{' + field.value.slice(start,end) + '}'), start, end);
+      field.focus();
+      field.setSelectionRange(cursor, cursor + end - start);
+      field.dispatchEvent(new Event('input', {bubbles:true}));
+    });
 
     function element(tag, attrs) {
       const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -205,6 +220,37 @@
       undo.disabled = queue.length > 0 || !layer.querySelector('[data-mine="true"]');
       board.querySelector('[data-count]').textContent = layer.childElementCount + ' 个图形';
     }
+    const labels = root.querySelector('[data-labels]');
+    let listed = '';
+    function updateLabels() {
+      if (!labels) return;
+      const latest = [...layer.querySelectorAll('foreignObject')].slice(-5).reverse();
+      const ids = latest.map(box => box.parentNode.dataset.mark).join(',');
+      if (ids === listed) return;
+      listed = ids;
+      root.querySelector('[data-no-labels]').hidden = !!latest.length;
+      root.querySelector('[data-locate-tip]').hidden = !latest.length;
+      labels.replaceChildren(...latest.map(box => {
+        const item = document.createElement('li');
+        const button = document.createElement('button');
+        const content = box.firstElementChild.cloneNode(true);
+        content.removeAttribute('style');
+        content.className = 'wb-excerpt';
+        button.type = 'button';
+        button.append(content);
+        button.addEventListener('click', () => {
+          const {x,y,width,height} = box.getBBox();
+          const value = Math.min(2.5, 1100 / width);
+          zoom(value, null, null, (x+width/2)/1200, (y+height/2)/750);
+          box.classList.add('wb-selected');
+          setTimeout(() => box.classList.remove('wb-selected'), 2200);
+          svg.focus({preventScroll:true});
+          paper.scrollIntoView({block:'center'});
+        });
+        item.append(button);
+        return item;
+      }));
+    }
     let refreshAgain = false;
     async function pull() {
       if (page.hidden || document.hidden) return;
@@ -227,6 +273,7 @@
         }
         seq = data.seq;
         updateTools();
+        updateLabels();
         if (!queue.length) status.textContent = '已同步';
       } catch {
         status.textContent = '连接中断，正在重试';
@@ -284,10 +331,46 @@
     const writers = board.querySelector('[data-writers]');
     const indicator = board.querySelector('[data-live-status]');
     let stream, lastPacket = 0, lastPush = 0, fallback = false;
+    let retryOnConnect = false;
+    const roster = root.querySelector('[data-viewers]');
+    const present = board.querySelector('[data-present]');
+    let rosterKey = '';
+    function showViewers(viewers, strokes) {
+      const count = viewers.length ? viewers.length + ' 人同屏' : '等待同步';
+      if (present.textContent !== count) present.textContent = count;
+      if (!roster) return;
+      const writing = new Set(strokes.map(mark => mark.handle));
+      const key = JSON.stringify([viewers, [...writing]]);
+      if (rosterKey === key) return;
+      rosterKey = key;
+      root.querySelector('[data-total]').textContent = viewers.length ? viewers.length + ' 人' : '等待同步';
+      roster.replaceChildren(...viewers.map(({handle,nickname}) => {
+        const item = document.createElement('li');
+        const avatar = document.createElement('span');
+        const name = document.createElement('strong');
+        const account = document.createElement('small');
+        const tag = document.createElement('span');
+        avatar.textContent = Array.from(nickname || handle)[0];
+        avatar.setAttribute('aria-hidden','true');
+        name.textContent = nickname || handle;
+        account.textContent = '@' + handle;
+        tag.className = 'rs-tag';
+        tag.textContent = handle === page.dataset.privateOwner ? '我' : writing.has(handle) ? '书写中' : '在线';
+        item.classList.toggle('wb-writing', writing.has(handle));
+        item.append(avatar, name, account, tag);
+        return item;
+      }));
+    }
     function applyLive(data) {
       verify(data.handle);
       if (document.hidden || page.hidden) return;
       lastPacket = Date.now();
+      showViewers(data.viewers || [], data.strokes);
+      // The browser's online event can precede a working route to campus.
+      if (retryOnConnect && !writing) {
+        retryOnConnect = false;
+        if (!retry.hidden) send();
+      }
       const nodes = data.strokes.map(mark => {
         const g = render(mark);
         const [x,y] = mark.points[mark.points.length - 1];
@@ -301,6 +384,7 @@
       if (data.seq !== seq) pull();
     }
     function clearLive() {
+      showViewers([], []);
       liveLayer.replaceChildren();
       writers.textContent = '';
     }
@@ -392,16 +476,26 @@
     function zoom(value, x, y, originX, originY) {
       scale = Math.max(1, Math.min(6, value));
       paper.classList.toggle('wk-wide', scale > 1);
-      svg.style.width = (100 * scale) + '%';
-      paper.scrollLeft = originX * svg.clientWidth - x;
-      paper.scrollTop = originY * svg.clientHeight - y;
+      svg.style.setProperty('--wb-zoom', scale);
+      paper.scrollLeft = originX * svg.clientWidth - (x ?? paper.clientWidth/2);
+      paper.scrollTop = originY * svg.clientHeight - (y ?? paper.clientHeight/2);
+      board.querySelector('[data-percent]').textContent = Math.round(scale * 100) + '%';
+      board.querySelector('[data-scale=out]').disabled = scale <= 1;
+      board.querySelector('[data-scale=in]').disabled = scale >= 6;
       zoomButton.textContent = scale > 1 ? '适应屏幕' : '放大';
       zoomButton.setAttribute('aria-pressed', String(scale > 1));
     }
     function centeredZoom(value) {
-      zoom(value, paper.clientWidth/2, paper.clientHeight/2, .5, .5);
+      zoom(value, null, null, .5, .5);
     }
     zoomButton.addEventListener('click', () => centeredZoom(scale > 1 ? 1 : 2.5));
+    for (const button of board.querySelectorAll('[data-scale]')) {
+      button.addEventListener('click', () => {
+        const x = paper.clientWidth/2, y = paper.clientHeight/2;
+        const anchor = paperPoint(x, y);
+        zoom(scale + (button.dataset.scale === 'in' ? .5 : -.5), x, y, anchor.x, anchor.y);
+      });
+    }
     function toggleFocus() {
       const on = board.classList.toggle('wk-focused');
       focusButton.textContent = on ? '退出专注' : '专注书写';
@@ -429,6 +523,7 @@
         tool = btn.dataset.tool;
         board.querySelector('.wk-paper').classList.toggle('wk-pan',tool === 'pan');
         guide.textContent = tips[tool];
+        symbols.hidden = tool !== 'math';
         field.parentElement.hidden = tool !== 'math' && tool !== 'text';
         if (!field.parentElement.hidden) {
           field.placeholder = tool === 'math' ? '例：x^2+y^2=1' : '填写标注';
@@ -460,10 +555,13 @@
       return {x:(a.x+b.x)/2-rect.left, y:(a.y+b.y)/2-rect.top,
               distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
     }
+    function paperPoint(x, y) {
+      const outer = paper.getBoundingClientRect(), inner = svg.getBoundingClientRect();
+      return {x:(x+outer.left-inner.left)/inner.width, y:(y+outer.top-inner.top)/inner.height};
+    }
     function beginPan() {
       const p = fingers();
-      gesture = {scale, distance:p.distance, x:(p.x+paper.scrollLeft)/svg.clientWidth,
-                 y:(p.y+paper.scrollTop)/svg.clientHeight};
+      gesture = {scale, distance:p.distance, ...paperPoint(p.x, p.y)};
     }
     function samplePoint(e) {
       const p = coordinates(e);
@@ -580,6 +678,10 @@
       pull();
     }
     document.addEventListener('visibilitychange', () => document.hidden ? pause() : resume());
+    window.addEventListener('online', () => {
+      retryOnConnect = !!queue.length;
+      if (!page.hidden && !document.hidden) resume();
+    });
     window.addEventListener('pagehide', pause);
     window.addEventListener('pageshow', resume);
     window.addEventListener('beforeunload', e => {

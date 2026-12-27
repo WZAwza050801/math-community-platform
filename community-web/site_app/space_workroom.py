@@ -296,14 +296,18 @@ def install(app):
     @app.get(ROOT+'/{rid}/proof')
     @app.get(ROOT+'/{rid}/proof/{step_id}/review')
     @app.get(ROOT+'/{rid}/board')
+    @app.get(ROOT+'/{rid}/board/collaborate')
     def workroom(request: Request, rid: str):
         panel, item_id = work_target(request)
+        collaborate = panel == 'collaborate'
+        if collaborate:
+            panel = 'board'
         with _db(request) as conn:
             conn.execute('BEGIN')
             user = member(conn, request)
             actor = user['forum_user_id']
             room = room_for(conn, actor, rid)
-            data = {} if panel == 'board' else page_data(
+            data = dict(collaborate=collaborate) if panel == 'board' else page_data(
                 conn, room, actor, panel, item_id, request.query_params.get('scope', 'all'))
         return render(request, dict(**data, room=room, panels=PANELS, panel=panel, csrf=user['csrf'],
                                     local_time=local_time), template='space_workroom.html')

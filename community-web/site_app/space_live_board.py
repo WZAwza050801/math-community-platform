@@ -12,6 +12,7 @@ from site_app.errors import ApiError
 from site_app.writes import _body, _check_staff_csrf, _db, _require_posting_allowed
 
 LIFETIME = 3.5
+PRESENCE_TTL = 7.0
 HEADERS = {'Cache-Control': 'private, no-store, no-transform', 'X-Accel-Buffering': 'no'}
 
 
@@ -20,6 +21,23 @@ class Strokes:
     def __init__(self):
         self.rooms = defaultdict(dict)
         self.listeners = defaultdict(set)
+        self.viewers = defaultdict(dict)
+
+    def touch(self, rid, actor):
+        """Count one member across tabs and short reconnects, including fallback reads."""
+        present = self.viewers[rid]
+        if actor in present:
+            present[actor].cancel()
+        else:
+            self.wake(rid)
+
+        def expire():
+            del present[actor]
+            if not present:
+                del self.viewers[rid]
+            self.wake(rid)
+
+        present[actor] = asyncio.get_running_loop().call_later(PRESENCE_TTL, expire)
 
     def wake(self, rid):
         for signal in self.listeners.get(rid, ()):
@@ -42,9 +60,10 @@ class Strokes:
         self.wake(rid)
 
 
-def snapshot(request, rid, pending):
+def snapshot(request, rid, pending, present):
     from site_app.campus_spaces import member, room_for
     from site_app.space_board import latest
+    from site_app.space_workroom import people
 
     with _db(request) as conn:
         conn.execute('BEGIN')
@@ -52,18 +71,14 @@ def snapshot(request, rid, pending):
         actor = user['forum_user_id']
         room_for(conn, actor, rid)
         seq = latest(conn, rid)
-        strokes = []
-        if pending:
-            for row in conn.execute("""SELECT p.actor,u.handle FROM research_people p
-                JOIN users u ON u.forum_user_id=p.actor
-                WHERE p.room=? AND p.joined=1 AND p.actor<>? AND u.closed=0
-                AND NOT EXISTS (SELECT 1 FROM blocks b WHERE
-                (b.blocker_id=p.actor AND b.blocked_id=?) OR (b.blocker_id=? AND b.blocked_id=p.actor))""",
-                (rid, actor, actor, actor)):
-                drawing = pending.get(row['actor'])
-                if drawing:
-                    strokes.append(dict(handle=row['handle'], **drawing))
-    return dict(handle=user['handle'], seq=seq, strokes=strokes)
+        strokes, viewers = [], []
+        for handle, row in people(conn, rid, actor).items():
+            peer = row['actor']
+            if peer == actor or peer in present:
+                viewers.append(dict(handle=handle, nickname=row['nickname']))
+            if peer != actor and peer in pending:
+                strokes.append(dict(handle=handle, **pending[peer]))
+    return actor, dict(handle=user['handle'], seq=seq, strokes=strokes, viewers=viewers)
 
 
 def install(app):
@@ -102,7 +117,10 @@ def install(app):
     async def live(request: Request, rid: str, once: bool = False):
         async def packet():
             pending = {actor: row[1] for actor, row in hub.rooms.get(rid, {}).items()}
-            return await run_in_threadpool(snapshot, request, rid, pending)
+            present = set(hub.viewers.get(rid, ()))
+            actor, data = await run_in_threadpool(snapshot, request, rid, pending, present)
+            hub.touch(rid, actor)
+            return data
 
         first = await packet()
         if once:
