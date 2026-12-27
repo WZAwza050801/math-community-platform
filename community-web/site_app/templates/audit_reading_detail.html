@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ draft.title }} · 审校试读 · Mathesis{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/static/campus-problems.css?v=1">
+<link rel="stylesheet" href="/static/audit-reading.css?v=1">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+{% endblock %}
+{% block body_class %}read-problem{% endblock %}
+{% block body %}
+<article class="op op-detail aud">
+  <nav class="op-crumb" aria-label="面包屑"><a href="/problems">开放问题</a> / <a href="{{ back }}">审校试读</a> / {{ draft.uid }}</nav>
+  <header class="op-hero">
+    <div class="aud-status">
+      <span class="op-badge aud-{{ draft.grade }}">{{ draft.grade }} · {{ grades[draft.grade] }}</span>
+      <strong>AI 初审 · 待专家审定</strong>
+      <span>{{ kinds[draft.kind] }} · 第 {{ draft.batch }} 批 · {{ draft.checked }}</span>
+    </div>
+    <h1>{{ draft.title }}</h1>
+    <p class="op-meta">待核项　{{ draft.pending | join('、') or '本轮各项已核，尚未完成专家审定' }}</p>
+    {% if draft.kind == 'existing' %}<p class="op-meta"><a href="/problems/{{ draft.uid }}">查看原内测版本与讨论 →</a></p>{% endif %}
+  </header>
+  <div class="op-layout">
+    <div class="problem-main">
+      <section class="problem-section" aria-label="试读正文">
+        <h2 id="problem-statement" class="aud-sr">问题陈述</h2>
+        <div class="problem-prose" data-problem-math data-problem-statement-source>{{ draft.markdown }}</div>
+        <p class="problem-math-warning" data-math-warning hidden>部分公式显示异常，已保留源码，请对照原文。</p>
+      </section>
+      <p class="aud-back"><a href="{{ back }}">← 返回试读列表</a></p>
+    </div>
+    <aside class="op-aside">
+      <section>
+        <h2>本稿信息</h2>
+        <p>题号　{{ draft.key }}</p>
+        <p>MSC　{{ draft.msc | join(' · ') }}</p>
+        <p>{{ draft.uid }}</p>
+      </section>
+      <section>
+        <h2>审阅说明</h2>
+        <p>仅供校内核对。研究状态和数学结论以原文及专家复核为准。</p>
+        {% if draft.kind == 'candidate' %}
+        <p>外部候选题，尚未并入正式题库。</p>
+        <p>据 {{ draft.origin }} 整理并改写。</p>
+        {% if draft.credit == 'CC BY 4.0' %}<p><a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a></p>{% endif %}
+        {% endif %}
+      </section>
+    </aside>
+  </div>
+</article>
+{% endblock %}

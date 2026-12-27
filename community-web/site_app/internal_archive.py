@@ -81,6 +81,8 @@ if release_selection:
     campus_spaces.install(app)
     from site_app import campus_sharing
     campus_sharing.install(app)
+    from site_app import campus_audit_reading
+    campus_audit_reading.install(app)
 if inventory_path := os.environ.get('PROBLEM_INVENTORY_DB'):
     from site_app.research_inventory import install as install_inventory
     install_inventory(app, inventory_path)
