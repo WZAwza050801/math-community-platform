@@ -4,7 +4,8 @@
   const page = root.closest('[data-private-owner]');
   const status = root.querySelector('[data-status]');
   const error = root.querySelector('[data-work-error]');
-  const url = root.dataset.url + '/' + root.dataset.work;
+  const tasks = root.dataset.work === 'tasks';
+  const url = tasks ? location.pathname + location.search : root.dataset.url + '/' + root.dataset.work;
 
   function warn(message) {
     error.textContent = message;
@@ -47,12 +48,13 @@
 
   let filter = 'all', writing = false, polling = false;
   function applyFilter() {
+    if (tasks) return;
     const cards = [...root.querySelectorAll('.wk-item')];
     root.querySelector('.wk-filters').hidden = !cards.length;
     root.querySelectorAll('[data-filter]').forEach(button =>
       button.setAttribute('aria-pressed', String(button.dataset.filter === filter)));
     cards.forEach(card => {
-      card.hidden = filter !== 'all' && (filter === 'mine' ? card.dataset.mine !== '1' : card.dataset.state !== filter);
+      card.hidden = filter !== 'all' && card.dataset.state !== filter;
     });
     root.querySelector('[data-empty]').hidden = cards.some(card => !card.hidden);
   }
@@ -64,8 +66,11 @@
   });
   applyFilter();
 
-  const busy = () => root.querySelector('[data-items] details[open]') ||
-    root.querySelector('.wk-item :focus');
+  const dirty = form => [...form.elements].some(field =>
+    field.matches('textarea') ? field.value !== field.defaultValue :
+    field.matches('select') && field.selectedIndex !== (field.querySelector('[selected]')?.index ?? 0));
+  const busy = () => root.querySelector('[data-items] details[open], .wk-item :focus') ||
+    (tasks && (root.querySelector('[data-items] form :focus') || [...root.querySelectorAll('form')].some(dirty)));
 
   async function refresh() {
     if (writing || polling || document.hidden || page.hidden) return;
@@ -77,7 +82,7 @@
         status.textContent = '';
         return;
       }
-      status.textContent = '有新进展，收起编辑区后同步';
+      status.textContent = tasks ? '有新进展，完成编辑后同步' : '有新进展，收起编辑区后同步';
       if (busy() || writing) return;
       const doc = new DOMParser().parseFromString(await (await request(url)).text(), 'text/html');
       const fresh = doc.querySelector('[data-work]');
@@ -101,6 +106,8 @@
     event.preventDefault();
     if (writing || !event.submitter) return;
     const form = event.target;
+    if (tasks && [...root.querySelectorAll('form')].some(other => other !== form && dirty(other)) &&
+        !confirm('另一个表单中有未提交的修改。继续操作会丢失这些修改，仍要继续吗？')) return;
     const data = new FormData(form);
     data.set('action', event.submitter.value);
     warn('');

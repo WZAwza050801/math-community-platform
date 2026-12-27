@@ -1,0 +1,127 @@
+{% set tasks = url ~ '/tasks' %}
+
+{% macro tag(row) %}
+<span class="rs-tag {{ 'blue' if row.state == 'doing' else 'waiting' if row.state == 'todo' }}">{{ states[row.state] }}</span>
+{% endmacro %}
+
+{% macro controls(row, quick=false) %}
+  {% if not row.assignee and row.state != 'done' %}
+  <form method="post">{{ fields(row) }}<button class="ac-btn" name="action" value="claim">认领任务</button></form>
+  {% endif %}
+  {% if actor in (row.assignee, room.owner, row.author) and (not quick or row.assignee or row.state == 'done') %}
+  <form method="post" class="rs-line st-progress">{{ fields(row) }}
+    <select name="state" aria-label="任务进度">
+      {% for key,label in states.items() %}<option value="{{ key }}" {% if row.state == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="ac-btn {{ 'solid' if not quick }}" name="action" value="status">更新进度</button>
+  </form>
+  {% elif quick and (row.assignee or row.state == 'done') %}{{ tag(row) }}{% endif %}
+{% endmacro %}
+
+{% macro creator(row) %}{{ '已注销用户' if row.closed else row.creator }}{% endmacro %}
+
+<div class="st" data-items>
+  {% if not detail %}
+  <div class="st-counts" aria-label="任务概览">
+    {% for key, caption in [('open','组员可直接认领'), ('mine','还有 ' ~ outstanding ~ ' 项未完成'), ('doing','全组共 ' ~ counts.all ~ ' 项任务'), ('done','完成率 ' ~ rate ~ '%')] %}
+    <a class="ib-box" href="{{ tasks }}?scope={{ key }}" {% if scope == key %}aria-current="page"{% endif %}>
+      <span>{{ filters[key] }}</span><strong>{{ counts[key] }}</strong><small>{{ caption }}</small>
+    </a>
+    {% endfor %}
+  </div>
+  <div class="rs-grid">
+    <div class="rs-main">
+      <section class="ib-box st-list">
+        <nav class="ib-tabs" aria-label="筛选任务">
+          {% for key, label in filters.items() %}
+          <a href="{{ tasks }}{% if key != 'all' %}?scope={{ key }}{% endif %}" {% if scope == key %}aria-current="page"{% endif %}>{{ label }}{% if key == 'all' %} {{ counts.all }}{% endif %}</a>
+          {% endfor %}
+        </nav>
+        {% for row in rows %}
+        <article class="wk-item st-row" id="item-{{ row.id }}" data-state="{{ row.state }}">
+          <a class="st-open" href="{{ tasks }}/{{ row.id }}">
+            <span class="st-id">{{ '%02d'|format(row.id) }}</span>
+            <span class="st-copy">
+              <strong data-problem-math>{{ row.body }}</strong>
+              <small>{{ row.assigned if row.assignee else ('无负责人' if row.state == 'done' else '待认领') }} · {{ local_time(row.updated) }}{% if not row.assignee and row.state != 'done' %} · {{ states[row.state] }}{% endif %}</small>
+            </span>
+          </a>
+          <div class="st-quick">{{ controls(row, true) }}</div>
+        </article>
+        {% else %}
+        <div class="st-empty">
+          {% if counts.all %}<h2>此分类暂无任务</h2><a href="{{ tasks }}">查看全部任务 →</a>
+          {% else %}<h2>尚无任务</h2><p>从一条待验证的引理或一份待读的文献开始。</p><a href="#create-work">创建第一项任务 →</a>{% endif %}
+        </div>
+        {% endfor %}
+      </section>
+    </div>
+    <aside>
+      <section class="ib-box" id="create-work">
+        <h2>新建任务</h2>
+        {{ entry() }}
+      </section>
+      <section class="ib-box wk-stats">
+        <div class="rs-between"><h2>小组进度</h2><small>已完成 {{ counts.done }} / {{ counts.all }}</small></div>
+        <progress max="{{ [counts.all,1]|max }}" value="{{ counts.done }}" aria-label="总体进度"></progress>
+        <p>未指派的任务可由组员认领。任务创建人和空间创建人可以改派，负责人也能更新进度。</p>
+        <a class="ib-more" href="{{ url }}/members">查看空间成员 →</a>
+      </section>
+    </aside>
+  </div>
+  {% else %}
+  <div class="rs-grid st-detail">
+    <div class="rs-main">
+      <section class="ib-box wk-item" id="item-{{ detail.id }}" data-state="{{ detail.state }}">
+        <div class="rs-between">
+          <h2>任务 {{ '%02d'|format(detail.id) }}</h2>{{ tag(detail) }}
+        </div>
+        <p class="wk-body" data-problem-math>{{ detail.body }}</p>
+        <div class="wk-meta">
+          <strong>负责人 · {{ detail.assigned or '未指派' }}</strong>
+          <small>{{ creator(detail) }} 创建 · 第 {{ detail.version }} 版</small>
+        </div>
+        <div class="wk-actions rs-line">{{ controls(detail) }}</div>
+        {% if actor in (room.owner, detail.author) %}
+        <details><summary>编辑与改派</summary>{{ entry(detail) }}</details>
+        {% endif %}
+      </section>
+      <section class="ib-box wk-log">
+        <div class="rs-between"><h2>讨论与记录</h2><small>共 {{ events|length }} 条</small></div>
+        <form method="post" class="st-comment">{{ fields(detail) }}
+          <textarea name="body" required rows="3" maxlength="2000" placeholder="写下进展或问题，可用 @用户名 提醒成员" aria-label="补充讨论" data-private-draft-field></textarea>
+          <div class="rs-between"><small>支持 $LaTeX$ 公式</small><button class="ac-btn solid" name="action" value="comment">提交讨论</button></div>
+        </form>
+        <ol>
+          {% for change in events %}
+          <li>
+            <div class="rs-between">
+              <span><strong>{{ '已注销用户' if change.closed else change.nickname }}</strong>　{{ event[change.action] }}</span>
+              <small>第 {{ change.version }} 版 · {{ local_time(change.created) }}</small>
+            </div>
+            {% if change.body %}<div class="st-event" data-problem-math>{{ change.body }}</div>{% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+      </section>
+    </div>
+    <aside>
+      <section class="ib-box">
+        <h2>任务信息</h2>
+        <dl>
+          <div><dt>创建人</dt><dd>{{ creator(detail) }}</dd></div>
+          <div><dt>负责人</dt><dd>{{ detail.assigned or '未指派' }}</dd></div>
+          <div><dt>最近更新</dt><dd>{{ local_time(detail.updated) }}</dd></div>
+          <div><dt>当前进度</dt><dd>{{ states[detail.state] }}</dd></div>
+        </dl>
+      </section>
+      <section class="ib-box st-links">
+        <h2>关联研究</h2>
+        <a href="/problems/{{ room.uid|urlencode }}">题目 {{ room.uid.removeprefix('op-2026-') }} ↗</a>
+        <a href="{{ url }}">{{ room.title }} →</a>
+        <a href="{{ url }}/note">查看共享笔记 →</a>
+      </section>
+    </aside>
+  </div>
+  {% endif %}
+</div>

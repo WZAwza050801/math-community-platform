@@ -111,8 +111,9 @@ def notice(conn, request, row):
         return dict(pageHref=url+'#entry-'+str(a['target']), pageLabel='查看讨论')
     if panel == 'note':
         return dict(pageHref=url+'#shared-note', pageLabel='查看共享笔记')
-    return dict(pageHref=url+'/'+panel+'#item-'+str(a['target']),
-                pageLabel='查看任务' if panel == 'tasks' else '查看证明步骤')
+    if panel == 'tasks':
+        return dict(pageHref=url+'/tasks/'+str(a['target']), pageLabel='查看任务')
+    return dict(pageHref=url+'/'+panel+'#item-'+str(a['target']), pageLabel='查看证明步骤')
 
 
 def change(conn, room, actor, panel, data):
@@ -193,52 +194,88 @@ def change(conn, room, actor, panel, data):
 
 
 def work_version(conn, rid, panel):
-    return conn.execute("""SELECT coalesce(max(l.id),0) FROM room_work w
+    latest = conn.execute("""SELECT coalesce(max(l.id),0) FROM room_work w
         JOIN room_work_log l ON w.id=l.item WHERE w.room=? AND w.panel=?""", (rid, panel)).fetchone()[0]
+    if panel == 'tasks':
+        # Removing an assignee increments the task version without creating a log.
+        versions = conn.execute("SELECT coalesce(sum(version),0) FROM room_work WHERE room=? AND panel='tasks'",
+                                (rid,)).fetchone()[0]
+        return f'{latest}:{versions}'
+    return latest
 
 
-def page_data(conn, room, actor, panel):
+def task_data(rows, actor, scope):
+    groups = {'all': rows, 'mine': [], 'open': [], **{key: [] for key in TASK}}
+    if scope not in groups:
+        raise ApiError(422, 'invalid_scope', '请选择任务范围。')
+    for row in rows:
+        groups[row['state']].append(row)
+        if row['assignee'] == actor:
+            groups['mine'].append(row)
+        elif not row['assignee'] and row['state'] != 'done':
+            groups['open'].append(row)
+    return dict(rows=groups[scope], counts={name: len(group) for name, group in groups.items()},
+                outstanding=sum(row['state'] != 'done' for row in groups['mine']),
+                rate=round(100 * len(groups['done']) / len(rows)) if rows else 0,
+                scope=scope, filters={'all': '全部', 'mine': '我负责的', 'open': '待认领', **TASK})
+
+
+def page_data(conn, room, actor, panel, item=None, scope='all'):
+    from site_app.campus_spaces import missing
+
     rid = room['id']
     members = people(conn, rid, actor)
     rows = conn.execute("""SELECT w.*,u.closed,u.nickname AS creator,a.handle,a.nickname AS assigned
         FROM room_work w JOIN users u ON u.forum_user_id=w.author
         LEFT JOIN users a ON a.forum_user_id=w.assignee
-        WHERE w.room=? AND w.panel=? ORDER BY w.id""", (rid, panel)).fetchall()
+        WHERE w.room=? AND w.panel=? AND (? IS NULL OR w.id=?) ORDER BY w.id""",
+        (rid, panel, item, item)).fetchall()
+    base = dict(people=list(members.values()), actor=actor, event=EVENT,
+                states=TASK if panel == 'tasks' else PROOF, stamp=work_version(conn, rid, panel))
+    if panel == 'tasks' and item is None:
+        return dict(**base, **task_data(rows, actor, scope))
+    if item is not None and (not rows or str(rows[0]['id']) != item):
+        missing()
     logs = defaultdict(list)
     for row in conn.execute("""SELECT l.*,u.closed,u.nickname FROM room_work_log l
         JOIN room_work w ON l.item=w.id JOIN users u ON l.actor=u.forum_user_id
-        WHERE w.room=? AND w.panel=? AND NOT EXISTS (SELECT 1 FROM blocks b WHERE
+        WHERE w.room=? AND w.panel=? AND (? IS NULL OR w.id=?) AND NOT EXISTS (SELECT 1 FROM blocks b WHERE
          (b.blocker_id=l.actor AND b.blocked_id=?) OR (b.blocker_id=? AND b.blocked_id=l.actor))
-        ORDER BY l.id DESC""", (rid, panel, actor, actor)):
+        ORDER BY l.id DESC""", (rid, panel, item, item, actor, actor)):
         logs[row['item']].append(row)
-    return dict(rows=rows, logs=logs, people=list(members.values()), actor=actor, event=EVENT,
-                completed=sum(r['state'] in ('done','approved') for r in rows),
-                states=TASK if panel == 'tasks' else PROOF, stamp=work_version(conn, rid, panel))
+    if item is not None:
+        return dict(**base, detail=rows[0], events=logs[rows[0]['id']])
+    return dict(**base, rows=rows, logs=logs, completed=sum(r['state'] == 'approved' for r in rows))
 
 
 def install(app):
-    from site_app.campus_spaces import ROOT, member, render, room_for
+    from site_app.campus_spaces import ROOT, member, missing, render, room_for
 
     space_board.install(app)
 
     @app.get(ROOT+'/{rid}/tasks')
+    @app.get(ROOT+'/{rid}/tasks/{task_id}')
     @app.get(ROOT+'/{rid}/proof')
     @app.get(ROOT+'/{rid}/board')
     def workroom(request: Request, rid: str):
-        panel = request.url.path.rsplit('/', 1)[1]
+        task_id = request.path_params.get('task_id')
+        panel = 'tasks' if task_id is not None else request.url.path.rsplit('/', 1)[1]
         with _db(request) as conn:
             conn.execute('BEGIN')
             user = member(conn, request)
             actor = user['forum_user_id']
             room = room_for(conn, actor, rid)
-            data = {} if panel == 'board' else page_data(conn, room, actor, panel)
+            data = {} if panel == 'board' else page_data(
+                conn, room, actor, panel, task_id, request.query_params.get('scope', 'all'))
         return render(request, dict(**data, room=room, panels=PANELS, panel=panel, csrf=user['csrf'],
                                     local_time=local_time), template='space_workroom.html')
 
     @app.post(ROOT+'/{rid}/tasks')
+    @app.post(ROOT+'/{rid}/tasks/{task_id}')
     @app.post(ROOT+'/{rid}/proof')
     async def write(request: Request, rid: str):
-        panel = request.url.path.rsplit('/', 1)[1]
+        task_id = request.path_params.get('task_id')
+        panel = 'tasks' if task_id is not None else request.url.path.rsplit('/', 1)[1]
         data = await _body(request)
         try:
             with _db(request) as conn:
@@ -248,6 +285,10 @@ def install(app):
                     actor = user['forum_user_id']
                     room = room_for(conn, actor, rid)
                     _require_posting_allowed(conn, user)
+                    if task_id is not None and (data.get('action') == 'create' or
+                                                str(data.get('item')) != task_id or
+                                                not task_id.isascii() or not task_id.isdecimal() or task_id.startswith('0')):
+                        missing()
                     return user['handle'], change(conn, room, actor, panel, data)
                 handle, item = _run(conn, work)
         except ApiError as exc:
@@ -255,7 +296,14 @@ def install(app):
                 return JSONResponse(dict(message=exc.message), status_code=exc.status,
                                     headers={'Cache-Control': 'private, no-store'})
             return _private_error(request, exc)
-        dest = ROOT+'/'+rid+'/'+panel+'#item-'+str(item)
+        dest = ROOT+'/'+rid+'/'+panel
+        if task_id is not None:
+            dest += '/'+str(item)
+        else:
+            scope = request.query_params.get('scope')
+            if panel == 'tasks' and scope in ('mine', 'open', *TASK) and data.get('action') != 'create':
+                dest += '?scope='+scope
+            dest += '#item-'+str(item)
         if request.headers.get('X-Work-Form') == '1':
             return JSONResponse(dict(handle=handle, href=dest), headers={'Cache-Control': 'private, no-store'})
         return RedirectResponse(dest, status_code=303)

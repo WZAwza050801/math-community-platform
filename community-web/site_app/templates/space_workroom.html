@@ -1,22 +1,27 @@
 {% extends "campus_inbox.html" %}
 {% set root = '/account/spaces' %}
 {% set url = root ~ '/' ~ room.id %}
-{% set private_label = panels[panel] %}
-{% set english = {'tasks':'Tasks','proof':'Proof','board':'Board'}[panel] %}
-{% set private_reopen = root %}
+{% set task = panel == 'tasks' %}
+{% set private_label = ('任务详情' if detail else '任务列表') if task else panels[panel] %}
+{% set english = {'tasks':('Task' if detail else 'Tasks'),'proof':'Proof','board':'Board'}[panel] %}
+{% set private_reopen = url ~ '/tasks' if task else root %}
 {% set private_draft_kind = '协作文字' %}
 {% set private_draft_recovery = true %}
-{% set task = panel == 'tasks' %}
 {% block head %}{{ super() }}
 <link rel="stylesheet" href="/static/campus-spaces.css?v=sync1">
 <link rel="stylesheet" href="/static/space-workroom.css?v=ink1">
+{% if task %}<link rel="stylesheet" href="/static/space-tasks.css?v=1">{% endif %}
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 {% if panel != 'board' %}<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>{% endif %}
-<script defer src="/static/space-workroom.js?v=ink1"></script>
+<script defer src="/static/space-workroom.js?v=tasks1"></script>
 {% endblock %}
-{% block description %}<a href="{{ url }}">{{ room.title }}</a>　/　仅空间成员可见{% endblock %}
-{% block action %}<a class="ac-btn" href="{{ url }}">返回空间</a>{% endblock %}
+{% block description %}<a href="{{ url }}">{{ room.title }}</a>　/　{{ '组内可见' if task else '仅空间成员可见' }}{% endblock %}
+{% block action %}
+{% if detail %}<a class="ac-btn" href="{{ url }}/tasks">返回任务列表</a>
+{% elif task %}<a class="ac-btn solid" href="#create-work">新建任务</a>
+{% else %}<a class="ac-btn" href="{{ url }}">返回空间</a>{% endif %}
+{% endblock %}
 
 {% macro fields(row) %}
   {{ token() }}
@@ -56,48 +61,34 @@
   <p data-work-error role="alert" hidden></p>
   {% if panel == 'board' %}
     {% include "_space_board.html" %}
+  {% elif task %}
+    {% include "_space_tasks.html" %}
   {% else %}
   <div class="rs-grid">
     <div class="rs-main" data-items>
       <section class="ib-box wk-stats">
         <div class="rs-between">
-          <h2>{{ '小组任务' if task else '证明过程' }}</h2>
-          <a class="ac-btn wk-jump" href="#create-work">{{ '新建任务' if task else '添加步骤' }} ↓</a>
-          <small>{{ '已完成' if task else '已复核' }} {{ completed }} / {{ rows|length }}</small>
+          <h2>证明过程</h2>
+          <a class="ac-btn wk-jump" href="#create-work">添加步骤 ↓</a>
+          <small>已复核 {{ completed }} / {{ rows|length }}</small>
         </div>
         <progress max="{{ [rows|length,1]|max }}" value="{{ completed }}" aria-label="总体进度"></progress>
         <div class="wk-filters" hidden>
           <button type="button" data-filter="all" aria-pressed="true">全部</button>
-          {% if task %}<button type="button" data-filter="mine" aria-pressed="false">我负责的</button>{% endif %}
           {% for key,label in states.items() %}<button type="button" data-filter="{{ key }}" aria-pressed="false">{{ label }}</button>{% endfor %}
         </div>
       </section>
       {% for row in rows %}
-      {% set mine = row.assignee == actor %}
-      {% set manage = actor == room.owner or actor == row.author %}
-      <section class="ib-box wk-item" id="item-{{ row.id }}" data-state="{{ row.state }}" data-mine="{{ 1 if mine else 0 }}">
+      <section class="ib-box wk-item" id="item-{{ row.id }}" data-state="{{ row.state }}">
         <div class="rs-between">
-          <h2>{{ '任务' if task else '步骤' }} {{ loop.index }}</h2>
+          <h2>步骤 {{ loop.index }}</h2>
           <span class="rs-tag">{{ states[row.state] }}</span>
         </div>
         <p class="wk-body" data-problem-math>{{ row.body }}</p>
         <div class="wk-meta">
-          {% if task %}<strong>{{ ('负责人 · ' ~ row.assigned) if row.assignee else '待认领' }}</strong>{% endif %}
           <small>{{ '已注销用户' if row.closed else row.creator }} 创建　·　{{ local_time(row.updated) }}　·　第 {{ row.version }} 版</small>
         </div>
-        {% if task %}
-          <div class="rs-line wk-actions">
-            {% if not row.assignee %}<form method="post">{{ fields(row) }}<button class="ac-btn" name="action" value="claim">认领任务</button></form>{% endif %}
-            {% if mine or manage %}
-            <form method="post" class="rs-line">{{ fields(row) }}
-              <select name="state" aria-label="任务进度">
-                {% for key,label in states.items() %}<option value="{{ key }}" {% if row.state == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
-              </select>
-              <button class="ac-btn" name="action" value="status">更新进度</button>
-            </form>
-            {% endif %}
-          </div>
-        {% elif row.state == 'pending' and actor != row.author %}
+        {% if row.state == 'pending' and actor != row.author %}
         <details><summary>复核这一步</summary>
           <form method="post">{{ fields(row) }}
             <textarea name="body" rows="2" maxlength="2000" aria-label="复核意见" placeholder="建议修改时请写明理由" data-private-draft-field></textarea>
@@ -106,8 +97,8 @@
           </form>
         </details>
         {% endif %}
-        {% if (task and manage) or (not task and actor == row.author) %}
-        <details><summary>{{ '编辑与改派' if task else '修订这一步' }}</summary>{{ entry(row) }}</details>
+        {% if actor == row.author %}
+        <details><summary>修订这一步</summary>{{ entry(row) }}</details>
         {% endif %}
         <details class="wk-log" {% if row.state == 'revise' %}open{% endif %}>
           <summary>讨论与记录 · {{ logs[row.id]|length }}</summary>
@@ -123,17 +114,17 @@
       </section>
       {% endfor %}
       <section class="ib-box ib-empty" data-empty {% if rows %}hidden{% endif %}>
-        {% if rows %}此筛选下暂无内容。{% elif task %}尚无任务。把需要查证的引理或文献分给组员吧。{% else %}从第一步开始，写出前提和推导。{% endif %}
+        {% if rows %}此筛选下暂无内容。{% else %}从第一步开始，写出前提和推导。{% endif %}
       </section>
     </div>
     <aside>
       <section class="ib-box" id="create-work">
-        <h2>{{ '新建任务' if task else '添加步骤' }}</h2>
+        <h2>添加步骤</h2>
         {{ entry() }}
       </section>
       <section class="ib-box">
-        <h2>{{ '分工说明' if task else '复核说明' }}</h2>
-        <p>{{ '未指派的任务可由成员认领。负责人可更新进度。创建任务的人和空间创建人可以改派。' if task else '另一位成员可复核本步骤。作者修订后需要重新复核。组内复核不代表正式审定。' }}</p>
+        <h2>复核说明</h2>
+        <p>另一位成员可复核本步骤。作者修订后需要重新复核。组内复核不代表正式审定。</p>
         <a class="ib-more" href="{{ url }}/members">查看空间成员 →</a>
       </section>
     </aside>
