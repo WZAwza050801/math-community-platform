@@ -86,7 +86,8 @@ def test_document_concurrent_operations_utf16_and_publish(editions):
     assert sync(c, 'peer', path, 2, [[1]]).status_code == 422
     assert sync(c, 'peer', path, 2, [[[0,'x'*16001],9]]).status_code == 422
     assert sync(c, 'peer', path, 2, [[9], [8]]).status_code == 422
-    assert draw(c, 'member', path, action='publish', version=1, revision=0).status_code == 409
+    conflict = draw(c, 'member', path, action='publish', version=1, revision=0)
+    assert conflict.status_code == 409 and '对照' in conflict.json()['message']
     assert draw(c, 'member', path, action='publish', version=2, revision=0).status_code == 200
     assert '推导' in visit(c, 'peer', room+'/note').text
     assert post(c, 'member', 'note', path=room, revision=1, body='另一个版本').status_code == 303
@@ -110,7 +111,9 @@ def test_board_replay_snapshot_restore_and_stale_guard(editions):
     assert page['events'][0]['mark']['points'] == pen['points']
     assert page['events'][1]['mark']['gone']
     assert draw(c, 'peer', history, action='restore', seq=1, head=2).status_code == 403
-    assert draw(c, 'member', history, action='restore', seq=1, head=1).status_code == 409
+    conflict = draw(c, 'member', history, action='restore', seq=1, head=1)
+    assert conflict.status_code == 409 and '白板已更新' in conflict.json()['message']
+    assert 'no-store' in conflict.headers['cache-control']
     assert draw(c, 'member', history, action='restore', seq=1, head=2).status_code == 200
     restored = visit(c, 'peer', path+'?since=2').json()
     assert restored['seq'] > 2 and restored['marks'][-1]['mine']

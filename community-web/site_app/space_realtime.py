@@ -154,6 +154,12 @@ def install(app):
     @app.post(DOC)
     @app.post(HISTORY)
     async def write(request: Request, rid: str):
+        try:
+            return await submit(request, rid)
+        except ApiError as exc:
+            return JSONResponse({'message': exc.message, 'code': exc.code}, status_code=exc.status, headers=HEADERS)
+
+    async def submit(request, rid):
         data = await _body(request)
         image = None
         if request.url.path.endswith('/messages') and data.get('image'):
