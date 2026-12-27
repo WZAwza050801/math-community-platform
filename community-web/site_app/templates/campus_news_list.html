@@ -14,6 +14,11 @@
     </div>
     <a class="cn-button cn-primary" href="/account/news">投稿</a>
   </header>
+  <nav class="focus-picks" aria-label="新闻入口">
+    <a href="/news?kind=papers" {% if kind=='papers' %}aria-current="page"{% endif %}>预印本选读</a>
+    <a href="/search?scope=news">搜索新闻</a>
+    <a href="/account/news">我的投稿</a>
+  </nav>
   <div class="cn-toolbar">
     <nav class="cn-tabs" aria-label="新闻时间范围">
       {% for key, label in tabs.items() %}
@@ -58,10 +63,10 @@
     <div role="rowgroup" data-news-rows>
       {% for item in listing['items'] %}
       <div class="cn-row" role="row">
-        <div role="cell"><a class="cn-title" href="/news/{{ item.slug | urlencode }}{{ detailQuery }}">{{ item.title }}</a></div>
+        <div role="cell"><a class="cn-title" href="/news/{{ item.slug | urlencode }}{{ detailQuery }}">{{ item.title }}</a>{% if item.automatic %}<p class="focus-authors">{{ item.summary }}</p>{% endif %}</div>
         <div role="cell">{{ item.sourceName }}{% if item.automatic %}<span class="ac-sr"> · 自动收录预印本</span>{% endif %}</div>
         <div role="cell">{% if item.archiveDate %}<a href="/news?date={{ item.archiveDate }}&amp;kind={{ kind }}&amp;field={{ field }}" title="查看 {{ item.archiveDate }} 的归档"><time datetime="{{ item.archiveDate }}">{{ item.archiveDate[5:] if item.archiveDate[:4] == today[:4] else item.archiveDate }}</time></a>{% else %}—{% endif %}</div>
-        <div role="cell" class="cn-refs">
+        <div role="cell" class="cn-refs"{% if not item.problemUids %} data-no-problems{% endif %}>
           {% for uid in item.problemUids %}<a href="/problems/{{ uid | urlencode }}">{{ uid }}</a>{% else %}—{% endfor %}
         </div>
       </div>

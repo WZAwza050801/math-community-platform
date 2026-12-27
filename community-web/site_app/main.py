@@ -568,6 +568,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         q = q.strip()
         with _conn(request) as conn:
             index = community_index(conn)
+            from site_app.campus_fields import public_areas
+            library = getattr(request.app.state, 'campus_library', None)
+            counts = {slug:len(library.area_uids(conn,slug)) for slug in public_areas(conn)} if library else {}
         normalized = normalize_query(q)
         if normalized:
             groups = []
@@ -578,7 +581,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     groups.append({'name': group['name'], 'communities': matches})
             index = {'groups': groups}
         template = 'campus_communities.html' if getattr(request.app.state, 'trial_release_selection', None) else 'communities.html'
-        return _page(request, template, {"index": index, 'directoryQuery': q})
+        return _page(request, template, {"index": index, 'directoryQuery': q, 'areaCounts':counts})
 
     @app.get("/communities/{slug}", response_class=HTMLResponse)
     def page_community(slug: str, request: Request, sort: str = "activity", kind: str = 'all', cursor: str | None = None,
@@ -596,6 +599,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                             sort=sort, kind=kind, contribution=researchContributionKind,
                                             cursor=cursor, status=request.query_params.get('status', 'all'),
                                             size=request.query_params.get('size', '10'))
+                from site_app.campus_fields import AREAS
+                library = getattr(request.app.state, 'campus_library', None)
+                if library and slug in AREAS:
+                    from site_app.trial_catalog import search as catalog_search
+                    picks = catalog_search(conn, field=slug, library=library)
+                    context.update(study=picks['items'][:3],studyCount=picks['total'],area=slug)
             response = _page(request, 'campus_community.html', context)
             if context['expired']:
                 response.status_code = 409
@@ -649,6 +658,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def page_discussions(request: Request, sort: str = "new", community: str | None = None, cursor: str | None = None,
                          view: str = 'list', media: int = 0, size: int | None = None):
         campus = bool(getattr(request.app.state, 'trial_release_selection', None))
+        channel = request.query_params.get('channel','all') if campus else 'all'
         limit = (10 if size is None else size) if campus else 20
         page_links = {}
         if view not in {'list', 'card'} or media not in (0, 1) or limit not in (10, 20, 50):
@@ -662,7 +672,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             try:
                 listing = discussion_list(conn, _origin(request), sort=sort, community=community, cursor=cursor, limit=limit,
                                           forum_ok=_forum_ok(request), media_only=bool(media), include_thumbnails=view == 'card',
-                                          page_links=page_links if campus else None)
+                                          page_links=page_links if campus else None, channel=channel)
             except ApiError as exc:
                 if exc.code != 'snapshot_expired':
                     raise
@@ -677,6 +687,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                   **({'media': '1'} if media else {}), 'view': view}
         if campus and limit != 10:
             params['size'] = limit
+        if channel != 'all':
+            params['channel'] = channel
+        channels = {k:'/discussions?'+urlencode({**params, 'channel':k}) for k in
+                    ('all','proof_attempt','new_question','discussion','unanswered')}
 
         def page_href(token):
             return '/discussions?' + urlencode({**params, 'cursor': token}) if token else None
@@ -692,7 +706,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         newest_href = '/discussions?' + urlencode({**params, 'sort': 'new'})
         activity_href = '/discussions?' + urlencode({**params, 'sort': 'activity'})
         response = _page(request, "discussions.html", {"listing": listing, "sort": sort, 'community': community,
-                                                        'communities': communities, 'nextHref': next_href,
+                                                        'communities': communities, 'nextHref': next_href, 'channel':channel, 'channels':channels,
                                                         'pageLinks': page_links, 'pageSize': limit,
                                                         'refreshHref': refresh_href, 'view': view, 'media': bool(media),
                                                         'listHref': list_href, 'cardHref': card_href,
@@ -843,7 +857,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                          group=request.query_params.get('group', ''),
                                          year_from=year_from, year_to=year_to, offset=offset,
                                          field=field, subfield=subfield, status=status, size=size)
-                return _page(request, 'problems.html', {'catalog': catalog})
+                from site_app.campus_fields import public_areas
+                active = field if field and field in public_areas(conn) else ''
+                return _page(request, 'problems.html', {'catalog': catalog, 'activeArea':active,
+                                                        'currentPage':offset//size+1})
             listing = problem_list(conn, _origin(request), cursor=None, limit=20,
                                    include_research=may_read_candidates(conn, request))
         return _page(request, "problems.html", {"listing": listing})
@@ -1038,6 +1055,12 @@ def _page(request: Request, name: str, context: dict):
     context.setdefault('followNavSupported', getattr(request.app.state, 'following_enabled', False))
     with _conn(request) as conn:
         context["viewer"] = viewer_context(conn, request)
+        if name in ('problem.html','audit_reading_detail.html') and getattr(request.app.state,'campus_library',None):
+            from site_app.campus_fields import AREAS, public_areas, related
+            record = context.get('draft') or request.app.state.campus_library.index.get(context['item']['problemUid'])
+            if record:
+                available = public_areas(conn)
+                context['studyAreas'] = [(key,AREAS[key][0]) for key in related(record['msc']) if key in available]
         if name in ('problem.html', 'trial_paper.html') and context['viewer'] and getattr(request.app.state, 'trial_release_selection', None):
             user = _optional_user(conn, request)
             context['favoriteCsrf'] = user['csrf']

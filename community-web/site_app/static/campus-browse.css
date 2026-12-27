@@ -1,0 +1,36 @@
+.focus-picks { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-block:14px; grid-column:1/-1 }
+.campus-account .focus-picks a, .focus-picks select {
+  display:inline-flex; align-items:center; padding:7px 12px; border-radius:5px; min-height:34px;
+  background:var(--soft); color:var(--ink); font:inherit; font-size:14px; text-decoration:none; line-height:1.45
+}
+.focus-picks select { margin-left:6px; border:1px solid var(--line); max-width:100% }
+.campus-account .focus-picks a:is([aria-current],:hover) { color:var(--panel); background:var(--ink) }
+.focus-reading { background:var(--panel); padding:20px 22px; border-radius:8px; margin-block:18px }
+.focus-reading > div { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px }
+.focus-reading h2 { font-size:18px; margin:0 }
+.focus-reading > a { display:block; padding:10px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; line-height:1.55 }
+.focus-reading > a b { font-weight:500; color:var(--ink) }
+.focus-reading > a > span, .focus-reading p, .focus-authors { color:var(--muted); font-size:13px }
+.focus-reading > a > span { margin-right:10px; font-variant-numeric:tabular-nums }
+.focus-reading p { margin-bottom:0 }
+.cn .focus-authors { margin:5px 0 0; line-height:1.55; overflow-wrap:anywhere }
+.cn .focus-notice { border-inline-start:3px solid var(--accent); background:var(--soft); padding:12px 15px }
+.campus-account .campus-body :is(.story, .story > div, .story h2, .cn-row > div) { min-width:0; overflow-wrap:anywhere }
+.campus-account .campus-body .ct-menu > div { max-height: min(55dvh,440px); overflow-y:auto; overscroll-behavior:contain }
+@media (max-width:680px) {
+  .campus-account .focus-picks { gap:6px }
+  .campus-account .focus-picks a { min-height:40px; font-size:13px; padding:6px 10px }
+  .campus-account .campus-body :is(.op,.cn,.ct,.lib-start) :is(input:not([type=checkbox],[type=radio]),select,textarea) { font-size:16px; max-width:100% }
+  .campus-account .campus-body :is(.op,.cn,.ct,.lib-start) :is(button:not(.formula-copy),select,.cn-button) { min-height:40px }
+  .campus-account .campus-body .op.op-index .op-bottom nav a, .campus-account .campus-body .ct.ct-list .ct-bottom nav a { min-width:31px; min-height:38px; display:inline-grid; place-items:center; padding:4px }
+  .campus-account .campus-body .op.op-index .op-bottom nav, .campus-account .campus-body .ct.ct-list .ct-bottom nav { flex-wrap:wrap; gap:4px }
+  .campus-account .campus-body .op .problem-prose .katex-display, .campus-account .campus-body .cn .katex-display, .campus-account .campus-body .ct .katex-display { max-width:100%; overflow-x:auto; overscroll-behavior-inline:contain }
+  .campus-account .campus-body .op .lib-tools { top:52px; gap:6px; padding:7px 10px }
+  .campus-account .campus-body .op .lib-tools select { flex:1 1 120px }
+  .campus-account .campus-body .op .lib-tools a { font-size:13px }
+  .focus-reading { padding:16px }
+  .focus-reading > a > span { display:block }
+  .campus-account .campus-body .cn .cn-field select { min-width:0; flex:1; max-width:100% }
+  .campus-account .campus-body .cn .cn-field { flex:1 1 100% }
+  .campus-account .campus-body .cn .cn-row .cn-refs[data-no-problems] { display:none }
+}

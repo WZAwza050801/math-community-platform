@@ -282,6 +282,7 @@ def discussion_list(
     media_only: bool = False,
     include_thumbnails: bool = False,
     page_links: dict | None = None,
+    channel: str = 'all',
 ) -> dict:
     if not forum_ok:
         return {"items": [], "nextCursor": None, "topicsState": "unavailable", "sort": sort}
@@ -294,12 +295,23 @@ def discussion_list(
         if community_row is None:
             raise ApiError(404, "not_found", "这个专题不存在或尚未公开。")
         topics = [topic for topic in topics if topic["community_id"] == community_row["id"]]
+    if channel == 'unanswered':
+        answered = {r[0] for r in conn.execute("""SELECT DISTINCT p.topic_id FROM posts p
+                        JOIN users u ON u.forum_user_id=p.author_id
+                        WHERE p.state='published' AND p.post_number>1""")}
+        topics = [t for t in topics if t['id'] not in answered and not t['reply_locked_at']]
+    elif channel in ('proof_attempt','new_question','discussion'):
+        topics = [t for t in topics if t['topic_kind']==channel]
+    elif channel != 'all':
+        raise ApiError(422, 'invalid_field', '请选择有效的讨论分组。')
     images = _public_discussion_images(conn) if media_only else None
     if media_only:
         topics = [topic for topic in topics if topic['id'] in images]
     topics = _sort_topics(topics, sort)
     keys = [f"discussion:{topic['id']}" for topic in topics]
     signature = f"discussions:{community or ''}:{sort}" + (':media:1' if media_only else '')
+    if channel!='all':
+        signature += ':channel:'+channel
     chosen, next_cursor = _page(conn, signature, keys, cursor, limit, page_links=page_links)
     by_id = {topic["id"]: topic for topic in topics}
     chosen_ids = [int(key.split(':', 1)[1]) for key in chosen]
@@ -563,6 +575,7 @@ def search(
     period: str = 'all',
     page_links: dict | None = None,
     library=None,
+    area: str = '',
 ) -> dict:
     if scope not in {"all", "problem", "news", "discussion", "community"}:
         raise ApiError(422, "invalid_field", "搜索范围无效。", {"scope": "选择问题、讨论、新闻或全部。"})
@@ -664,6 +677,9 @@ def search(
         from site_app.campus_search import order_results
         members = library if include_research and scope in ('all','problem') and not (community or kind) else None
         matched, metadata = order_results(conn, matched, openings, normalized, sort, period, members)
+        if area and members:
+            eligible = members.area_uids(conn, area)
+            matched = [row for row in matched if row['doc_key'].partition(':')[2] in eligible]
     else:
         matched.sort(key=lambda row: row["entity_id"])
         matched.sort(key=lambda row: row["published_at"], reverse=True)
@@ -677,6 +693,8 @@ def search(
         signature += f':community:{community or ""}:kind:{kind or ""}'
     if page_links is not None:
         signature = f'campus:{sort}:{period}:{limit}:{signature}'
+        if area:
+            signature += ':field:' + area
     chosen, next_cursor = _page(conn, signature, keys, cursor, limit, page_links=page_links)
     by_key = {row["doc_key"]: row for row in matched}
     items = []

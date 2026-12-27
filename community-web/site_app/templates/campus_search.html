@@ -11,7 +11,7 @@
 <div class="ct ct-list cs">
   <header class="ct-head">
     <h1>搜索</h1>
-    <p>可以搜问题编号、新闻或讨论标题。</p>
+    <p>可以搜问题编号、新闻或讨论标题。{% if areas %}用空格组合题目关键词，或输入 MSC:53、MSC:60J45。{% endif %}</p>
   </header>
   <form id="ct-filter" action="/search" method="get" role="search" aria-label="站内搜索">
     <input type="search" aria-label="搜索" name="q" value="{{ query }}" placeholder="输入问题编号或关键词" maxlength="200" enterkeyhint="search" required{% if message %} aria-describedby="search-error"{% endif %}>
@@ -36,6 +36,22 @@
     </select>
     {% endif %}
   </div>
+  {% if scope == 'problem' and areas %}
+  <div class="focus-picks">
+    <label>数学领域
+      <select name="field" form="ct-filter"{% if query %} data-ct-submit{% endif %}>
+        <option value="">全部领域</option>
+        {% for key,field in areas.items() %}<option value="{{ key }}"{% if area==key %} selected{% endif %}>{{ field.label }}</option>{% endfor %}
+      </select>
+    </label>
+    {% if query|length <= 160 %}<a href="/problems?field={{ area|urlencode }}&amp;q={{ query|urlencode }}">在题库中细分方向 →</a>{% endif %}
+  </div>
+  {% endif %}
+  {% if areas and not query %}
+  <nav class="focus-picks" aria-label="按数学领域浏览">
+    {% for key,field in areas.items() %}<a href="/problems?field={{ key }}">{{ field.label }}</a>{% endfor %}
+  </nav>
+  {% endif %}
   {% if scope == 'discussion' %}
   <div class="cs-topic">
     <select name="community" form="ct-filter" aria-label="讨论专题"{% if query %} data-ct-submit{% endif %}>

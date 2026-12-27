@@ -42,6 +42,13 @@
   <div class="read-columns">
   <div class="read-content">
   {% endif %}
+  {% if campusUI %}
+  <nav class="focus-picks" aria-label="讨论分组">
+    {% for key,label in [('all','全部讨论'),('unanswered','等待回应'),('proof_attempt','证明尝试'),('new_question','新问题'),('discussion','交流')] %}
+    <a href="{{ channels[key] }}" {% if channel==key %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
   <div class="discussion-controls">
   <nav class="mode" aria-label="讨论排序">
     <a href="{{ newestHref }}" {% if sort == "new" %}aria-current="page"{% endif %}>最新</a>
@@ -49,6 +56,7 @@
   </nav>
   <form method="get" action="/discussions"{% if campusUI %} id="ct-filter"{% endif %}>
     <input type="hidden" name="sort" value="{{ sort }}">
+    {% if campusUI and channel!='all' %}<input type="hidden" name="channel" value="{{ channel }}">{% endif %}
     <input type="hidden" name="view" value="{{ view }}">
     <label>{% if campusUI %}<span class="ac-sr">专题</span>{% else %}专题 {% endif %}<select name="community">
       <option value="">全部专题</option>

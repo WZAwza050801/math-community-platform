@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 
 from site_app.anonymity import masked_nickname
 from site_app.errors import ApiError
+from site_app.campus_fields import FIELDS
 from site_app.read_api import NEWS_TIMEZONE, _news_public, _search_rank, parse_time, search
 from site_app.trial_editions import current
 
@@ -88,6 +89,9 @@ def page_context(conn, origin, params, *, include_research, communities, library
         raise ApiError(422, 'invalid_field', '搜索范围、排序、时间范围或每页数量无效。')
     if scope == 'all' and (community or kind != 'all'):
         scope = 'discussion'
+    area = params.get('field', '')
+    if area and (not library or scope!='problem' or area not in FIELDS):
+        raise ApiError(422, 'invalid_field', '请在问题搜索中选择有效的数学领域。')
     if scope == 'community':
         sort, period = 'relevance', 'all'
     message = '请输入关键词。' if not query and 'q' in params else ''
@@ -98,7 +102,7 @@ def page_context(conn, origin, params, *, include_research, communities, library
         try:
             result = search(conn, origin, q=query, scope=scope, cursor=params.get('cursor'), limit=int(size),
                             community=community, kind=kind, include_research=include_research,
-                            sort=sort, period=period, page_links=links, library=library)
+                            sort=sort, period=period, page_links=links, library=library, area=area)
         except ApiError as exc:
             if exc.code == 'snapshot_expired':
                 expired = True
@@ -118,6 +122,8 @@ def page_context(conn, origin, params, *, include_research, communities, library
         if not query:
             args.pop('q')
         args.update(changes)
+        if args['scope']=='problem' and area:
+            args['field'] = area
         if args['scope'] == 'discussion':
             args.update(community=community, kind=kind)
         if args['scope'] == 'community':
@@ -133,6 +139,7 @@ def page_context(conn, origin, params, *, include_research, communities, library
         'community': community, 'kind': kind, 'communities': communities, 'result': result,
         'message': message, 'expired': expired, 'refreshHref': url(),
         'pageLinks': links, 'nextHref': url(cursor=result['nextCursor']) if result and result['nextCursor'] else None,
+        'area': area, 'areas': FIELDS if library else {},
         'scopes': SCOPES, 'periods': PERIODS, 'sorts': SORTS,
         'scopeLinks': {key: url(scope=key) for key in SCOPES},
         'sortLinks': {key: url(sort=key) for key in SORTS},

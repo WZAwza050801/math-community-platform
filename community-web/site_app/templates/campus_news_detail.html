@@ -29,6 +29,7 @@
   <div class="cn-body">
     {% if item.imageUrl %}<img src="{{ item.imageUrl }}" alt="" referrerpolicy="no-referrer">{% endif %}
     {% if item.automatic %}
+    <p class="focus-notice">预印本题录由 arXiv 元数据生成，收录不代表同行评审。请核对原始来源和版本记录。</p>
     {% for line in feedLines if line.strip() %}<p>{{ line }}</p>{% endfor %}
     {% else %}
     {{ articleHtml | safe }}

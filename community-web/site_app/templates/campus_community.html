@@ -3,6 +3,11 @@
 {% block head %}
 {% include "_campus_discussion_assets.html" %}
 <link rel="stylesheet" href="/static/campus-communities.css?v=1">
+{% if study %}
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+{% endif %}
 {% endblock %}
 {% block body_class %}campus-community{% endblock %}
 {% block body %}
@@ -23,6 +28,17 @@
       <a class="ct-primary" href="{{ path }}/compose">在这个专题发表主题</a>
     </div>
   </header>
+  {% if study %}
+  <section class="focus-reading">
+    <div><h2>从一道题开始</h2><a href="/problems?field={{ area }}">查看 {{ studyCount }} 道题 →</a></div>
+    {% for row in study %}
+    <a href="{{ '/audit-problems/' if row.draft and row.draft.kind!='existing' else '/problems/' }}{{ row.problemUid|urlencode }}">
+      <span>{{ row.problemUid }}</span> <b data-problem-math>{{ row.title }}</b>
+    </a>
+    {% endfor %}
+    <p>试读题目按数学分类关联。讨论时请附题号和来源。</p>
+  </section>
+  {% endif %}
   <div class="discussion-controls">
     <nav class="mode" aria-label="专题排序">
       {% for value,label in sorts.items() %}

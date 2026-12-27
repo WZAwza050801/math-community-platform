@@ -9,7 +9,7 @@
   {% if catalog is defined %}
   <nav class="op-crumb" aria-label="面包屑"><a href="/">首页</a> / 开放问题</nav>
   <header class="op-lead">
-    <span class="op-badge" aria-label="找到 {{ catalog.total }} 道题">共 {{ catalog.total }} 个</span>
+    <span class="op-badge" aria-label="找到 {{ catalog.total }} 道题">共 {{ catalog.total }} 道题</span>
     <h1>开放问题</h1>
     {% if request.app.state.audit_reading_count | default(0) %}
     <nav class="lib-tabs" aria-label="题库分组">
@@ -22,6 +22,9 @@
   <form action="/problems" method="get" id="op-filter">
     {% if catalog.group %}<input type="hidden" name="group" value="{{ catalog.group }}">{% endif %}
     <input type="hidden" name="status" value="{{ catalog.status }}">
+    {% if activeArea %}
+    <nav class="focus-picks" aria-label="相关专题"><a href="/communities/{{ activeArea }}">进入{{ catalog.fields[activeArea].label }}专题 →</a><a href="/problems">清除筛选</a></nav>
+    {% endif %}
     <nav class="op-tabs" aria-label="题目筛选">
       {% for label, href, active in catalog.tabs %}
       <a href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ label }}</a>
@@ -41,7 +44,7 @@
     {% if catalog.groups %}
     <div class="lib-search"><input type="search" id="catalog-q" aria-label="关键词" name="q" value="{{ f.q }}" maxlength="160" placeholder="搜索题号、标题、正文或 MSC"><button type="submit">搜索题目</button></div>
     {% endif %}
-    <details{% if (f.q and not catalog.groups) or f.paper or f.direction or f.year_from or f.year_to or f.field %} open{% endif %}>
+    <details{% if ((f.q or f.field) and not catalog.groups) or f.paper or f.direction or f.year_from or f.year_to or f.subfield %} open{% endif %}>
       <summary>更多筛选</summary>
       <div class="op-advanced">
         {% if not catalog.groups %}<label for="catalog-q">关键词<input id="catalog-q" name="q" value="{{ f.q }}" maxlength="160"></label>
@@ -111,7 +114,9 @@
     <nav aria-label="搜索结果分页">
       {% if catalog.previous %}<a href="{{ catalog.previous }}" rel="prev" aria-label="上一页">‹</a>{% endif %}
       {% for page, href, active in catalog.pages %}
+      {% if loop.first or loop.last or (page-currentPage)|abs <= 2 %}
       <a href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ page }}</a>
+      {% elif (page-currentPage)|abs == 3 %}<span>…</span>{% endif %}
       {% endfor %}
       {% if catalog.next %}<a href="{{ catalog.next }}" rel="next" aria-label="下一页">›</a>{% endif %}
     </nav>

@@ -33,6 +33,9 @@
   {% if not staffUI and not accountUI %}<link rel="stylesheet" href="/static/redesign.css?v=read-r1">{% endif %}
   {% if campusUI %}
   <link rel="stylesheet" href="/static/campus-account.css?v=nav2">
+  {% if not request.url.path.startswith('/account/spaces') %}
+  <link rel="stylesheet" href="/static/campus-browse.css?v=1">
+  {% endif %}
   <script defer src="/static/campus-account.js?v=nav1"></script>
   {% if staffUI %}
   <link rel="stylesheet" href="/static/campus-staff.css?v=1">

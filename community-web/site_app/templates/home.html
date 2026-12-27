@@ -87,7 +87,7 @@
         {% endif %}
         <time class="meta" datetime="{{ item.archiveDate if item.archiveDate and item.archiveDate != item.publishedDate else item.publishedAt }}">{{ item.archiveDate or item.publishedDate }}</time>
         <div>
-          <h2><a href="/news/{{ item.slug }}">{{ item.title }}</a></h2>
+          <h2><a href="/news/{{ item.slug }}"{% if reading %} data-problem-math{% endif %}>{{ item.title }}</a></h2>
           <p>{{ item.summary }}</p>
           <p class="meta">{{ item.sourceName }}</p>
         </div>
@@ -103,6 +103,9 @@
     <h2 class="panel-title" data-home-module="stats">校内试读</h2>
     <div class="panel" data-home-module="stats">
       <p><a href="/problems">{{ reading.total }} 道题目</a> · <a href="/discussions">最新讨论 →</a></p>
+      <nav class="focus-picks" aria-label="参与讨论">
+        <a href="/communities">按方向找专题</a><a href="/discussions?channel=unanswered">等待回应</a>
+      </nav>
       <p class="meta">题库按编号统计，包含原有题目和外部候选。请以各题标注的审校状态为准。</p>
     </div>
     {% elif siteStats %}

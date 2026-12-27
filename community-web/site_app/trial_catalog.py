@@ -61,7 +61,9 @@ def search(conn, *, q='', paper='', direction='', year_from='', year_to='', offs
     if (max(len(q), len(paper), len(direction)) > 160 or not 0 <= offset <= 100000
             or (year_from is not None and year_to is not None and year_from > year_to)):
         raise ApiError(422, 'invalid_field', '请核对搜索字段长度和发表年份范围。')
-    selected_field = RESEARCH_FIELDS.get(field)
+    from site_app.campus_fields import FIELDS, keywords
+    fields = FIELDS if library else RESEARCH_FIELDS
+    selected_field = fields.get(field)
     subfields = selected_field['subfields'] if selected_field else {}
     if (field and not selected_field) or (subfield and subfield not in subfields):
         raise ApiError(422, 'invalid_field', '请核对研究方向和子方向。')
@@ -75,7 +77,17 @@ def search(conn, *, q='', paper='', direction='', year_from='', year_to='', offs
     selected_subfields = {subfield} if subfield else subfields.keys()
     field_codes = {code.lower() for key in selected_subfields for code in subfields[key][1]}
     field_conditions = []
-    if field_codes:
+    prefixes = {code for code in field_codes if len(code)==2}
+    if prefixes:
+        field_conditions.append('''EXISTS (SELECT 1 FROM trial_catalog_directions d
+            WHERE d.uid=r.uid AND substr(d.code,1,2) IN (SELECT value FROM json_each(?)))''')
+        args.append(json.dumps(sorted(prefixes)))
+    if library and field_codes:
+        snapshot = [uid for uid,rec in library.index.items() if rec['kind']=='existing'
+                    and any(c[:2] in prefixes or c.lower() in field_codes for c in rec['msc'])]
+        field_conditions.append('r.uid IN (SELECT value FROM json_each(?))')
+        args.append(json.dumps(snapshot))
+    if field_codes and not prefixes:
         code_params = ','.join('?' for _ in field_codes)
         field_conditions.append(f'''EXISTS (SELECT 1 FROM trial_catalog_directions d
             WHERE d.uid=r.uid AND d.code IN ({code_params}))''')
@@ -128,6 +140,12 @@ def search(conn, *, q='', paper='', direction='', year_from='', year_to='', offs
             AND (d.code LIKE ? ESCAPE '\\' OR d.name_zh LIKE ? ESCAPE '\\' OR d.name_en LIKE ? ESCAPE '\\'
                  OR d.branch_zh LIKE ? ESCAPE '\\' OR d.branch_en LIKE ? ESCAPE '\\'))""")
         args.extend((literal + '%', term, term, term, term))
+        if library:
+            extra_directions = [uid for uid,rec in library.index.items() if rec['kind']=='existing'
+                                and (direction in keywords(rec['msc']) or
+                                     any(c.lower().startswith(direction.lower()) for c in rec['msc']))]
+            conditions[-1] = '(' + conditions[-1] + ' OR r.uid IN (SELECT value FROM json_each(?)))'
+            args.append(json.dumps(extra_directions))
     where = ' WHERE ' + ' AND '.join(conditions) if conditions else ''
     total = conn.execute('SELECT count(*) FROM trial_releases r' + where, args).fetchone()[0]
     # Only catalogued releases have verified paper/year metadata and discussion counts.
@@ -137,9 +155,9 @@ def search(conn, *, q='', paper='', direction='', year_from='', year_to='', offs
             if draft['kind']=='existing' or (group and group!=draft['kind']):
                 continue
             codes = [code.lower() for code in draft['msc']]
-            if selected_field and field_codes.isdisjoint(codes):
+            if selected_field and field_codes.isdisjoint(codes) and prefixes.isdisjoint(c[:2] for c in codes):
                 continue
-            if direction and not any(code.startswith(direction.lower()) or
+            if direction and direction not in keywords(codes) and not any(code.startswith(direction.lower()) or
                                      direction.casefold() in MSC_LABELS.get(code.upper(),'').casefold()
                                      for code in codes):
                 continue
@@ -172,7 +190,7 @@ def search(conn, *, q='', paper='', direction='', year_from='', year_to='', offs
             code = match['code'].upper()
             if item['topics']:
                 item.setdefault('original_msc', []).append(code)
-            if match['code'] in field_codes:
+            if match['code'] in field_codes or code[:2] in prefixes:
                 label = MSC_LABELS.get(code) or match['name_zh'] or match['name_en']
                 item.setdefault('field_matches', []).append({'code': code, 'label': label})
     for draft in extra[start:start+size-len(items)]:
@@ -196,9 +214,16 @@ def search(conn, *, q='', paper='', direction='', year_from='', year_to='', offs
 
     tabs = [(label, href(tab=key), status == key) for key, label in
             (('', '全部'), ('pending', '待核对'), ('reviewed', '人工已审'), ('discussed', '有讨论'))]
-    groups = [(label,'/problems?'+urlencode({'group':key}) if key else '/problems',key==group)
-              for key,label in LABELS.items()] if library else []
-    return {'items': list(items.values()), 'total': total, 'groups':groups, 'group':group, 'filters': filters, 'fields': RESEARCH_FIELDS,
+    def group_href(key):
+        query = {k:v for k,v in params.items() if k!='group'}
+        if key:
+            query['group'] = key
+        if status:
+            query['status'] = status
+        return '/problems?' + urlencode(query) if query else '/problems'
+
+    groups = [(label,group_href(key),key==group) for key,label in LABELS.items()] if library else []
+    return {'items': list(items.values()), 'total': total, 'groups':groups, 'group':group, 'filters': filters, 'fields': fields,
             'tabs': tabs, 'status': status, 'size': size, 'sizes': PAGE_SIZES,
             'pages': [(i // size + 1, href(i), i <= offset < i + size) for i in range(0, total, size)],
             'previous': href(max(0, offset-size)) if offset else None,
