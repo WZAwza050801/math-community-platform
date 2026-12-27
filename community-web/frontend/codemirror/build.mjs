@@ -18,8 +18,19 @@ const result = await build({
   target: 'es2020',
 });
 
+const worker = await build({
+  absWorkingDir: here,
+  entryPoints: ['worker.js'],
+  outfile: join(output, 'analysis-worker.js'),
+  bundle: true,
+  minify: true,
+  metafile: true,
+  format: 'iife',
+  target: 'es2020',
+});
+
 const names = new Set();
-for (const path of Object.keys(result.metafile.inputs)) {
+for (const path of Object.keys({...result.metafile.inputs, ...worker.metafile.inputs})) {
   const dependency = /^node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(path);
   if (dependency) names.add(dependency[1]);
 }

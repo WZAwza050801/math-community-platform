@@ -25,7 +25,7 @@
       <input type="hidden" name="kind" value="evidence">
       <label>对应位置<input name="location" maxlength="250" required placeholder="题面中的命题或段落"></label>
       <label>来源与日期<input name="source" maxlength="1000" required placeholder="论文、版本日期、页码或定理编号"></label>
-      <label>研究进展与适用条件<textarea name="body" rows="6" maxlength="4000" required placeholder="说明结论、适用范围和仍需核对的部分"></textarea></label>
+      <label>研究进展与适用条件<textarea name="body" rows="6" maxlength="4000" required placeholder="说明结论、适用范围和仍需核对的部分" data-mi="markdown"></textarea></label>
       <div class="pp-actions"><button class="pp-button pp-primary" type="submit">提交审校</button><a href="{{ back }}">取消</a></div>
     </form>
   </section>

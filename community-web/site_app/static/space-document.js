@@ -95,6 +95,7 @@
     view = new EditorView({
       parent:$('[data-editor]'),
       state:EditorState.create({doc:data.body, extensions:[
+        window.CommunityCodeMirror.intelligence(),
         history(), keymap.of([...defaultKeymap,...historyKeymap]), markdown(), EditorView.lineWrapping,
         collab({startVersion:data.version,clientID}), carets,
         EditorView.contentAttributes.of({'aria-label':'实时文档正文',spellcheck:'false'}),

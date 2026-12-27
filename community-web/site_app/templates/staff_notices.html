@@ -11,7 +11,7 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="intentId" value="{{ intent }}">
       <label>标题 <input name="title" maxlength="160" required></label>
-      <label>正文 <textarea name="body" maxlength="12000" required></textarea></label>
+      <label>正文 <textarea name="body" maxlength="12000" required data-mi="markdown"></textarea></label>
       <label>生效时间 <input name="startsAt" placeholder="可留空，含时区"></label>
       <label>结束时间 <input name="endsAt" placeholder="可留空，含时区"></label>
       <button type="submit">保存草稿</button>
@@ -29,7 +29,7 @@
       <input type="hidden" name="expectedVersion" value="{{ notice.version }}">
       <input type="hidden" name="action" value="save">
       <label>标题 <input name="title" value="{{ notice.title }}" maxlength="160" required></label>
-      <label>正文 <textarea name="body" maxlength="12000" required>{{ notice.body }}</textarea></label>
+      <label>正文 <textarea name="body" maxlength="12000" required data-mi="markdown">{{ notice.body }}</textarea></label>
       <label>生效时间 <input name="startsAt" value="{{ notice.starts_at or '' }}"></label>
       <label>结束时间 <input name="endsAt" value="{{ notice.ends_at or '' }}"></label>
       <button type="submit">保存修改</button>

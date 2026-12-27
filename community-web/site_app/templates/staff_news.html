@@ -40,7 +40,7 @@
         <label class="staff-news-field"><span>标题</span><input name="title" maxlength="200" value="{{ draft.title or '' }}" required></label>
         <label class="staff-news-field"><span>来源名称</span><input name="sourceName" value="{{ draft.sourceName or '' }}"></label>
         <label class="staff-news-field staff-news-field-wide"><span>摘要</span><textarea name="summary" rows="3" maxlength="1000" required>{{ draft.summary or '' }}</textarea></label>
-        <label class="staff-news-field staff-news-field-wide"><span>正文</span><textarea class="staff-news-body-input" name="body" rows="10" maxlength="50000" required>{{ draft.body or '' }}</textarea></label>
+        <label class="staff-news-field staff-news-field-wide"><span>正文</span><textarea class="staff-news-body-input" name="body" rows="10" maxlength="50000" required data-mi="markdown">{{ draft.body or '' }}</textarea></label>
         <label class="staff-news-field staff-news-field-wide"><span>原始链接</span><input name="sourceUrl" inputmode="url" value="{{ draft.sourceUrl or '' }}" placeholder="HTTPS 链接或本站来源档案地址"></label>
         <label class="staff-news-field"><span>原文发布日期（可选）</span><input name="sourcePublishedOn" type="date" value="{{ draft.sourcePublishedOn or '' }}"></label>
         {% if news_page is defined %}<label class="staff-news-field"><span>归档日期（可选）</span><input name="editionOn" type="date" value="{{ draft.editionOn or '' }}"></label>{% endif %}

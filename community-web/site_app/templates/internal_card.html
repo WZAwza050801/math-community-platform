@@ -50,7 +50,7 @@
           <option value="needs_revision" {% if review_form.get('kind') == 'needs_revision' %}selected{% endif %}>发现需要修改的问题</option>
           <option value="consistent" {% if review_form.get('kind') == 'consistent' %}selected{% endif %}>已核对，认为当前内容与所查资料一致</option>
         </select></p>
-        <p><label for="review-body">说明核对范围、依据或修改建议</label><br><textarea id="review-body" name="body" rows="5" maxlength="5000" required>{{ review_form.get('body', '') }}</textarea></p>
+        <p><label for="review-body">说明核对范围、依据或修改建议</label><br><textarea id="review-body" name="body" rows="5" maxlength="5000" required data-mi="markdown">{{ review_form.get('body', '') }}</textarea></p>
         <p role="status" data-review-draft-status></p><button type="submit">提交审校意见</button>
       </form>
       {% for note in review_notes %}<article><h3>{{ note.author }} · {{ note.created_at }}</h3><p>{{ '阅读稿第 ' ~ note.draft_revision ~ ' 版意见' if note.draft_revision else '原始题卡意见' }} · {{ {'comment': '补充意见', 'needs_revision': '需要修改', 'consistent': '认为与所查资料一致'}.get(note.kind, '审校意见') }}{% if note.source_stale %} · 题卡原文已更新，请重新核对{% elif note.draft_unavailable %} · 阅读稿暂不可用，无法确认版本{% elif note.draft_stale %} · 阅读稿已更新，请重新核对{% endif %}</p><p style="white-space: pre-wrap">{{ note.body }}</p></article>{% else %}<p>目前没有师生审校意见。</p>{% endfor %}

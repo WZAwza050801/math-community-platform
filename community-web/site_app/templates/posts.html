@@ -42,7 +42,7 @@
         <input type="hidden" name="writeCsrf" value="{{ writeCsrf }}">
         <input type="hidden" name="expectedVersion" value="{{ topic.version }}">
         <input type="hidden" name="intentId" value="{{ intent }}-{{ topic.topicId }}">
-        <label>修订正文 <textarea name="sourceMarkdown" data-private-draft-field required>{{ topic.sourceMarkdown or '' }}</textarea></label>
+        <label>修订正文 <textarea name="sourceMarkdown" data-private-draft-field required data-mi="markdown">{{ topic.sourceMarkdown or '' }}</textarea></label>
         {% include "content_preview.html" %}
         <button type="submit">重新提交</button>
       </form>
@@ -68,7 +68,7 @@
       <input type="hidden" name="writeCsrf" value="{{ writeCsrf }}">
       <input type="hidden" name="intentId" value="{{ intent }}-resubmit-{{ reply.postNumber }}">
       <input type="hidden" name="expectedPostVersion" value="{{ reply.version }}">
-      <label>修改正文 <textarea name="sourceMarkdown" rows="10" required>{{ reply.sourceMarkdown or '' }}</textarea></label>
+      <label>修改正文 <textarea name="sourceMarkdown" rows="10" required data-mi="markdown">{{ reply.sourceMarkdown or '' }}</textarea></label>
       {% include "content_preview.html" %}
       <button type="submit">修改并重新提交</button>
     </form>

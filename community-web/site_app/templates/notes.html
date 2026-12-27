@@ -21,7 +21,7 @@
     <form method="post" action="/account/notes" class="stack" data-note-create>
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label>题目 UID <input name="problemUid" value="{{ createUid }}" maxlength="80" required autocomplete="off"></label>
-      <label>笔记正文 <textarea name="body" rows="8" maxlength="20000" required>{{ createBody }}</textarea></label>
+      <label>笔记正文 <textarea name="body" rows="8" maxlength="20000" required data-mi="markdown">{{ createBody }}</textarea></label>
       <button type="submit">保存研究笔记</button>
     </form>
   </section>
@@ -41,7 +41,7 @@
     <form method="post" action="/account/notes/{{ note.noteId | urlencode }}" class="stack">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="expectedRevision" value="{{ note.revision }}">
-      <label>笔记正文 <textarea name="body" rows="8" maxlength="20000" required>{% if draftNote == note.noteId %}{{ draftBody }}{% else %}{{ note.body }}{% endif %}</textarea></label>
+      <label>笔记正文 <textarea name="body" rows="8" maxlength="20000" required data-mi="markdown">{% if draftNote == note.noteId %}{{ draftBody }}{% else %}{{ note.body }}{% endif %}</textarea></label>
       <div>
         <button type="submit" name="action" value="update">保存修订</button>
         {% if note.sourceChanged %}<button type="submit" name="action" value="rebase" formnovalidate>重绑定到当前题目版本</button>{% endif %}

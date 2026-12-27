@@ -89,7 +89,7 @@
       <section class="ib-box wk-log">
         <div class="rs-between"><h2>讨论与记录</h2><small>共 {{ events|length }} 条</small></div>
         <form method="post" class="st-comment">{{ fields(detail) }}
-          <textarea name="body" required rows="3" maxlength="2000" placeholder="写下进展或问题，可用 @用户名 提醒成员" aria-label="补充讨论" data-private-draft-field></textarea>
+          <textarea name="body" required rows="3" maxlength="2000" placeholder="写下进展或问题，可用 @用户名 提醒成员" aria-label="补充讨论" data-private-draft-field data-mi="compact"></textarea>
           <div class="rs-between"><small>支持 $LaTeX$ 公式</small><button class="ac-btn solid" name="action" value="comment">提交讨论</button></div>
         </form>
         <ol>

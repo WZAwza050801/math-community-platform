@@ -38,7 +38,7 @@
   <form class="stack" method="post">
     {{ hidden('propose') }}
     <label>标题 <input name="title" value="{{ proposal.title if proposal and proposal.base_version == edition.version else edition.title }}" required maxlength="300"></label>
-    <label>Markdown 原稿 <textarea name="markdown" required maxlength="24000" rows="10">{{ proposal.markdown if proposal and proposal.base_version == edition.version else edition.markdown }}</textarea></label>
+    <label>Markdown 原稿 <textarea name="markdown" required maxlength="24000" rows="10" data-mi="markdown">{{ proposal.markdown if proposal and proposal.base_version == edition.version else edition.markdown }}</textarea></label>
     <label>内部修订说明 <textarea name="reason" required maxlength="4000"></textarea></label>
     <button>保存新修订稿</button>
   </form>

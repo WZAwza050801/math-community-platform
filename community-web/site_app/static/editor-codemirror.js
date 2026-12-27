@@ -27,6 +27,7 @@
     }
 
     const extensions = [
+      cm.intelligence(),
       cm.history(),
       cm.keymap.of([...cm.historyKeymap, ...cm.defaultKeymap]),
       cm.markdown({addKeymap: false, completeHTMLTags: false}),

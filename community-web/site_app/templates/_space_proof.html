@@ -10,7 +10,7 @@
 
 {% macro discussion(row, history) %}
 <form method="post" class="pf-comment">{{ fields(row) }}
-  <textarea name="body" required rows="2" maxlength="2000" placeholder="写下意见，可用 @用户名 提醒成员" aria-label="补充讨论" data-private-draft-field></textarea>
+  <textarea name="body" required rows="2" maxlength="2000" placeholder="写下意见，可用 @用户名 提醒成员" aria-label="补充讨论" data-private-draft-field data-mi="compact"></textarea>
   <button class="ac-btn" name="action" value="comment">提交讨论</button>
 </form>
 <ol>
@@ -133,7 +133,7 @@
             {% else %}
             <h2>复核这一步</h2>
             <form method="post">{{ fields(detail) }}
-              <textarea name="body" rows="4" maxlength="2000" aria-label="复核意见" placeholder="核对前提、推导与适用范围。建议修改时请写明理由。" data-private-draft-field required></textarea>
+              <textarea name="body" rows="4" maxlength="2000" aria-label="复核意见" placeholder="核对前提、推导与适用范围。建议修改时请写明理由。" data-private-draft-field required data-mi="compact"></textarea>
               <div class="rs-between">
                 <small>意见将绑定第 {{ detail.version }} 版</small>
                 <div class="rs-line">

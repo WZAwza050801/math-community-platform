@@ -135,7 +135,7 @@
           {{ token() }}<input type="hidden" name="revision" value="{{ room.revision }}">
           <input type="hidden" name="draftKey" value="{{ privateDraft.token if privateDraft else '' }}">
           {% include "_space_note_tools.html" %}
-          <textarea required name="body" aria-label="共享笔记" maxlength="16000" rows="7" data-private-draft-field>{{ privateDraft.body if privateDraft else room.note }}</textarea>
+          <textarea required name="body" aria-label="共享笔记" maxlength="16000" rows="7" data-private-draft-field data-mi="markdown">{{ privateDraft.body if privateDraft else room.note }}</textarea>
           <div class="rs-between">
             <small role="status" data-draft-status>{{ '已载入个人草稿 · 仅自己可见' if privateDraft else '启用脚本后可自动暂存个人草稿' }}</small>
             <button type="button" class="ac-btn" data-discard-draft hidden>舍弃草稿</button>
@@ -163,7 +163,7 @@
             {% endfor %}
           </select>
         </div>
-        <textarea name="body" required maxlength="3000" aria-label="讨论内容" rows="3" placeholder="写下证明思路、问题或论文导读，支持 $LaTeX$" data-private-draft-field></textarea>
+        <textarea name="body" required maxlength="3000" aria-label="讨论内容" rows="3" placeholder="写下证明思路、问题或论文导读，支持 $LaTeX$" data-private-draft-field data-mi="markdown"></textarea>
         <div class="rs-between"><small>仅空间成员可见</small><button class="ac-btn solid" type="submit">发布到空间</button></div>
       </form>
     </section>

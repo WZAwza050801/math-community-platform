@@ -26,7 +26,7 @@
           <option value="needs_revision" {% if review_form.get('kind') == 'needs_revision' %}selected{% endif %}>发现需要修改的问题</option>
           <option value="consistent" {% if review_form.get('kind') == 'consistent' %}selected{% endif %}>已核对，认为内容与来源一致</option>
         </select></p>
-        <p><label for="review-body">说明核对范围、依据或修改建议</label><br><textarea id="review-body" name="body" rows="5" maxlength="5000" required>{{ review_form.get('body', '') }}</textarea></p>
+        <p><label for="review-body">说明核对范围、依据或修改建议</label><br><textarea id="review-body" name="body" rows="5" maxlength="5000" required data-mi="markdown">{{ review_form.get('body', '') }}</textarea></p>
         <p role="status" data-review-draft-status></p>
         <button type="submit">提交审校意见</button>
       </form>

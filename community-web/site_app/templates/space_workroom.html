@@ -44,7 +44,7 @@
   {% if row %}{{ fields(row) }}{% else %}{{ token() }}{% endif %}
   <label>{{ '任务内容' if task else '证明内容' }}
     <textarea name="body" required maxlength="{{ 500 if task else 6000 }}" rows="{{ 3 if task else 6 }}"
-      placeholder="{{ '例：检查引理的边界条件' if task else '写出论证和依据，支持 $LaTeX$' }}" data-private-draft-field>{{ row.body if row else '' }}</textarea>
+      placeholder="{{ '例：检查引理的边界条件' if task else '写出论证和依据，支持 $LaTeX$' }}" data-private-draft-field data-mi="markdown">{{ row.body if row else '' }}</textarea>
   </label>
   {% if task %}
   <label>负责人

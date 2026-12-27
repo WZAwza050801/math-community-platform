@@ -103,7 +103,7 @@
     {% if question_info %}{{ question(question_info, true) }}{% endif %}
     <form data-chat>
       <div class="gc-row" data-quote hidden><span></span><button class="ac-btn" type="button">取消引用</button></div>
-      <textarea name="body" maxlength="2000" rows="3" aria-label="群聊消息" placeholder="输入消息，支持 $LaTeX$、@成员和图片" data-private-draft-field></textarea>
+      <textarea name="body" maxlength="2000" rows="3" aria-label="群聊消息" placeholder="输入消息，支持 $LaTeX$、@成员和图片" data-private-draft-field data-mi="compact"></textarea>
       <div class="gc-row">
         <label class="ac-btn">添加图片<input type="file" class="ac-sr" accept="image/png,image/jpeg,image/webp" name="image"></label>
         <button class="ac-btn" type="button" data-clear hidden>移除图片</button>

@@ -14,9 +14,9 @@
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 <script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
 <script defer src="/static/math-render.js"></script>
-{% if not reading %}<script defer src="/static/vendor/codemirror/codemirror.js?v=collab1"></script>{% endif %}
+{% if not reading %}<script defer src="/static/vendor/codemirror/codemirror.js?v=mi1"></script>{% endif %}
 <script defer src="/static/space-realtime.js?v=1"></script>
-<script defer src="/static/space-{{ 'reader.js?v=1' if reading else 'document.js?v=2' }}"></script>
+<script defer src="/static/space-{{ 'reader.js?v=1' if reading else 'document.js?v=mi1' }}"></script>
 {% endblock %}
 {% block description %}<a href="{{ url }}">研究空间</a>　/　{{ room.title }}{% endblock %}
 {% block action %}

@@ -81,7 +81,7 @@
         </div>
         {% if selected %}<div class="nb-preview">{{ rendered | safe }}</div>{% endif %}
         <div class="nb-edit">
-          <label><span class="ac-sr">笔记正文</span><textarea name="body" rows="12" maxlength="20000" required placeholder="写下推导、公式或下次阅读计划…" data-private-draft-field>{{ content }}</textarea></label>
+          <label><span class="ac-sr">笔记正文</span><textarea name="body" rows="12" maxlength="20000" required placeholder="写下推导、公式或下次阅读计划…" data-private-draft-field data-mi="markdown">{{ content }}</textarea></label>
           <p>支持 Markdown 和 LaTeX。标题与正文合计最多 20,000 字。{% if not selected %}首次保存后，编辑时可自动保存。{% endif %}</p>
           <div class="pp-actions">
             <button class="pp-button pp-primary" type="submit">{{ '保存修订' if selected else '保存研究笔记' }}</button>

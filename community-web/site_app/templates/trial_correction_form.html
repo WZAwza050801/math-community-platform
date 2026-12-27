@@ -10,7 +10,7 @@
     <input type="hidden" name="intent" value="{{ intent }}">
     <input type="hidden" name="version" value="{{ edition.version }}">
     <label>位置 <input name="location" maxlength="250" required placeholder="例如：第二段或公式（3）"></label>
-    <label>问题和建议 <textarea name="body" maxlength="4000" required></textarea></label>
+    <label>问题和建议 <textarea name="body" maxlength="4000" required data-mi="markdown"></textarea></label>
     <label>来源线索（选填） <input name="source" maxlength="1000"></label>
     <button type="submit">提交纠错</button>
   </form>

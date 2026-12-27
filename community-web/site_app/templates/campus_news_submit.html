@@ -44,7 +44,7 @@
       </label>
       <div class="cn-copy">
         <label>正文
-          <textarea name="body" maxlength="50000" placeholder="转述原文要点，不要直接复制" aria-describedby="cn-help" required>{{ body }}</textarea>
+          <textarea name="body" maxlength="50000" placeholder="转述原文要点，不要直接复制" aria-describedby="cn-help" required data-mi="markdown">{{ body }}</textarea>
         </label>
         <p id="cn-help" class="cn-hint">支持公式与图片，和讨论楼层同一套写法。{% if not blocked %}
           <button type="button" data-picture-open aria-expanded="false" aria-controls="cn-picture" hidden>插入图片</button>{% endif %}
