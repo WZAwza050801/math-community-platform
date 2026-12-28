@@ -10,19 +10,19 @@
 {% macro changed(parts) -%}
   <code>{% for highlight,text in parts %}{% if highlight %}<mark>{{ text }}</mark>{% else %}{{ text or '（空行）' }}{% endif %}{% endfor %}</code>
 {%- endmacro %}
-{% macro snippets() %}
+{% macro snippets(old='修改前',new='送审稿',empty='两版题名、正文和来源没有文字差异。可切换对比基准，核实送审说明。') %}
 <div class="pr-changes">
   {% for name,lines in differences.items() %}
     <section><h2>{{ name }}</h2>
       {% for i,a,j,b in lines %}
       <div class="pr-pair">
-        {% if a is not none %}<div class="pr-old"><small>− 修改前 · 第 {{ i }} 行起</small>{{ changed(a) }}</div>{% endif %}
-        {% if b is not none %}<div class="pr-new"><small>＋ 送审稿 · 第 {{ j }} 行起</small>{{ changed(b) }}</div>{% endif %}
+        {% if a is not none %}<div class="pr-old"><small>− {{ old }} · 第 {{ i }} 行起</small>{{ changed(a) }}</div>{% endif %}
+        {% if b is not none %}<div class="pr-new"><small>＋ {{ new }} · 第 {{ j }} 行起</small>{{ changed(b) }}</div>{% endif %}
       </div>
       {% endfor %}
     </section>
   {% else %}
-    <p>两版题名、正文和来源没有文字差异。可切换对比基准，核实送审说明。</p>
+    <p>{{ empty }}</p>
   {% endfor %}
 </div>
 {% endmacro %}

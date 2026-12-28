@@ -23,7 +23,7 @@ ACTIONS = {
     'correction': ('题目纠错', {'transfer':'从反馈转入', 'take':'开始审校', 'propose':'提交修订',
                                'reject':'驳回', 'approve':'审核通过', 'publish':'发布修订'}),
     'reading': ('阅读版纠错', {'take':'开始审校', 'accept':'采纳', 'reject':'驳回', 'confirm':'确认处理'}),
-    'expert': ('专家审校', EXPERT),
+    'expert': ('专家审校', {**EXPERT, 'rollback':'回滚版本'}),
     'link': ('关联讨论', {'add':'添加'}),
     'link_change': ('关联讨论', {'withdraw':'撤下', 'restore':'恢复', 'correct':'更正'}),
     'event': ('研究进展', {'add':'添加'}),

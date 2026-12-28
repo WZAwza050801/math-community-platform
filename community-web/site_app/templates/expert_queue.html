@@ -3,6 +3,7 @@
 {% block review %}
 <header class="er-head">
   <div><h1>题库管理</h1><p>共 {{ size }} 道题，按初审风险排序。审校进度与当前发布版本分别显示。</p></div>
+  <a class="rt-find" href="{{ board_url }}">题库质量与审校进度 →</a>
   <span class="er-badge">{{ '审校员 · 发布员' if editor and publisher else '审校员' if editor else '发布员' if publisher else '只读' }}　@{{ viewer.handle }}</span>
 </header>
 {% if receipt %}
@@ -36,7 +37,7 @@
       <a href="{{ root }}?revised=1" {% if filters.revised=='1' %}aria-current="page"{% endif %}>初审修订待核 {{ active_revisions|length }}</a>
       {% if editor %}<a href="{{ root }}?state=open">可认领</a><a href="{{ root }}?mine=1">我负责的</a>
       <a href="{{ root }}?mine=review">批量复核</a>{% endif %}
-      {% if publisher %}<a href="/staff/publication">最终审核</a>{% endif %}
+      {% if publisher %}<a href="/staff/publication">最终审核</a> <a href="/staff/releases">已发布题目</a>{% endif %}
     </nav>
     <form method="get" class="er-filter">
       <input type="search" name="q" value="{{ q }}" aria-label="搜索" placeholder="题号、题名、正文、MSC 或负责人" maxlength="120">
@@ -49,11 +50,13 @@
         {% for name,count in issues %}<option {% if filters.issue==name %}selected{% endif %}>{{ name }}</option>{% endfor %}
       </select>
       {% if filters.revised=='1' %}<input type="hidden" name="revised" value="1">{% endif %}
+      {% if metric_label %}<input type="hidden" name="metric" value="{{ filters.metric }}">{% endif %}
       {% if filters.mine %}<input type="hidden" name="mine" value="{{ filters.mine }}">{% endif %}
       {% if filters.active=='1' %}<input type="hidden" name="active" value="1">{% endif %}
       <button>筛选</button>
     </form>
     <div class="er-row er-summary"><b>{{ '未入库 · ' if filters.active=='1' else '' }}共 {{ total }} 题</b>
+      {% if metric_label %}<a class="er-badge" href="{{ href(metric='') }}" aria-label="移除{{ metric_label }}筛选">{{ metric_label }} ×</a>{% endif %}
       {% if filters.mine %}<span>{{ '我负责的' if filters.mine=='1' else '等我复核' }}</span>{% endif %}
       <a href="{{ root }}">重置筛选</a><span>第 {{ page }} / {{ pages }} 页</span>
     </div>

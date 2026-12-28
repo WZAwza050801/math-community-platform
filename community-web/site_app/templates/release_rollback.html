@@ -1,0 +1,38 @@
+{% extends "expert_base.html" %}
+{% from "_review_comparison.html" import manuscript, snippets with context %}
+{% block title %}回滚确认 · {{ uid }} · Mathesis{% endblock %}
+{% block review %}
+{% if error %}<p role="alert" class="er-card er-alert">未回滚 · {{ error.message }}</p>{% endif %}
+{% if not before %}
+  {% if submitted.reason %}<label>原因未提交，请复制保留<textarea rows="4" readonly>{{ submitted.reason }}</textarea></label>{% endif %}
+  <a href="{{ back }}">重新查看版本历史 →</a>
+{% else %}
+<header class="er-head rt-head">
+  <div><small>回滚确认　/　{{ uid }}</small><h1 data-problem-math>{{ after.title }}</h1>
+  <p>当前 {{ before.label }}　→　恢复 {{ after.label }} 的内容</p></div>
+  <a class="rt-find" href="{{ back }}">返回版本历史</a>
+</header>
+<section class="pr-brief">
+  <p><b>读者可见</b>确认后立即更新题目详情和站内搜索。系统会新建版本，保留所有历史记录。</p>
+  <p><b>目标版本</b>{{ after.label }} · {{ local_time(after.published) }} 发布 · 沿用该版的审核意见</p>
+  <p><b>审核意见</b>{{ after.approval }}</p>
+  <p><b>尚未发布的修订</b>基于当前版的送审稿和纠错稿需重新核对版本。</p>
+</section>
+<section class="pub-section">
+  <h2>回滚会改变的内容</h2>
+  {{ snippets('当前 ' ~ before.label,'恢复 ' ~ after.label) }}
+  <details class="pr-disclosure"><summary>核对两版全文和来源</summary>
+    <div class="pr-pair">{{ manuscript(before,'当前版') }}{{ manuscript(after,'恢复版') }}</div>
+  </details>
+</section>
+<form class="pr-opinion er-card pub-confirm rh-confirm" action="{{ action }}" method="post" autocomplete="off">
+  {% for key,value in [('csrf',csrf),('intent',intent),('base',before.version),('target',after.version),('seal',seal)] %}
+  <input type="hidden" name="{{ key }}" value="{{ value }}">
+  {% endfor %}
+  <label for="rh-reason">回滚原因</label>
+  <textarea id="rh-reason" name="reason" data-private-draft-field maxlength="3000" rows="4" required placeholder="说明当前版本的问题及恢复这一版的依据。">{{ submitted.reason|default('') }}</textarea>
+  <label class="er-check"><input type="checkbox" name="confirm" value="yes" required>我已核对差异，确认将 {{ uid }} 从 {{ before.label }} 恢复为 {{ after.label }} 的内容。</label>
+  <div class="er-row pr-links"><a href="{{ back }}">取消并返回</a><button>确认回滚到 {{ after.label }}</button></div>
+</form>
+{% endif %}
+{% endblock %}

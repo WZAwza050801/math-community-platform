@@ -101,7 +101,6 @@ def _confirmed(db, request, task, who, form):
 
 
 def _scan(request, uid, form):
-    from site_app.problem_editorial_latex import render_many
     with _db(request) as db:
         db.execute('BEGIN')
         info = _check(db, request, uid, form)
@@ -110,14 +109,19 @@ def _scan(request, uid, form):
         user, task, _ = info
         draft, _, _ = _confirmed(db,request,task,user['forum_user_id'],form)
         _text(form,'reason',3000)
+    return draft['digest'], check_formulas(draft['number'],draft['title'],draft['markdown'])
+
+
+def check_formulas(version, title, markdown):
+    from site_app.problem_editorial_latex import render_many
     fingerprint = renderer_sha256()
     try:
-        checks = render_many([('title',draft['number'],draft['title']),('body',draft['number'],draft['markdown'])])
+        checks = render_many([('title',version,title),('body',version,markdown)])
     except (OSError, subprocess.SubprocessError, ValueError, KeyError) as exc:
         raise ApiError(503, 'renderer_unavailable', '公式检查暂不可用，请稍后重试。') from exc
     require(set(checks)=={'title','body'} and all(not r['warning'] and not r['fallbacks'] for r in checks.values()),
             '公式校验未通过，请退回修订。', 422)
-    return draft['digest'], fingerprint
+    return fingerprint
 
 
 def _publish(db, request, task, form, who, reason, scan, now):

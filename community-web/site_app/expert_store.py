@@ -29,6 +29,13 @@ CREATE TABLE IF NOT EXISTS expert_admissions(
  created TEXT NOT NULL, FOREIGN KEY(uid,number) REFERENCES expert_drafts(uid,number),
  FOREIGN KEY(uid,version) REFERENCES trial_editions(uid,version)
 );
+CREATE TABLE IF NOT EXISTS expert_rollbacks(
+ uid TEXT NOT NULL, version INTEGER NOT NULL, target INTEGER NOT NULL CHECK(target<version),
+ actor TEXT NOT NULL, intent TEXT NOT NULL, payload TEXT NOT NULL,
+ PRIMARY KEY(uid,version), UNIQUE(actor,intent),
+ FOREIGN KEY(uid,version) REFERENCES trial_release_events(uid,version),
+ FOREIGN KEY(uid,target) REFERENCES trial_release_events(uid,version)
+);
 """
 
 
@@ -44,6 +51,19 @@ def admitted(db):
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name='expert_admissions' AND type='table'").fetchone():
         return set()
     return {r[0] for r in db.execute('SELECT uid FROM expert_admissions')}
+
+
+def edition_sources(db, uid):
+    """Attribute sources only to the admission and editions derived from it."""
+    rows = db.execute("""WITH RECURSIVE lineage(v,source,version) AS (
+        SELECT a.version,d.source,a.version FROM expert_admissions a
+        JOIN expert_drafts d USING(uid,number) WHERE a.uid=?
+        UNION
+        SELECT e.version,l.source,l.version FROM trial_editions e
+        LEFT JOIN expert_rollbacks b USING(uid,version)
+        JOIN lineage l ON COALESCE(b.target,e.base_version)=l.v WHERE e.uid=?
+    ) SELECT v,source,version FROM lineage""",(uid,uid))
+    return {row['v']:row for row in rows}
 
 
 def extensions(db, baseline, index, snapshot, *, verify=False):

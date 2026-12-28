@@ -8,7 +8,7 @@ from fastapi import Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from site_app import expert_batch, peer_review, publication
+from site_app import bank_progress, expert_batch, peer_review, publication, release_history
 from site_app.campus_audit_reading import GRADES, KINDS
 from site_app.campus_roles import MANAGER
 from site_app.contact import _form
@@ -111,15 +111,10 @@ def _overview(db, request, user, root):
     releases = Counter()
     issues = Counter()
     queue = []
-    tasks = db.execute("""SELECT t.*,u.handle,r.version,coalesce(r.review,'snapshot') AS release,
-              e.title AS published_title,
-              (SELECT COUNT(*) FROM expert_votes v WHERE v.uid=t.uid AND v.number=t.draft) AS votes,
-              EXISTS(SELECT 1 FROM expert_votes v WHERE v.uid=t.uid AND v.number=t.draft AND v.actor=?) AS voted
-              FROM expert_tasks t LEFT JOIN users u ON t.owner=u.forum_user_id
-              LEFT JOIN trial_releases r ON r.uid=t.uid
-              LEFT JOIN trial_editions e ON e.uid=r.uid AND e.version=r.version WHERE t.snapshot=?""",
-              (mine,request.app.state.expert_snapshot))
-    for task in tasks:
+    metric = params.get('metric','')
+    filters['metric'] = metric if metric in bank_progress.METRICS else ''
+    log = bank_progress.events(db,request.app.state.expert_snapshot) if metric in bank_progress.HISTORY else {}
+    for task in bank_progress.tasks(db,request,mine):
         item = index[task['uid']]
         state = task['state']
         counts[state] += 1
@@ -127,6 +122,8 @@ def _overview(db, request, user, root):
         if state != 'released':
             issues.update(item['pending'])
             counts[item['grade']] += 1
+        if filters['metric'] and not bank_progress.matches(task,metric,log):
+            continue
         if filters['release'] and filters['release']!=task['release']:
             continue
         if filters['owner'] and (task['handle'] or '').casefold()!=filters['owner'].strip().removeprefix('@').casefold():
@@ -159,7 +156,8 @@ def _overview(db, request, user, root):
         query.update(values)
         return root+'?'+urlencode({k:v for k,v in query.items() if v})
 
-    return dict(revisions=library.revisions, active_revisions=active, rows=queue[(page-1)*SIZE:page*SIZE],total=len(queue),size=len(index),q=q,
+    return dict(board_url=bank_progress.link(filters['kind']),metric_label=bank_progress.METRICS.get(metric),
+                revisions=library.revisions, active_revisions=active, rows=queue[(page-1)*SIZE:page*SIZE],total=len(queue),size=len(index),q=q,
                 filters=filters,counts=counts,issues=issues.most_common(),pending=sum(issues.values()),
                 release_counts=releases,editors=expert_batch.editors(db) if PUBLISH in roles_of(user) else [],
                 receipt=expert_batch.receipt(db,user,params.get('completed')),
@@ -250,6 +248,7 @@ def install(app):
     from site_app.campus_library import Library
     app.state.campus_library = Library(app.state.expert_index)
     publication.install(app,_context)
+    release_history.install(app,_context)
     @app.get(peer_review.ROOT,include_in_schema=False)
     def pending_reviews(request: Request):
         with _db(request) as db:
@@ -288,18 +287,23 @@ def install(app):
             context.update(_personal(db,request,user))
         return _html(request,'expert_tasks.html',context)
 
+    @app.get(bank_progress.ROOT,include_in_schema=False)
     @app.get(BANK,include_in_schema=False)
     @app.get(ROOT,include_in_schema=False)
     def dashboard(request: Request):
         with _db(request) as db:
             db.execute('BEGIN')
             root = request.url.path
-            user = _actor(db,request) if root==BANK else actor(db,request)
+            user = _actor(db,request) if root!=ROOT else actor(db,request)
             role = next((r for r in (REVIEW,PUBLISH,MANAGER,'staff') if r in roles_of(user)),None)
             require(role, '没有这条可访问的记录。',404)
             context = _context(user,root)
-            context.update(_overview(db,request,user,root),staff_role=role,desk=ROOT)
-        return _html(request,'expert_queue.html',context)
+            context.update(staff_role=role,desk=ROOT)
+            if root==bank_progress.ROOT:
+                context.update(bank_progress.report(db,request,user,BANK))
+            else:
+                context.update(_overview(db,request,user,root))
+        return _html(request,'bank_progress.html' if root==bank_progress.ROOT else 'expert_queue.html',context)
 
     def batch(request, form, commit):
         result = expert_batch.process(request,form,commit)

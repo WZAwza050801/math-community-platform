@@ -1,0 +1,46 @@
+{% extends "expert_base.html" %}
+{% block title %}已发布题目 · Mathesis{% endblock %}
+{% block review %}
+<header class="er-head rt-head">
+  <div><h1>已发布题目</h1><p>按最近发布时间排序。版本数只统计读者曾经看到的版本。</p></div>
+  <a class="rt-find" href="/staff/publication">待发布 →</a>
+</header>
+<form class="er-row rt-search" method="get" role="search">
+  <input type="hidden" name="tab" value="{{ filters.tab }}">
+  <input type="search" name="q" value="{{ filters.q }}" maxlength="120" placeholder="题号、当前题名或发布人" aria-label="搜索发布历史">
+  <button>搜索</button>{% if filters.q %}<a href="{{ href(q='',page=1) }}">清除</a>{% endif %}
+</form>
+<nav class="rt-tabs pr-tabs" aria-label="发布状态">
+{% for key,label in tabs.items() %}
+  <a href="{{ href(tab=key,page=1) }}" {% if filters.tab==key %}aria-current="page"{% endif %}>{{ label }} <b>{{ counts[key] }}</b></a>
+{% endfor %}
+</nav>
+{% if rows %}
+<div class="er-row er-summary"><span>共 {{ total }} 道题</span><span>最近发布 · 北京时间</span></div>
+<ul class="rt-list">
+{% for row in rows %}
+  <li><a class="rt-task" href="{{ href(uid=row.uid) }}">
+    <div>
+      <div class="er-row"><span class="er-badge">{{ '已发布' if row.review=='reviewed' else '待审试读' }} · v{{ row.version }}</span><small>{{ row.uid }}</small></div>
+      <h2 data-problem-math>{{ row.title }}</h2>
+      <small>{{ row.total }} 个版本　·　{{ '@' ~ row.handle if row.handle else '初始记录' }}{% if row.target %}　·　恢复自 v{{ row.target }}{% endif %}</small>
+    </div>
+    <div><time datetime="{{ row.created_at }}">{{ local_time(row.created_at) }}</time><strong>版本历史 →</strong></div>
+  </a></li>
+{% endfor %}
+</ul>
+<nav class="er-row er-pages" aria-label="翻页">
+  {% if filters.page>1 %}<a href="{{ href(page=filters.page-1) }}">← 上一页</a>{% endif %}
+  <span>{{ filters.page }} / {{ pages }}</span>
+  {% if filters.page<pages %}<a href="{{ href(page=filters.page+1) }}">下一页 →</a>{% endif %}
+</nav>
+{% else %}
+<section class="rt-empty">
+{% if filters.q %}<h2>没有符合条件的题目</h2><a href="{{ href(q='',page=1) }}">清除搜索</a>
+{% elif filters.tab=='reviewed' %}<h2>暂无已审核发布的题目</h2>
+<p>完成最终审核并批准入库后，题目将出现在这里。</p>
+{% if counts.pending %}<a href="{{ href(tab='pending',page=1) }}">查看 {{ counts.pending }} 道待审试读题 →</a>{% endif %}
+{% else %}<h2>暂无{{ tabs[filters.tab] }}题目</h2><a href="{{ root }}">返回已发布题目 →</a>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

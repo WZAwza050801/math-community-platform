@@ -3,13 +3,14 @@
 {% block review %}
 <header class="er-head rt-head">
   <div><h1>待发布</h1><p>两名复核员已通过的稿件，按完成复核的时间从早到晚排列。</p></div>
-  <a class="rt-find" href="/staff/question-bank?state=released">已入库题目 →</a>
+  <a class="rt-find" href="/staff/releases">已发布题目 →</a>
 </header>
 {% if receipt %}
 <section class="pr-receipt" role="status">
   <strong>{{ '已批准入库' if receipt.action=='publish' else '已退回主审修订' }}</strong>
   · {{ receipt.uid }} · 修订 {{ receipt.number }} · {{ local_time(receipt.created) }}
   {% if receipt.version %}<p><a href="/problems/{{ receipt.uid }}">查看题目 · 入库版本 v{{ receipt.version }} →</a></p>{% endif %}
+  {% if receipt.version %}<a href="/staff/releases/{{ receipt.uid }}">版本历史 →</a>{% endif %}
   <a href="/staff/expert-review/{{ receipt.uid }}#events">查看审校记录 →</a>
 </section>
 {% endif %}

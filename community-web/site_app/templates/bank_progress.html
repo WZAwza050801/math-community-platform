@@ -1,0 +1,106 @@
+{% extends "expert_base.html" %}
+{% block title %}题库质量与审校进度 · Mathesis{% endblock %}
+{% macro percent(value,total) -%}
+  {{ ('%.1f'|format(100*value/total)) ~ '%' if total else '—' }}
+{%- endmacro %}
+{% macro stat(label,n,url,base,code='') %}
+<a class="bp-stat" href="{{ url }}" data-count="{{ n }}">
+  <span>{% if code %}<i class="er-grade er-{{ code }}">{{ code }}</i>{% endif %}{{ label }}</span>
+  <b>{{ n }}</b><small>{{ percent(n,base) }}</small>
+  <progress value="{{ n }}" max="{{ base or 1 }}" aria-label="{{ label }}"></progress>
+</a>
+{% endmacro %}
+{% block review %}
+{% set total=counts['total'] %}
+{% set unfinished=total-counts.released %}
+<div class="bp">
+<header class="er-head">
+  <div><h1>题库质量与审校进度</h1><p>全库 {{ size }} 道题　·　统计于 {{ generated }} 北京时间</p></div>
+  <a class="rt-find" href="{{ scope_url(kind) }}">刷新统计 ↻</a>
+</header>
+<nav class="bank-releases" aria-label="按题目来源筛选">
+  <a href="{{ root }}" {% if not kind %}aria-current="page"{% endif %}>全部来源 <b>{{ size }}</b></a>
+  {% for k,label in kinds.items() %}
+  <a href="{{ scope_url(k) }}" {% if kind==k %}aria-current="page"{% endif %}>{{ label }} <b>{{ kind_counts[k] }}</b></a>
+  {% endfor %}
+</nav>
+<section class="bp-top" aria-label="当前范围概览">
+  {% for label,value,desc,url in [
+    ('题目总数',total,kinds[kind] if kind else '全部来源',href()),
+    ('已有主审',counts.assigned,'含认领与已入库',href(metric='assigned')),
+    ('曾提交复核',counts.submit,'按题号去重',href(metric='submit')),
+    ('主库已发布',releases_count.reviewed,'当前审核通过版',href(release='reviewed'))] %}
+  <a href="{{ url }}" data-count="{{ value }}">
+    <span>{{ label }}</span><strong>{{ '{:,}'.format(value) }}</strong>
+    <small>{{ desc }}{% if not loop.first %} · {{ percent(value,total) }}{% endif %}</small>
+  </a>
+  {% endfor %}
+</section>
+<nav class="bp-jump" aria-label="看板目录">
+  <a href="#workflow">审校进度</a><a href="#quality">质量分布</a><a href="#operations">累计操作</a><a href="#owners">主审分工</a>
+</nav>
+<div class="bp-grid">
+  <section id="workflow" class="er-card">
+    <div class="bp-head"><h2>审校进度</h2><a href="{{ href() }}" data-count="{{ total }}">共 {{ total }} 题 →</a></div>
+    {% for key,label,url in stages %}{{ stat(label,counts[key],url,total) }}{% endfor %}
+    <p>每道题只计入当前一步。重新送审按新稿计票。
+      <a href="{{ href(state='review') }}" data-count="{{ counts.review }}">复核中共 {{ counts.review }} 题 →</a>
+    </p>
+  </section>
+  <div>
+    <section class="er-card" id="quality">
+      <div class="bp-head"><h2>未入库质量分布</h2><a href="{{ href(active=1) }}" data-count="{{ unfinished }}">{{ unfinished }} 题 →</a></div>
+      {% for g in ['E','C','B'] %}{{ stat(grades[g],grade_counts[g],href(grade=g,active=1),unfinished,g) }}{% endfor %}
+      <p>等级来自 AI 初审。分母为尚未通过专家审校入库的题目。</p>
+      <a class="bp-note" href="{{ href(revised=1) }}" data-count="{{ counts.revised }}">初审修订待核 <b>{{ counts.revised }} 题 →</b></a>
+    </section>
+    <section class="er-card">
+      <div class="bp-head"><h2>读者当前可见版本</h2></div>
+      {% for key,label in releases.items() %}
+        <a class="bp-line" href="{{ href(release=key) }}" data-count="{{ releases_count[key] }}">{{ label }}<b>{{ releases_count[key] }} 题</b></a>
+      {% endfor %}
+      <p>按主库当前版本统计，包含题目纠错发布。试读稿单独列出。</p>
+    </section>
+  </div>
+  <section class="er-card" id="issues">
+    <div class="bp-head"><h2>待核项分布</h2><span>{{ pending }} 项</span></div>
+    <p>同一道题可有多项。百分比为对应题数占未入库题目的比例。</p>
+    {% for name,n in issues %}
+      {{ stat(name,n,href(issue=name),unfinished) }}
+    {% else %}<p class="bp-empty">当前范围暂无待核项。</p>{% endfor %}
+  </section>
+  <section class="er-card" id="operations">
+    <div class="bp-head"><h2>累计审校操作</h2></div>
+    <p>当前题库自建档以来的记录。重复操作按实际次数累计，题数按题号去重。</p>
+    <table>
+      <thead><tr><th>操作</th><th>次数</th><th>涉及题目</th></tr></thead>
+      <tbody>
+      {% for key,label in history_labels.items() %}
+        <tr><th scope="row">{{ label }}</th><td>{{ operations[key] }}</td>
+          <td><a href="{{ href(metric=key) }}" data-count="{{ counts[key] }}">{{ counts[key] }} 题 →</a></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p>一次批量分配会为每题记一次。退回后已重提的题目仍保留退回记录。</p>
+    {% if latest %}<p>最近一次审校操作　{{ local_time(latest) }}</p>{% endif %}
+  </section>
+</div>
+<section id="owners" class="er-card">
+  <div class="bp-head"><h2>主审分工</h2><span>{{ owners|length }} 位主审</span></div>
+  {% if owners %}
+  <div class="bp-owners">
+  {% for handle,load in owners %}
+    <section>
+      <a class="bp-line" href="{{ href(owner=handle) }}" data-count="{{ load['total'] }}">@{{ handle }}<b>负责 {{ load['total'] }} 题 →</b></a>
+      <div>{% for state,label in [('editing','修订'),('review','复核'),('returned','退回'),('ready','待发布'),('released','已入库')] %}
+        <a href="{{ href(owner=handle,state=state) }}" data-count="{{ load[state] }}">{{ label }} <b>{{ load[state] }}</b></a>
+      {% endfor %}</div>
+    </section>
+  {% endfor %}
+  </div>
+  {% else %}
+    <p>当前范围暂无主审负责的题目。<a href="{{ href(state='open') }}" data-count="{{ counts.open }}">查看 {{ counts.open }} 道待认领题 →</a></p>
+  {% endif %}
+</section>
+</div>
+{% endblock %}
