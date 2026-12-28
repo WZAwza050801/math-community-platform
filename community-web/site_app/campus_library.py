@@ -81,7 +81,7 @@ class Library:
 
 
 def station(db, library):
-    roles = [('staff','站务'),('news_editor','新闻编辑'),('archive_editor','档案编辑'),
+    roles = [('staff','站务'),('news_editor','新闻编辑'),('archive_editor','审校员'),
              ('archive_publisher','发布员')]
     users = [roles_of(r) for r in db.execute('SELECT roles FROM users WHERE closed=0 AND email_verified=1')]
     return dict(members=len(users), roles=[(label,sum(key in r for r in users)) for key,label in roles],

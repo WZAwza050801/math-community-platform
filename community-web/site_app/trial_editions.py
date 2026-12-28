@@ -118,6 +118,8 @@ def initialize(conn, uids, selection_path, editorial_path, *, extra=()):
     selection = json.loads(raw)
     if not isinstance(selection, dict) or set(selection) != set(uids):
         raise RuntimeError('Trial release selection must enumerate exactly the isolated candidate set')
+    from site_app import campus_roles
+    campus_roles.initialize(conn)
     selection_sha = hashlib.sha256(raw).hexdigest()
     if installed(conn):
         saved = conn.execute('SELECT selection_sha FROM trial_release_config WHERE id=1').fetchone()

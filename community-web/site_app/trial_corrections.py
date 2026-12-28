@@ -347,9 +347,12 @@ def _listing(conn, request, actor, *, staff=False):
 
 
 def install(app):
+    from site_app import campus_users
+    campus_users.install(app)
+
     @app.get('/api/v1/trial-staff-access')
     def trial_staff_access(request: Request, role: str):
-        if role not in (REVIEW, PUBLISH, 'staff'):
+        if role not in (REVIEW, PUBLISH, 'staff', campus_users.MANAGER):
             raise ApiError(404, 'not_found', NOT_FOUND)
         with _db(request) as conn:
             actor = _actor(conn, request, role)

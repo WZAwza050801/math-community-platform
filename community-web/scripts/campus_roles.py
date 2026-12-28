@@ -4,8 +4,14 @@ from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
+import sys
 
-ROLES = ('staff', 'news_editor', 'archive_editor', 'archive_publisher')
+if __package__ in (None, ''):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from site_app.campus_roles import MANAGED, MANAGER, initialize, parse, save
+
+ROLES = (*MANAGED, 'news_editor', MANAGER)
 
 
 def change(db, handle, action, roles, apply=False):
@@ -19,14 +25,12 @@ def change(db, handle, action, roles, apply=False):
         if row is None:
             raise ValueError('没有找到该用户名对应的有效已验证账号。')
         uid, raw = row
-        before = json.loads(raw)
-        if not isinstance(before, list) or not all(isinstance(r, str) for r in before):
-            raise ValueError('原角色配置异常。')
-        after = sorted(set(before).union(roles) if action=='grant' else set(before).difference(roles))
-        if apply and set(before)!=set(after):
-            db.execute('UPDATE users SET roles=? WHERE forum_user_id=?',(json.dumps(after), uid))
-            db.execute('DELETE FROM sessions WHERE forum_user_id=?',(uid,))
-        return dict(handle=handle, before=before, after=after, applied=apply)
+        before = parse(raw)
+        after = before.union(roles) if action=='grant' else before.difference(roles)
+        if apply and before != after:
+            initialize(db)
+            save(db, uid, before, after, actor=None, reason='服务器本地操作')
+        return dict(handle=handle, before=sorted(before), after=sorted(after), applied=apply)
 
 
 def main():

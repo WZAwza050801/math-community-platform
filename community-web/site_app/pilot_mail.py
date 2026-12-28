@@ -164,7 +164,7 @@ def limit_attempt(conn, settings, value, operation) -> None:
     if len(email) > 254 or not EMAIL.fullmatch(email):
         email = "invalid"
     scoped = hmac.digest(settings.session_secret.encode(), f"campus:{operation}:{email}".encode(), "sha256").hex()
-    personal, total = {"login": (10, 500), "mail": (5, 300), "verify": (12, 800), "export": (10, 500),
+    personal, total = {"login": (10, 500), "mail": (5, 300), "verify": (12, 800), "export": (10, 500), "role-change": (20, 200),
                        "recovery-mail": (5, 300), "recovery-reset": (12, 800)}[operation]
     window = int(datetime.now(UTC).timestamp()) // 900
     conn.execute("BEGIN IMMEDIATE")

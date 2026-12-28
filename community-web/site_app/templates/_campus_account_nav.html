@@ -80,8 +80,9 @@
     {{ navitem('/account/security','隐私与安全','lock','security') }}
     {{ navitem('/account/appearance','外观','sun','appearance') }}
     {{ navitem('/help','使用文档','book') }}
-    {% if 'staff' in viewer.roles or 'news_editor' in viewer.roles or 'archive_editor' in viewer.roles or 'archive_publisher' in viewer.roles %}
+    {% if 'staff' in viewer.roles or 'news_editor' in viewer.roles or 'archive_editor' in viewer.roles or 'archive_publisher' in viewer.roles or 'role_admin' in viewer.roles %}
     <p>站务</p>
+    {% if 'role_admin' in viewer.roles %}{{ navitem('/staff/users','用户与权限','person') }}{% endif %}
     {% if 'staff' in viewer.roles %}
     {{ navitem('/staff/workbench','站务工作台','layers') }}
     {{ navitem('/staff/traffic','访问统计','stats') }}
