@@ -1,5 +1,7 @@
 # 共用契约
 
+> [移动端接口任务、提示词与联调步骤](DEVELOPMENT.md) · [跨端分工](../DEVELOPMENT.md)
+
 L168 `/api/v1/capabilities` 新增 `postCorrection: true`。`GET /api/v1/me/submissions/correction/{intentId}` 仅本人可查：未找到为 `found: false`；找到时返回原更正编号、主题、楼层及当前状态和版本，不返回正文。若原记录不可核对，返回 `found: true`、`state: unavailable`，客户端不得据此再次提交。小程序提交前保存完整请求，恢复时先查询；只有确认为未找到才用相同请求标识和内容重试，回执目标和版本不符时保留草稿。旧服务不具备能力或查询失败时保守保留。
 
 L167 公开楼层新增 `version` 和 `correctionCount`，后者只统计已公开的作者更正，不包含待审或退回稿。`POST /api/v1/discussions/{topicId}/posts/{postNumber}/corrections` 接受 `sourceMarkdown`、非空 `reason`、整数 `expectedVersion`、稳定 `intentId`；只允许该公开楼层的已验证作者，在发布限制、可见性和版本检查后按首楼 `topic_premod` 或回复 `reply_premod` 即时发布或返回待审。`GET /api/v1/me/corrections` 仅本人可读，含待审/退回正文与理由；`GET /api/v1/staff/corrections` 和 `POST /api/v1/staff/corrections/{id}/decision` 仅站务可用，站务不能审核自己的更正，退回需理由。Cookie 写入需会话 CSRF，Bearer 使用现有身份规则；提交和审核可用相同请求标识重试并返回原回执，原回执不保证当前状态。更正提交不替换已有附件。详见 `../WINDOWS_WORKLOG_L167.md`。

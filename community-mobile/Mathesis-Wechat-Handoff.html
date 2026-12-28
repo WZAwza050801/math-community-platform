@@ -1,0 +1,570 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mathesis · 微信小程序开发交接</title>
+<style>
+:root{--ink:#143643;--light:#536971;--a:#00647b;--line:#d5e3e7;--pale:#e8f5f7;--bg:#f4f7f8}
+*{box-sizing:border-box}html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.78 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+main{max-width:950px;margin:auto;padding:30px 28px 80px}
+header{border-top:4px solid #249eb9;padding:24px 0 10px}
+small,.meta,.links{font-size:14px;color:var(--light)}small{font-weight:bold;letter-spacing:1.5px;display:flex;gap:15px;align-items:center;flex-wrap:wrap}small span{color:var(--a)}
+a{color:var(--a);text-underline-offset:4px}
+h1{font-size:clamp(25px,5vw,40px);line-height:1.3;margin:16px 0}
+h2{margin:1.25em 0 .6em;font-size:20px}p{margin:.7em 0}ol{padding-left:23px}
+details{background:white;border:1px solid var(--line);border-radius:12px;margin:12px 0;scroll-margin-top:6px}
+details[open]{border-color:#86bbc8}
+summary{display:flex;align-items:center;gap:14px;cursor:pointer;padding:15px 19px;list-style:none;font-size:17px}
+summary::-webkit-details-marker{display:none}
+summary:hover{color:var(--a)}
+.arrow{flex:0 0 9px;height:9px;margin-left:auto;margin-right:6px;border-right:2px solid var(--a);border-bottom:2px solid var(--a);transform:rotate(45deg)}
+details[open] summary .arrow{transform:rotate(225deg)}
+.number{background:var(--pale);color:var(--a);padding:5px 9px;min-width:48px;text-align:center;border-radius:6px;font:600 15px/1.4 ui-monospace,monospace}
+[data-group=extra] .number{color:#74491b;background:#faf0dd}
+.content{padding:0 21px 15px}
+button,input{font:inherit;border-radius:8px;min-height:42px;padding:7px 12px;color:var(--ink);background:white;border:1px solid var(--line)}
+button{cursor:pointer;line-height:1.3;font-size:14px;font-weight:600}
+button:hover{border-color:var(--a)}
+button[aria-pressed=true],button[data-target]{background:var(--a);color:white;border-color:var(--a)}
+:focus-visible{outline:3px solid #e3953e;outline-offset:3px}
+nav,.actions,.search{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.actions,.search{justify-content:space-between;margin:18px 0 10px}
+.search input{flex:1;min-width:140px}nav{margin:12px 0 18px}
+pre,code{font-family:ui-monospace,Consolas,"Microsoft YaHei",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+code{font-size:.94em}pre{border-radius:8px;background:#102f3a;color:#fff;padding:16px;font-size:14px;line-height:1.75;tab-size:2}
+.prompt{background:#f1f7f8;color:#193c49;font-size:15px;margin:7px 0;line-height:1.88;user-select:text;cursor:text}
+.status{font-size:14px;color:#106052}
+.table{overflow-x:auto}table{border-collapse:collapse;font-size:14px}
+td,th{border:1px solid var(--line);text-align:left;padding:8px;vertical-align:top}th{background:var(--pale)}td:first-child{white-space:nowrap}
+footer{margin-top:30px;padding-top:18px;border-top:1px solid var(--line)}
+@media(max-width:560px){main{padding:13px 13px 50px}body{font-size:15px}summary{padding:14px 12px;gap:10px;font-size:16px}.content{padding:0 13px 14px}.prompt,pre{font-size:14px;padding:12px}.actions b{font-size:14px}button{padding:8px 10px}input{font-size:16px}.links{line-height:2.1}}
+@media print{body{background:white}main{padding:0}nav,.search,.arrow,button{display:none}details{break-inside:avoid}pre{white-space:pre-wrap;color:black;background:white}}
+</style></head><body><main>
+<header><small><span>MATHESIS</span> 数学研究平台 · 移动开发</small>
+<h1>微信小程序开发交接</h1>
+<p>先做 <b>M04</b> 搜索与翻页，再做 <b>M07</b> 页面走查。第一轮交付一段能看清“搜索 → 翻页 → 打开讨论 → 返回原位”的录屏和测试记录。</p>
+<div class="links"><p><a rel="noreferrer noopener" target="_blank" href="https://github.com/WZAwza050801/math-community-platform/tree/f76af487786ff912d4d32f6745ef28773a84557f/community-mobile/miniprogram">小程序源代码</a> · <a rel="noreferrer noopener" target="_blank" href="https://github.com/WZAwza050801/math-community-platform/blob/f76af487786ff912d4d32f6745ef28773a84557f/community-design/research/%E5%BE%AE%E4%BF%A1%E5%B0%8F%E7%A8%8B%E5%BA%8F%E9%A6%96%E7%89%88%E9%A1%B9%E7%9B%AE%E8%A7%84%E5%88%92%E4%B9%A6.md">原任务说明</a> · <a rel="noreferrer noopener" target="_blank" href="https://github.com/WZAwza050801/math-community-platform/blob/f76af487786ff912d4d32f6745ef28773a84557f/community-design/research/%E7%A7%BB%E5%8A%A8%E7%AB%AF%E5%85%B1%E7%94%A8%E6%8A%80%E6%9C%AF%E4%B8%8E%E9%AA%8C%E6%94%B6%E6%89%8B%E5%86%8C.md">共用手册</a></p>
+</div></header>
+<details id="setup"><summary><strong>01　准备工具与启动合成站</strong><span class="arrow" aria-hidden="true"></span></summary><div class="content"><p>朋友负责 <code>community-mobile/miniprogram/</code> 的页面、交互和测试。沿用现有原生小程序及网页视觉风格。接口缺口交给网站负责人，Flutter 由 App 负责人维护。首次接手建议只做 <strong>M04 → M07 → M08</strong>，交付一条可在开发者工具重现的阅读路线。</p>
+<h2>第一天先跑通</h2>
+<ol>
+<li>安装 Git、Node.js 22 和<a rel="noreferrer noopener" target="_blank" href="https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html">微信开发者工具</a>。编辑器用 VS Code 或自选。先读 <a rel="noreferrer noopener" target="_blank" href="https://github.com/WZAwza050801/math-community-platform/blob/f76af487786ff912d4d32f6745ef28773a84557f/community-mobile/miniprogram/README.md">README</a> 与 <a rel="noreferrer noopener" target="_blank" href="https://github.com/WZAwza050801/math-community-platform/blob/f76af487786ff912d4d32f6745ef28773a84557f/community-mobile/contracts/README.md">共享接口</a>。只跑下列逻辑测试无需 AppID、数据库或服务器权限。</li>
+<li>获取<a rel="noreferrer noopener" target="_blank" href="https://github.com/WZAwza050801/math-community-platform">仓库</a>的当前开发基线，开独立分支。新接手时从准备存放仓库的目录运行以下命令。已有工作副本时在仓库根目录从 git switch 一行开始，先确认现有分支和未提交修改。</li>
+</ol>
+<pre><code class="language-sh">git clone https://github.com/WZAwza050801/math-community-platform.git
+cd math-community-platform
+git switch -c feature/mini-m04
+cd community-mobile/miniprogram
+node --version
+node --test test/project_structure.test.js test/problem_math.test.js test/problem_pagination.test.js test/auth_session.test.js test/dev_environment.test.js test/published_catalog.test.js
+</code></pre>
+<ol start="3">
+<li>要点击完整页面，再准备 Python 3.12、uv 和项目自带的合成数据。在新的 PowerShell 窗口从仓库根目录启动隔离站，保持窗口打开。以下命令使用临时数据库并且只监听本机。</li>
+</ol>
+<pre><code class="language-powershell">Set-Location .\community-web
+uv sync --locked --python 3.12
+$env:SITE_ENV = 'dev'
+$env:DEMO_FIXTURES = '1'
+$env:COMMUNITY_DB = Join-Path $env:TEMP (&quot;mathesis-mini-&quot; + [guid]::NewGuid().ToString(&quot;N&quot;) + &quot;.sqlite&quot;)
+uv run --locked uvicorn site_app.main:app --host 127.0.0.1 --port 8000
+</code></pre>
+<ol start="4">
+<li>在微信开发者工具导入含 <code>project.config.json</code> 的 <code>community-mobile/miniprogram</code>，保留游客配置并编译。检查 <code>app.js</code> 中的 <code>apiBase</code> 和“我的 → 本机演示连接”，确保开发工具指向 <code>127.0.0.1:8000</code>。合成数据路线为新闻 → 讨论 102 第 3 楼 → Q-A → 来源 → 返回原楼。看不到内容时先查端口、开发环境和服务日志。</li>
+<li>真机使用手机能访问的获批 HTTPS 域名，恢复域名校验。手机上的 <code>127.0.0.1</code> 指向手机自身。微信身份、体验版和正式发布分别核验 AppID、成员权限、域名与服务器配置。不要提交 <code>project.private.config.json</code>、密钥、个人数据或数据库。</li>
+</ol>
+<h2>配合方式</h2>
+<ul>
+<li>已有页面包括新闻、社区、题目、搜索、本人页、投稿及更正。先复现问题，再改对应页面、<code>utils/</code> 与 <code>test/</code>。Node 测试验证逻辑，编译和真机各自留证。</li>
+<li>先在游客模式做 M04 和 M07。M08 需 C03 的授权样例，M09 等 C04 身份契约，M10 等 C05 写入回执，M14 与 M15 分别等 C06 和 C07。MX1–MX4 可先制作脱敏样例，联调前分别核对 CX1–CX4。</li>
+<li>将每项改动作为独立审阅单元。交付编号、改动路径、命令、截图和未验项目。接口问题附请求方法、路径、脱敏响应与预期字段。例如“M04 · 搜索数论 → 翻页 → 打开讨论 → 返回第二页 · 工具版本与结果 · 手机待验”。</li>
+</ul>
+</div></details>
+<details id="contribute"><summary><strong>如何提交改动</strong><span class="arrow" aria-hidden="true"></span></summary><div class="content"><p>若对主仓库没有写入权限，先在 GitHub 建立 Fork，克隆时使用自己副本的地址。完成 M04 后，在仓库根目录用 <code>git status --short</code> 和 <code>git diff</code> 检查实际改动，只暂存本次修改的页面、工具函数和测试。完成提交后运行 <code>git push -u origin feature/mini-m04</code>，向 <code>WZAwza050801/math-community-platform</code> 的 <code>main</code> 发起 Pull Request。附上复现步骤、测试摘要和脱敏录屏，勿附私有配置或真实数据。</p>
+</div></details>
+<details id="check"><summary><strong>02　验收场景与交付模板</strong><span class="arrow" aria-hidden="true"></span></summary><div class="content"><h2>跨端验收场景</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>编号</th>
+<th>怎么操作</th>
+<th>要看到的结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T01</td>
+<td>访客冷启新闻，进 102 的第 3 楼、打开 Q-A、查看来源又返回</td>
+<td>每一步记录 ID。返回原楼、原列表及选中标签。无账号可读。</td>
+</tr>
+<tr>
+<td>T02</td>
+<td>输入两字中文、精确编号，切换两个专题，使 A 的响应晚于 B，重复触底</td>
+<td>只显示 B，同页不重取，同 ID 无重复。固定榜单十项及顺序与网站一致。</td>
+</tr>
+<tr>
+<td>T03</td>
+<td>进入空专题、新闻无图、过期游标、论坛故障、无网络</td>
+<td>对应空态/失败/更新提示。新闻与档案可独立获取时仍可读。未授权内容没有陈旧预览。</td>
+</tr>
+<tr>
+<td>T04</td>
+<td>同一人从网页、微信、iPhone、Android 登录，改昵称、取消登录、换号</td>
+<td>真实完成的端返回同一社区 UID，第二人看不到第一人的草稿、通知和风评。列明尚未联调的端。</td>
+</tr>
+<tr>
+<td>T05</td>
+<td>从分享/链接冷启与热启到原楼，再撤下目标，在新会话重开</td>
+<td>同一楼层、当前可见性、公开网页回退。私有 URL/标题不进分享元数据。</td>
+</tr>
+<tr>
+<td>T06</td>
+<td>提交带公式的证明，提交成功后丢响应再重试，退回、修订和批准</td>
+<td>一个待审项/公开主题，署名是实际作者，原作者可看理由并重交，网页可打开。</td>
+</tr>
+<tr>
+<td>T07</td>
+<td>引用第 3 楼局部文字及长公式，去引用、取消、发布，分别开关回复预审</td>
+<td>预览与发表相符。公式可读/可复制。回原楼，失败保留草稿。可见范围符合设置。</td>
+</tr>
+<tr>
+<td>T08</td>
+<td>举报/屏蔽、网页站务核实、独立复核撤销</td>
+<td>举报本身不扣分，非本人无明细。一次冲销。个人屏蔽生效且可解除。</td>
+</tr>
+<tr>
+<td>T09</td>
+<td>授权图片/PDF、过期地址、拒绝选取、撤下后再次请求</td>
+<td>权限在服务端生效。无越权预览或共享，失败可回到阅读位置。</td>
+</tr>
+<tr>
+<td>T10</td>
+<td>退出、撤销设备、大退后台、注销测试账号</td>
+<td>重新鉴权、清除私有缓存与临时文件。另一个真实账号不受影响。注销与解绑后果说明准确。</td>
+</tr>
+<tr>
+<td>T11</td>
+<td>长中文、系统大字、小屏、屏幕阅读器、键盘和返回手势</td>
+<td>主要动作有明确读音和焦点，提交不被键盘遮住，长公式仅局部滚动。</td>
+</tr>
+<tr>
+<td>T12</td>
+<td>旧包读新 API、新包遇旧服务、暂停写入、更新到修复版</td>
+<td>公共阅读可降级，失效动作有说明。旧包受服务器停写控制。不存在未经核验的内容重放。</td>
+</tr>
+<tr>
+<td>T13</td>
+<td>校内成员在测试或正式渠道安装/打开、邮箱验证、发帖、等待审核</td>
+<td>记录版本、渠道、设备、角色与真实观察。首周记录反馈、失败数及审核等待，样本为零如实记。</td>
+</tr>
+</tbody>
+</table></div>
+<h2>交付记录</h2>
+<pre><code class="language-text">任务编号与目标
+代码提交、改动目录、服务版本
+测试环境及设备、网络、测试角色
+复现步骤、预期结果、实际结果
+运行命令、通过数、失败数、跳过数
+截图或日志位置（已脱敏）
+未测试范围、所缺条件与负责人
+回退方式与下一项任务
+</code></pre>
+</div></details>
+<h2>03　选择开发任务</h2>
+<div class="meta">原计划 12 项，另有 4 项校园功能建议。点开一项即可复制完整提示词。</div>
+<div class="search"><input type="search" placeholder="搜索编号、功能或工具" aria-label="搜索任务"><span id="count" aria-live="polite">16 项</span></div>
+<nav aria-label="任务分类"><button data-group="all" aria-pressed="true">全部</button><button data-group="start" aria-pressed="false">首轮阅读</button><button data-group="dev" aria-pressed="false">账号与互动</button><button data-group="release" aria-pressed="false">验收与发布</button><button data-group="extra" aria-pressed="false">校园扩展</button></nav>
+<section><details class="task" data-group="start" id="m04" open>
+<summary><span class="number">M04</span><strong>浏览专题、检索和翻页</strong><span class="arrow" aria-hidden="true"></span></summary>
+<div class="content"><div class="meta">前置任务　M02</div>
+<p><b>所需工具</b>　Git、Node.js 22、微信开发者工具、开发者工具的网络面板、两页以上测试数据</p>
+<p><b>验收效果</b>　键盘确认与按钮一致，同一游标只请求一次。第二页进入楼层再返回时保留词条和位置。旧结果不覆盖新专题，空页有返回入口。</p>
+<div class="actions"><b>给开发者或 Codex 的提示词</b><button type="button" data-target="text-M04">复制提示词</button></div>
+<pre class="prompt" id="text-M04">请接手 Mathesis 的 M04「浏览专题、检索和翻页」。在 community-mobile/miniprogram 工作，先读所在目录的 README，核对 M02 的实际交付和当前实现。
+检查 pages/community/、pages/search/、pages/problems/index.js。
+
+【工具和测试条件】
+Git、Node.js 22、微信开发者工具、开发者工具的网络面板、两页以上测试数据。
+
+【开发步骤】
+遵循现有原生 JS、WXML、WXSS 和视觉样式。接口缺失先写合成样例及字段清单，交由接口负责人确认。
+先复现专题的跨页返回。搜“数论”，连续触底，切换专题后再让首个请求返回。按查询和专题隔离游标、加载状态与首条可见 ID，补分页和乱序回归。
+
+【验收标准】
+- 键盘确认与按钮一致，同一游标只请求一次。第二页进入楼层再返回时保留词条和位置。旧结果不覆盖新专题，空页有返回入口。
+- 搜索“数论”后切专题，迟到的旧结果被丢弃。空专题提供返回。选帖子生成对应楼层/主题路径。
+
+【验证和交付】
+在小程序目录执行 node --test test/search_page.test.js test/problem_pagination.test.js test/community_index.test.js，再按以上情景实测。
+交付改动或检查记录、复现步骤、实测环境与结果、未验证项和下一步。缺条件先完成可验证部分，禁止把模拟结果写成真机通过。未经授权不对外发送、上传、部署或发布。</pre><div class="status" aria-live="polite"></div>
+</div></details><details class="task" data-group="start" id="m07" >
+<summary><span class="number">M07</span><strong>第一次可点击走查</strong><span class="arrow" aria-hidden="true"></span></summary>
+<div class="content"><div class="meta">前置任务　M03、M04、M05、M06</div>
+<p><b>所需工具</b>　Git、Node.js 22、微信开发者工具、工具内置模拟器、合成站、录屏或截图工具</p>
+<p><b>验收效果</b>　新用户能从两处进入目标内容并返回原位。错误后无需重启即可重试，不会重复加载。为每条路线提交首屏、目标和恢复截图，缺真机单列。</p>
+<div class="actions"><b>给开发者或 Codex 的提示词</b><button type="button" data-target="text-M07">复制提示词</button></div>
+<pre class="prompt" id="text-M07">请接手 Mathesis 的 M07「第一次可点击走查」。在 community-mobile/miniprogram 工作，先读所在目录的 README，核对 M03、M04、M05、M06 的实际交付和当前实现。
+检查 app.json、pages/news/、pages/community/、pages/discussion/。
+
+【工具和测试条件】
+Git、Node.js 22、微信开发者工具、工具内置模拟器、合成站、录屏或截图工具。
+
+【开发步骤】
+遵循现有原生 JS、WXML、WXSS 和视觉样式。接口缺失先写合成样例及字段清单，交由接口负责人确认。
+沿新闻和热帖两条路径实走 T01–T03，覆盖窄屏、宽屏、加载中、空列表、503 后重试与返回。先记录断点，再最小修补并复测。
+
+【验收标准】
+- 新用户能从两处进入目标内容并返回原位。错误后无需重启即可重试，不会重复加载。为每条路线提交首屏、目标和恢复截图，缺真机单列。
+- 两条入口都到同一楼层。来源返回仍是 102/3，弱网重试成功。只有 Node 测试时标记工具走查待实测。
+
+【验证和交付】
+在小程序目录执行 node --test test/project_structure.test.js test/news_home_lifecycle.test.js test/read_lifecycle.test.js，再按以上情景实测。
+交付改动或检查记录、复现步骤、实测环境与结果、未验证项和下一步。缺条件先完成可验证部分，禁止把模拟结果写成真机通过。未经授权不对外发送、上传、部署或发布。</pre><div class="status" aria-live="polite"></div>
+</div></details><details class="task" data-group="start" id="m08" >
+<summary><span class="number">M08</span><strong>接真实公开数据与撤下控制</strong><span class="arrow" aria-hidden="true"></span></summary>
+<div class="content"><div class="meta">前置任务　M07、C03</div>
+<p><b>所需工具</b>　Git、Node.js 22、微信开发者工具、授权的 HTTPS 测试服务、开发者工具 Network 面板、合成撤下样本</p>
+<p><b>验收效果</b>　每次打开都按最新权限显示。撤下后不再保留正文、公式、附件或分享摘要。429 有稍后重试提示，旧服务不伪造数据。正式环境无样例回退。</p>
+<div class="actions"><b>给开发者或 Codex 的提示词</b><button type="button" data-target="text-M08">复制提示词</button></div>
+<pre class="prompt" id="text-M08">请接手 Mathesis 的 M08「接真实公开数据与撤下控制」。在 community-mobile/miniprogram 工作，先读所在目录的 README，核对 M07、C03 的实际交付和当前实现。
+检查 app.js、utils/net.js、utils/client.js、utils/read_lifecycle.js、pages/problems/。
+
+【工具和测试条件】
+Git、Node.js 22、微信开发者工具、授权的 HTTPS 测试服务、开发者工具 Network 面板、合成撤下样本。
+
+【开发步骤】
+遵循现有原生 JS、WXML、WXSS 和视觉样式。接口缺失先写合成样例及字段清单，交由接口负责人确认。
+先对照 C03 核实公开范围，接入分页、限频和错误状态。模拟列表打开后正文被撤下、链接失效、登录者失权，再返回前台并重新打开。保留开发环境隔离。
+
+【验收标准】
+- 每次打开都按最新权限显示。撤下后不再保留正文、公式、附件或分享摘要。429 有稍后重试提示，旧服务不伪造数据。正式环境无样例回退。
+- 体验环境打开真实新闻、问题、楼层。撤下再回来时清空预览。论坛停用时新闻仍可读。
+
+【验证和交付】
+在小程序目录执行 node --test test/read_lifecycle.test.js test/server_isolation.test.js test/content_links.test.js，再按以上情景实测。
+交付改动或检查记录、复现步骤、实测环境与结果、未验证项和下一步。缺条件先完成可验证部分，禁止把模拟结果写成真机通过。未经授权不对外发送、上传、部署或发布。</pre><div class="status" aria-live="polite"></div>
+</div></details><details class="task" data-group="dev" id="m09" >
+<summary><span class="number">M09</span><strong>微信登录、绑定和换号</strong><span class="arrow" aria-hidden="true"></span></summary>
+<div class="content"><div class="meta">前置任务　M02、C04</div>
+<p><b>所需工具</b>　Git、Node.js 22、微信开发者工具、获授权的测试 AppID、C04 测试服务、两个测试账号</p>
+<p><b>验收效果</b>　同一账号在网站和小程序身份一致。换号不沿用前一账号的个人数据，旧请求不能覆盖新会话。未配置时说明暂不可用。客户端和日志中没有 AppSecret 或会话明文。</p>
+<div class="actions"><b>给开发者或 Codex 的提示词</b><button type="button" data-target="text-M09">复制提示词</button></div>
+<pre class="prompt" id="text-M09">请接手 Mathesis 的 M09「微信登录、绑定和换号」。在 community-mobile/miniprogram 工作，先读所在目录的 README，核对 M02、C04 的实际交付和当前实现。
+检查 pages/auth/、pages/me/、utils/client.js、utils/net.js。
+
+【工具和测试条件】
+Git、Node.js 22、微信开发者工具、获授权的测试 AppID、C04 测试服务、两个测试账号。
+
+【开发步骤】
+遵循现有原生 JS、WXML、WXSS 和视觉样式。接口缺失先写合成样例及字段清单，交由接口负责人确认。
+保留现有邮箱入口。先用模拟返回做取消、短码失效和绑定冲突，再让 wx.login 的短码仅交服务端换取平台会话。首次绑定核验已有账号，明确展示绑定对象并允许取消。
+
+【验收标准】
+- 同一账号在网站和小程序身份一致。换号不沿用前一账号的个人数据，旧请求不能覆盖新会话。未配置时说明暂不可用。客户端和日志中没有 AppSecret 或会话明文。
+- 网页已有用户绑定后 UID 一致。第二账号无法接管绑定。在现有校园网络范围内，按服务端规则验证不同邮箱的投稿权限。取消登录回原楼。
+
+【验证和交付】
+在小程序目录执行 node --test test/auth_session.test.js test/me_session.test.js test/server_isolation.test.js，再按以上情景实测。
+交付改动或检查记录、复现步骤、实测环境与结果、未验证项和下一步。缺条件先完成可验证部分，禁止把模拟结果写成真机通过。未经授权不对外发送、上传、部署或发布。</pre><div class="status" aria-live="polite"></div>
+</div></details><details class="task" data-group="dev" id="m10" >
+<summary><span class="number">M10</span><strong>发表证明尝试与新问题</strong><span class="arrow" aria-hidden="true"></span></summary>
+<div class="content"><div class="meta">前置任务　M08、M09、C05</div>
+<p><b>所需工具</b>　Git、Node.js 22、微信开发者工具、开发者工具断网模拟、已验证测试号、支持回执的隔离站</p>
+<p><b>验收效果</b>　返回原专题可找回草稿。两次点击只产生一条记录，作者归属正确，本人看到待审或已发表状态。未获批准的正文对另一个账号不可读。</p>
+<div class="actions"><b>给开发者或 Codex 的提示词</b><button type="button" data-target="text-M10">复制提示词</button></div>
+<pre class="prompt" id="text-M10">请接手 Mathesis 的 M10「发表证明尝试与新问题」。在 community-mobile/miniprogram 工作，先读所在目录的 README，核对 M08、M09、C05 的实际交付和当前实现。
+检查 pages/composer/、pages/discussion/、pages/me/。
+
+【工具和测试条件】
+Git、Node.js 22、微信开发者工具、开发者工具断网模拟、已验证测试号、支持回执的隔离站。
+
+【开发步骤】
+遵循现有原生 JS、WXML、WXSS 和视觉样式。接口缺失先写合成样例及字段清单，交由接口负责人确认。
+从专题和题目分别发起“证明尝试”“新问题”。核对预填来源、公式预览、引用和草稿。模拟服务已收稿但客户端超时，使用原请求标识先查回执，仅确认未收才原样重试。
+
+【验收标准】
+- 返回原专题可找回草稿。两次点击只产生一条记录，作者归属正确，本人看到待审或已发表状态。未获批准的正文对另一个账号不可读。
+- 发送后超时再试只有一个待审项。退回理由可见，改稿后原线程继续。无档案编号也能提交新问题。
+
+【验证和交付】
+在小程序目录执行 node --test test/composer_preview.test.js test/submission_recovery.test.js test/intent_target_recovery.test.js，再按以上情景实测。
+交付改动或检查记录、复现步骤、实测环境与结果、未验证项和下一步。缺条件先完成可验证部分，禁止把模拟结果写成真机通过。未经授权不对外发送、上传、部署或发布。</pre><div class="status" aria-live="polite"></div>
+</div></details><details class="task" data-group="dev" id="m12" >
+<summary><span class="number">M12</span><strong>公式与图片/PDF 真机预览</strong><span class="arrow" aria-hidden="true"></span></summary>
+<div class="content"><div class="meta">前置任务　M08、M10</div>
+<p><b>所需工具</b>　Git、Node.js 22、微信开发者工具、iPhone 和安卓真机、授权图片及 PDF 测试文件</p>
+<p><b>验收效果</b>　长公式在块内可横滑，坏公式能看原文，不撑宽全文。附件可关闭并返回原楼。失权后不能从缓存重新打开，失败有可理解的提示。</p>
+<div class="actions"><b>给开发者或 Codex 的提示词</b><button type="button" data-target="text-M12">复制提示词</button></div>
+<pre class="prompt" id="text-M12">请接手 Mathesis 的 M12「公式与图片/PDF 真机预览」。在 community-mobile/miniprogram 工作，先读所在目录的 README，核对 M08、M10 的实际交付和当前实现。
+检查 utils/problem_math.js、utils/math_render.js、utils/attachments.js、pages/discussion/。
+
+【工具和测试条件】
+Git、Node.js 22、微信开发者工具、iPhone 和安卓真机、授权图片及 PDF 测试文件。
+
+【开发步骤】
+遵循现有原生 JS、WXML、WXSS 和视觉样式。接口缺失先写合成样例及字段清单，交由接口负责人确认。
+在两种手机试读行内公式、宽矩阵、无效 LaTeX 和图集。预览 PDF 后回到原楼。再测下载中离开、403 和系统无法预览，检查临时文件清理。
+
+【验收标准】
+- 长公式在块内可横滑，坏公式能看原文，不撑宽全文。附件可关闭并返回原楼。失权后不能从缓存重新打开，失败有可理解的提示。
+- iPhone 和 Android 微信分别能预览授权附件。拒绝选取不丢草稿，过期链接不泄露，宽公式只在自身滚动。
+
+【验证和交付】
+在小程序目录执行 node --test test/problem_math.test.js test/formula_render.test.js test/discussion_attachments.test.js，再按以上情景实测。
+交付改动或检查记录、复现步骤、实测环境与结果、未验证项和下一步。缺条件先完成可验证部分，禁止把模拟结果写成真机通过。未经授权不对外发送、上传、部署或发布。</pre><div class="status" aria-live="polite"></div>
+</div></details><details class="task" data-group="dev" id="m14" >
+<summary><span class="number">M14</span><strong>举报、屏蔽和独立申诉</strong><span class="arrow" aria-hidden="true"></span></summary>
+<div class="content"><div class="meta">前置任务　M11、M13、C06</div>
+<p><b>所需工具</b>　Git、Node.js 22、微信开发者工具、隔离站的两名会员和两个不同站务角色</p>
+<p><b>验收效果</b>　两种操作文案和效果明确。其他会员看不到举报材料，原经办人不能复核自己的决定。重复操作只有一份回执，申诉结果可在本人页找到。</p>
+<div class="actions"><b>给开发者或 Codex 的提示词</b><button type="button" data-target="text-M14">复制提示词</button></div>
+<pre class="prompt" id="text-M14">请接手 Mathesis 的 M14「举报、屏蔽和独立申诉」。在 community-mobile/miniprogram 工作，先读所在目录的 README，核对 M11、M13、C06 的实际交付和当前实现。
+检查 pages/report/、pages/me/、pages/discussion/。
+
+【工具和测试条件】
+Git、Node.js 22、微信开发者工具、隔离站的两名会员和两个不同站务角色。
+
+【开发步骤】
+遵循现有原生 JS、WXML、WXSS 和视觉样式。接口缺失先写合成样例及字段清单，交由接口负责人确认。
+分别验证举报某楼、屏蔽作者、解除屏蔽、查看本人处理进度与独立申诉。让服务端按 C06 限制审核人，客户端处理无权、重复与未知状态。
+
+【验收标准】
+- 两种操作文案和效果明确。其他会员看不到举报材料，原经办人不能复核自己的决定。重复操作只有一份回执，申诉结果可在本人页找到。
+- T08 通过。尝试读取别人风评只收到无权响应。重复申诉无重复待办。
+
+【验证和交付】
+在小程序目录执行 node --test test/me_reports.test.js test/me_safety.test.js test/report_recovery.test.js，再按以上情景实测。
+交付改动或检查记录、复现步骤、实测环境与结果、未验证项和下一步。缺条件先完成可验证部分，禁止把模拟结果写成真机通过。未经授权不对外发送、上传、部署或发布。</pre><div class="status" aria-live="polite"></div>
+</div></details><details class="task" data-group="dev" id="m15" >
+<summary><span class="number">M15</span><strong>隐私声明、解除绑定与账号注销</strong><span class="arrow" aria-hidden="true"></span></summary>
+<div class="content"><div class="meta">前置任务　M13、C07</div>
+<p><b>所需工具</b>　Git、Node.js 22、微信开发者工具、开发者工具存储面板、C07 隔离服务、一次性测试账号及第二台设备</p>
+<p><b>验收效果</b>　取消不改变账号。解除绑定后保留社区账号，注销完成后其他设备不能继续请求私有内容。本机只移除对应账号的私有缓存与草稿，拒绝权限仍可读公开内容。</p>
+<div class="actions"><b>给开发者或 Codex 的提示词</b><button type="button" data-target="text-M15">复制提示词</button></div>
+<pre class="prompt" id="text-M15">请接手 Mathesis 的 M15「隐私声明、解除绑定与账号注销」。在 community-mobile/miniprogram 工作，先读所在目录的 README，核对 M13、C07 的实际交付和当前实现。
+检查 pages/me/、pages/auth/、utils/client.js。
+
+【工具和测试条件】
+Git、Node.js 22、微信开发者工具、开发者工具存储面板、C07 隔离服务、一次性测试账号及第二台设备。
+
+【开发步骤】
+遵循现有原生 JS、WXML、WXSS 和视觉样式。接口缺失先写合成样例及字段清单，交由接口负责人确认。
+梳理实际收集的数据和用途，在调用相应能力时说明。区分本机退出、解除微信绑定、注销社区账号，显示影响范围、取消入口和服务端确认状态。只在测试账号上验证。
+
+【验收标准】
+- 取消不改变账号。解除绑定后保留社区账号，注销完成后其他设备不能继续请求私有内容。本机只移除对应账号的私有缓存与草稿，拒绝权限仍可读公开内容。
+- 拒绝可选授权还能阅读/提交纯文本。解绑不删社区账号。注销后旧会话不能发帖。
+
+【验证和交付】
+在小程序目录执行 node --test test/report_closure_cleanup.test.js test/me_session.test.js test/server_isolation.test.js，再按以上情景实测。
+交付改动或检查记录、复现步骤、实测环境与结果、未验证项和下一步。缺条件先完成可验证部分，禁止把模拟结果写成真机通过。未经授权不对外发送、上传、部署或发布。</pre><div class="status" aria-live="polite"></div>
+</div></details><details class="task" data-group="release" id="m17" >
+<summary><span class="number">M17</span><strong>弱网、无障碍和版本兼容</strong><span class="arrow" aria-hidden="true"></span></summary>
+<div class="content"><div class="meta">前置任务　M11、M12、M14、M15、M16、C08</div>
+<p><b>所需工具</b>　Git、Node.js 22、微信开发者工具、两种系统真机、VoiceOver、TalkBack 或系统读屏、弱网模拟</p>
+<p><b>验收效果</b>　读屏能找到返回、提交和错误提示。最大测试字号下主操作可达。断线恢复不重复写入。交付逐设备结果矩阵，把没跑的场景标为未测。</p>
+<div class="actions"><b>给开发者或 Codex 的提示词</b><button type="button" data-target="text-M17">复制提示词</button></div>
+<pre class="prompt" id="text-M17">请接手 Mathesis 的 M17「弱网、无障碍和版本兼容」。在 community-mobile/miniprogram 工作，先读所在目录的 README，核对 M11、M12、M14、M15、M16、C08 的实际交付和当前实现。
+检查 app.wxss、utils/dev_environment.js、pages/。
+
+【工具和测试条件】
+Git、Node.js 22、微信开发者工具、两种系统真机、VoiceOver、TalkBack 或系统读屏、弱网模拟。
+
+【开发步骤】
+遵循现有原生 JS、WXML、WXSS 和视觉样式。接口缺失先写合成样例及字段清单，交由接口负责人确认。
+依照移动端共用手册逐项运行 T01–T12。覆盖两档字号、键盘顶起、胶囊遮挡、后台恢复、弱网、旧版响应与一次超时重试。记录设备与微信版本、实际耗时和失败步骤。
+
+【验收标准】
+- 读屏能找到返回、提交和错误提示。最大测试字号下主操作可达。断线恢复不重复写入。交付逐设备结果矩阵，把没跑的场景标为未测。
+- 两个微信宿主系统分别可达发送/申诉/查看来源。无崩溃或隐私泄漏，退回旧服务有可理解提示。
+
+【验证和交付】
+在小程序目录执行 node --test test/dev_environment.test.js test/me_weak_network.test.js test/read_lifecycle.test.js，再按以上情景实测。
+交付改动或检查记录、复现步骤、实测环境与结果、未验证项和下一步。缺条件先完成可验证部分，禁止把模拟结果写成真机通过。未经授权不对外发送、上传、部署或发布。</pre><div class="status" aria-live="polite"></div>
+</div></details><details class="task" data-group="release" id="m18" >
+<summary><span class="number">M18</span><strong>体验版学院成员走查</strong><span class="arrow" aria-hidden="true"></span></summary>
+<div class="content"><div class="meta">前置任务　M17</div>
+<p><b>所需工具</b>　Git、Node.js 22、微信开发者工具、正式 AppID、获授权的微信后台与体验成员、合法测试域名、两台真机</p>
+<p><b>验收效果</b>　两位体验成员可在允许的校园网内打开同一版本。受限内容对无权用户不可见。记录版本、双端结果、问题负责人和回退办法。缺 AppID 列阻塞，不能用游客版替代。</p>
+<div class="actions"><b>给开发者或 Codex 的提示词</b><button type="button" data-target="text-M18">复制提示词</button></div>
+<pre class="prompt" id="text-M18">请接手 Mathesis 的 M18「体验版学院成员走查」。在 community-mobile/miniprogram 工作，先读所在目录的 README，核对 M17 的实际交付和当前实现。
+检查 project.config.json、app.js、app.json。
+
+【工具和测试条件】
+Git、Node.js 22、微信开发者工具、正式 AppID、获授权的微信后台与体验成员、合法测试域名、两台真机。
+
+【开发步骤】
+遵循现有原生 JS、WXML、WXSS 和视觉样式。接口缺失先写合成样例及字段清单，交由接口负责人确认。
+核对域名、隐私配置、内容批次和回退版本，关闭调试豁免。先交检查单。仅获负责人明确授权后上传体验版并邀请指定测试者，双机走登录、下载、转发、审核结果查看。
+
+【验收标准】
+- 两位体验成员可在允许的校园网内打开同一版本。受限内容对无权用户不可见。记录版本、双端结果、问题负责人和回退办法。缺 AppID 列阻塞，不能用游客版替代。
+- 学院测试者从分享读题、绑定、发一条证明并收到审核结果。演示、体验与正式环境清楚可区分。
+
+【验证和交付】
+在小程序目录执行 node --test test/project_structure.test.js test/dev_environment.test.js test/share_routes.test.js，再按以上情景实测。
+交付改动或检查记录、复现步骤、实测环境与结果、未验证项和下一步。缺条件先完成可验证部分，禁止把模拟结果写成真机通过。未经授权不对外发送、上传、部署或发布。</pre><div class="status" aria-live="polite"></div>
+</div></details><details class="task" data-group="release" id="m19" >
+<summary><span class="number">M19</span><strong>提交审核并按窗口发布</strong><span class="arrow" aria-hidden="true"></span></summary>
+<div class="content"><div class="meta">前置任务　M18</div>
+<p><b>所需工具</b>　Git、Node.js 22、微信开发者工具、微信公众平台管理员权限、M18 回执、批准的发布窗口</p>
+<p><b>验收效果</b>　材料可逐项追溯到体验版。将待提交、审核中、已通过、已发布分开记录。准备暂停和回退演练，获准上线后才做线上只读冒烟并附结果。</p>
+<div class="actions"><b>给开发者或 Codex 的提示词</b><button type="button" data-target="text-M19">复制提示词</button></div>
+<pre class="prompt" id="text-M19">请接手 Mathesis 的 M19「提交审核并按窗口发布」。在 community-mobile/miniprogram 工作，先读所在目录的 README，核对 M18 的实际交付和当前实现。
+检查 project.config.json、app.json、体验版验收记录。
+
+【工具和测试条件】
+Git、Node.js 22、微信开发者工具、微信公众平台管理员权限、M18 回执、批准的发布窗口。
+
+【开发步骤】
+遵循现有原生 JS、WXML、WXSS 和视觉样式。接口缺失先写合成样例及字段清单，交由接口负责人确认。
+整理主体、类目、隐私材料、内容许可、审核操作路径、版本及应急联系人。核实审核人员能访问批准的测试数据，保持校内限制。仅在另获明确授权后提交或发布。
+
+【验收标准】
+- 材料可逐项追溯到体验版。将待提交、审核中、已通过、已发布分开记录。准备暂停和回退演练，获准上线后才做线上只读冒烟并附结果。
+- 以真实平台结果和正式版本码核对。在批准的校园范围内核验公开阅读与验邮后的投稿权限。仍在审核时仅记录提交结果。
+
+【验证和交付】
+在小程序目录执行 node --test test/project_structure.test.js test/share_routes.test.js，再按以上情景实测。
+交付改动或检查记录、复现步骤、实测环境与结果、未验证项和下一步。缺条件先完成可验证部分，禁止把模拟结果写成真机通过。未经授权不对外发送、上传、部署或发布。</pre><div class="status" aria-live="polite"></div>
+</div></details><details class="task" data-group="release" id="m20" >
+<summary><span class="number">M20</span><strong>首周复查与维护交接</strong><span class="arrow" aria-hidden="true"></span></summary>
+<div class="content"><div class="meta">前置任务　M19</div>
+<p><b>所需工具</b>　Git、Node.js 22、微信开发者工具、微信后台版本统计、脱敏服务错误摘要、反馈登记表</p>
+<p><b>验收效果</b>　输出七日值班表和遗留问题清单。严重问题有暂停条件和联系路径，每个缺陷能定位到版本与复测证据。无真实数据标记未采集。</p>
+<div class="actions"><b>给开发者或 Codex 的提示词</b><button type="button" data-target="text-M20">复制提示词</button></div>
+<pre class="prompt" id="text-M20">请接手 Mathesis 的 M20「首周复查与维护交接」。在 community-mobile/miniprogram 工作，先读所在目录的 README，核对 M19 的实际交付和当前实现。
+检查 M19 版本记录、问题跟踪表。
+
+【工具和测试条件】
+Git、Node.js 22、微信开发者工具、微信后台版本统计、脱敏服务错误摘要、反馈登记表。
+
+【开发步骤】
+遵循现有原生 JS、WXML、WXSS 和视觉样式。接口缺失先写合成样例及字段清单，交由接口负责人确认。
+按发布后七天和设备版本汇总登录失败、分享无法打开、来源撤下、域名错误和申诉等待。逐项列重现步骤、受影响人数或样本、修复人、期限及验证方法。
+
+【验收标准】
+- 输出七日值班表和遗留问题清单。严重问题有暂停条件和联系路径，每个缺陷能定位到版本与复测证据。无真实数据标记未采集。
+- 有起止时间、样本量和复现路径。两位站务能交接申诉职责，未发生的事件明确记零。
+
+【验证和交付】
+在小程序目录执行 node --test test/share_routes.test.js test/me_weak_network.test.js，再按以上情景实测。
+交付改动或检查记录、复现步骤、实测环境与结果、未验证项和下一步。缺条件先完成可验证部分，禁止把模拟结果写成真机通过。未经授权不对外发送、上传、部署或发布。</pre><div class="status" aria-live="polite"></div>
+</div></details><details class="task" data-group="extra" id="mx1" >
+<summary><span class="number">MX1</span><strong>校园题库与题目档案</strong><span class="arrow" aria-hidden="true"></span></summary>
+<div class="content"><div class="meta">前置任务　M04、M08、CX1</div>
+<p><b>所需工具</b>　Git、Node.js 22、微信开发者工具、CX1 对照表、脱敏题例</p>
+<p><b>验收效果</b>　按题名或题号能找到同一题，公式在窄屏可读。缺失来源明确标注待补。总数来自当前权限下的接口，不能把 1090 写死或将待审标为已批准。</p>
+<div class="actions"><b>给开发者或 Codex 的提示词</b><button type="button" data-target="text-MX1">复制提示词</button></div>
+<pre class="prompt" id="text-MX1">请接手 Mathesis 的 MX1「校园题库与题目档案」。在 community-mobile/miniprogram 工作，先读所在目录的 README，核对 M04、M08、CX1 的实际交付和当前实现。
+检查 pages/problems/、pages/published/、utils/problem_math.js、utils/published_catalog.js。
+
+【工具和测试条件】
+Git、Node.js 22、微信开发者工具、CX1 对照表、脱敏题例。
+
+【开发步骤】
+遵循现有原生 JS、WXML、WXSS 和视觉样式。接口缺失先写合成样例及字段清单，交由接口负责人确认。
+先用已授权题例实现校园题库搜索、分页和详情。按题号显示题面、符号与定义、来源、审校状态、反馈入口，区分公开档案和校园待审记录。
+
+【验收标准】
+- 按题名或题号能找到同一题，公式在窄屏可读。缺失来源明确标注待补。总数来自当前权限下的接口，不能把 1090 写死或将待审标为已批准。
+
+【验证和交付】
+在小程序目录执行 node --test test/problem_math.test.js test/problem_pagination.test.js test/published_catalog.test.js，再按以上情景实测。
+交付改动或检查记录、复现步骤、实测环境与结果、未验证项和下一步。缺条件先完成可验证部分，禁止把模拟结果写成真机通过。未经授权不对外发送、上传、部署或发布。</pre><div class="status" aria-live="polite"></div>
+</div></details><details class="task" data-group="extra" id="mx2" >
+<summary><span class="number">MX2</span><strong>题目分享、名片与扫码入组</strong><span class="arrow" aria-hidden="true"></span></summary>
+<div class="content"><div class="meta">前置任务　M09、CX2</div>
+<p><b>所需工具</b>　Git、Node.js 22、微信开发者工具、CX2 分享契约、开发者工具分享模拟及两台已授权手机</p>
+<p><b>验收效果</b>　好友可从冷启动或已打开的小程序进入正确目标。撤销、过期和拒绝加入均有清楚反馈。分享卡不含私密资料、正文草稿或登录凭据。</p>
+<div class="actions"><b>给开发者或 Codex 的提示词</b><button type="button" data-target="text-MX2">复制提示词</button></div>
+<pre class="prompt" id="text-MX2">请接手 Mathesis 的 MX2「题目分享、名片与扫码入组」。在 community-mobile/miniprogram 工作，先读所在目录的 README，核对 M09、CX2 的实际交付和当前实现。
+检查 utils/content_links.js、pages/problems/、pages/user/、app.json。
+
+【工具和测试条件】
+Git、Node.js 22、微信开发者工具、CX2 分享契约、开发者工具分享模拟及两台已授权手机。
+
+【开发步骤】
+遵循现有原生 JS、WXML、WXSS 和视觉样式。接口缺失先写合成样例及字段清单，交由接口负责人确认。
+盘点已有 onShareAppMessage。补题目卡片、可公开的学术名片及空间邀请码的打开流程，先解析服务端签发的标识，再登录和复核权限。扫码入群前明确展示空间与确认按钮。
+
+【验收标准】
+- 好友可从冷启动或已打开的小程序进入正确目标。撤销、过期和拒绝加入均有清楚反馈。分享卡不含私密资料、正文草稿或登录凭据。
+
+【验证和交付】
+在小程序目录执行 node --test test/share_routes.test.js test/content_links.test.js test/public_profile.test.js，再按以上情景实测。
+交付改动或检查记录、复现步骤、实测环境与结果、未验证项和下一步。缺条件先完成可验证部分，禁止把模拟结果写成真机通过。未经授权不对外发送、上传、部署或发布。</pre><div class="status" aria-live="polite"></div>
+</div></details><details class="task" data-group="extra" id="mx3" >
+<summary><span class="number">MX3</span><strong>好友与私信</strong><span class="arrow" aria-hidden="true"></span></summary>
+<div class="content"><div class="meta">前置任务　M09、CX3</div>
+<p><b>所需工具</b>　Git、Node.js 22、微信开发者工具、CX3 消息契约、两名测试用户、两台真机</p>
+<p><b>验收效果</b>　甲乙确认好友后能互发并读到一条公式消息。重复推送只显示一次，断线再进能补齐。拒绝、屏蔽、退出或换号后按服务权限清掉不该显示的内容。</p>
+<div class="actions"><b>给开发者或 Codex 的提示词</b><button type="button" data-target="text-MX3">复制提示词</button></div>
+<pre class="prompt" id="text-MX3">请接手 Mathesis 的 MX3「好友与私信」。在 community-mobile/miniprogram 工作，先读所在目录的 README，核对 M09、CX3 的实际交付和当前实现。
+检查 app.json、pages/user/、pages/me/、utils/client.js。
+
+【工具和测试条件】
+Git、Node.js 22、微信开发者工具、CX3 消息契约、两名测试用户、两台真机。
+
+【开发步骤】
+遵循现有原生 JS、WXML、WXSS 和视觉样式。接口缺失先写合成样例及字段清单，交由接口负责人确认。
+在现有主页增加申请好友、接受或拒绝，再做会话列表、单聊、未读和消息重试。服务支持时接实时通道，切回前台按游标补收，按消息 ID 去重。
+
+【验收标准】
+- 甲乙确认好友后能互发并读到一条公式消息。重复推送只显示一次，断线再进能补齐。拒绝、屏蔽、退出或换号后按服务权限清掉不该显示的内容。
+
+【验证和交付】
+在小程序目录执行 node --test test/public_profile.test.js test/notice_open.test.js test/server_isolation.test.js，再按以上情景实测。
+交付改动或检查记录、复现步骤、实测环境与结果、未验证项和下一步。缺条件先完成可验证部分，禁止把模拟结果写成真机通过。未经授权不对外发送、上传、部署或发布。</pre><div class="status" aria-live="polite"></div>
+</div></details><details class="task" data-group="extra" id="mx4" >
+<summary><span class="number">MX4</span><strong>研究空间与白板入口</strong><span class="arrow" aria-hidden="true"></span></summary>
+<div class="content"><div class="meta">前置任务　MX2、CX4</div>
+<p><b>所需工具</b>　Git、Node.js 22、微信开发者工具、CX4 空间契约、两台真机、成员与非成员测试号</p>
+<p><b>验收效果</b>　成员可从通知回到指定任务或空间，非成员看不到白板缩略图。权限撤销时重新校验并关闭内容。分别标记网页打开、只读预览与原生实时编辑的实测范围。</p>
+<div class="actions"><b>给开发者或 Codex 的提示词</b><button type="button" data-target="text-MX4">复制提示词</button></div>
+<pre class="prompt" id="text-MX4">请接手 Mathesis 的 MX4「研究空间与白板入口」。在 community-mobile/miniprogram 工作，先读所在目录的 README，核对 MX2、CX4 的实际交付和当前实现。
+检查 app.json、pages/me/、utils/read_lifecycle.js。
+
+【工具和测试条件】
+Git、Node.js 22、微信开发者工具、CX4 空间契约、两台真机、成员与非成员测试号。
+
+【开发步骤】
+遵循现有原生 JS、WXML、WXSS 和视觉样式。接口缺失先写合成样例及字段清单，交由接口负责人确认。
+优先做空间列表、任务、提及通知和白板入口。若仅有网页协作能力，确认平台允许的跳转方式，提供受控网页入口或复制链接并明确提示。完整编辑另行评估。
+
+【验收标准】
+- 成员可从通知回到指定任务或空间，非成员看不到白板缩略图。权限撤销时重新校验并关闭内容。分别标记网页打开、只读预览与原生实时编辑的实测范围。
+
+【验证和交付】
+在小程序目录执行 node --test test/notice_open.test.js test/read_lifecycle.test.js test/content_links.test.js，再按以上情景实测。
+交付改动或检查记录、复现步骤、实测环境与结果、未验证项和下一步。缺条件先完成可验证部分，禁止把模拟结果写成真机通过。未经授权不对外发送、上传、部署或发布。</pre><div class="status" aria-live="polite"></div>
+</div></details></section>
+<p id="empty" hidden>没有匹配的任务。请清空搜索词或切换到“全部”。</p>
+<footer class="meta">本页可离线阅读。源码与官方工具链接需要网络。若浏览器不支持自动复制，请长按或选中提示词复制。项目交接只使用合成数据，保留校园网访问限制。</footer>
+</main>
+<script>
+const rows=[...document.querySelectorAll('.task')], groups=[...document.querySelectorAll('nav button')], box=document.querySelector('input');
+let active='all';
+function filter(){
+ let visible=0, first=null;
+ for(const row of rows){
+  row.hidden=!(active==='all'||row.dataset.group===active)||!row.textContent.toLowerCase().includes(box.value.trim().toLowerCase());
+  if(!row.hidden){visible++;first=first||row}
+ }
+ document.querySelector('#count').textContent=visible+' 项';
+ document.querySelector('#empty').hidden=visible!==0;
+ if(visible===1)first.open=true;
+}
+groups.forEach(b=>b.onclick=()=>{active=b.dataset.group;for(const x of groups)x.setAttribute('aria-pressed',String(b===x));filter()});
+box.oninput=filter;
+for(const b of document.querySelectorAll('[data-target]')){
+ b.onclick=async()=>{
+  const text=document.getElementById(b.dataset.target), status=b.closest('.content').querySelector('.status');
+  try{await navigator.clipboard.writeText(text.textContent);status.textContent='提示词已复制。'}
+  catch{
+   const range=document.createRange();range.selectNodeContents(text);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
+   let ok=false;try{ok=document.execCommand('copy')}catch{}
+   status.textContent=ok?'提示词已复制。':'已选中提示词，请使用系统复制功能。';
+  }
+ }
+}
+function locate(){const target=document.getElementById(location.hash.slice(1));if(target&&target.tagName==='DETAILS'){target.open=true;target.scrollIntoView()}}
+locate();window.addEventListener('hashchange',locate);
+</script></body></html>

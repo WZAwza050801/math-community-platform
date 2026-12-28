@@ -1,5 +1,7 @@
 # 数学社区 App
 
+> [Flutter 共用任务与提示词](DEVELOPMENT.md) · [Android 任务](ANDROID_TASKS.md) · [iOS 任务](IOS_TASKS.md)
+
 L167 讨论阅读页显示后台提供的楼层更正次数；Flutter 暂不支持提交或审核更正，可先在网站操作。测试和 Android 调试包见 `../WINDOWS_WORKLOG_L167.md`，实体机及 iOS 待验。
 
 L166 问题档案显示站内楼层证据版本变化、未记录或不可用，最终结论由同版后台核验。Flutter 界面测试覆盖变化与未记录，实体设备尚待验；见 `../WINDOWS_WORKLOG_L166.md`。
