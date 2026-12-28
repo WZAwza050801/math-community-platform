@@ -1,5 +1,7 @@
 # Mac / iOS 交接
 
+> [iOS 开发工具、逐项提示词与验收](IOS_TASKS.md) · [Flutter 共用任务](DEVELOPMENT.md)
+
 L167 讨论楼层新增更正次数显示；Mac 阶段用同版后台核对公开、预审和撤下后的阅读与 VoiceOver。Flutter 暂无编辑和审核入口；Windows 结果不代表 iOS 已验。
 
 L166 档案事件展示来源楼层版本变化、未知或不可用提示；Mac 阶段先升级后台和迁移旧库，再验证 iOS 文字布局、旁白及来源返回。历史事件不自动补录版本；Windows 验收不代表 iOS 已验。
