@@ -1727,10 +1727,15 @@ def install(app: FastAPI) -> None:
                     follow_state = {'following': following, 'csrf': viewer['csrf']}
                 if not target['closed'] and not blocked:
                     message_state = {'csrf': viewer['csrf']}
+            academic = {}
+            if campus:
+                from site_app.academic_identity import public
+                academic = public(conn, target, viewer)
         items = [{'title': row['title'], 'postNumber': row['post_number'],
                   'href': floor_path(row['topic_id'], row['post_number'])} for row in contributions[:20]]
         template = 'campus_profile.html' if campus else 'user.html'
         response = _html(request, template, {'profile': profile, 'counts': counts, 'scope': section, 'search': search,
+                         'academic': academic,
                          'followAvailable': not target['closed'] or bool(follow_state),
                          'followState': follow_state, 'messageState': message_state,
                          'contributions': items, 'after': after,
@@ -4959,6 +4964,8 @@ def _close_account(conn, payload: dict, actor) -> dict:
     conn.execute("UPDATE dm_participants SET state = 'hidden', last_read_message_id = 0 WHERE user_id = ?", (actor_id,))
     conn.execute('DELETE FROM dm_preferences WHERE user_id = ?', (actor_id,))
     conn.execute('DELETE FROM contact_cases WHERE user_id = ?', (actor_id,))
+    from site_app.academic_identity import erase as erase_identity
+    erase_identity(conn, actor_id)
     from site_app.trial_editions import installed as trial_editions_installed
     if trial_editions_installed(conn):
         conn.execute('DELETE FROM trial_correction_intents WHERE actor=?', (actor_id,))

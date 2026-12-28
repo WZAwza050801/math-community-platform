@@ -12,6 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="/static/campus-papers.css?v=1">
 <link rel="stylesheet" href="/static/campus-profile.css?v=1">
+<link rel="stylesheet" href="/static/academic.css?v=1">
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 <script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
@@ -34,6 +35,16 @@
         <div class="up-handle">@{{ profile.handle }}</div>
         <p>{{ profile.bio or '暂无公开简介。' }}</p>
         {% if profile.researchAreas %}<p class="up-fields">研究方向　{{ profile.researchAreas | join('、') }}</p>{% endif %}
+        {% if academic %}
+        <section class="ai-summary" aria-label="学术身份">
+          {% if academic.expert %}<strong>Mathesis 特邀审校员 · {{ academic.expert }}</strong>{% endif %}
+          {% if academic.school or academic.department or academic.major or academic.year or academic.level %}
+          <p><small>个人填写</small> {% for key in ('school','department','major','level','year') if academic.get(key) %}<span>{{ academic[key] }}{{ ' 年入学' if key=='year' else '' }}</span>{% endfor %}</p>
+          {% endif %}
+          {% if academic.mail %}<p><b>{{ '浙江大学邮箱已验证' if academic.mail=='zju.edu.cn' else '校园邮箱已验证' }}</b> · @{{ academic.mail }}</p>{% endif %}
+          {% if academic.orcid %}<p><a href="https://orcid.org/{{ academic.orcid }}" target="_blank" rel="noopener noreferrer">{{ 'ORCID 已验证' if academic.authenticated else 'ORCID · 自填链接' }} <span>{{ academic.orcid }} ↗</span></a></p>{% endif %}
+        </section>
+        {% endif %}
         <div class="up-stats" aria-label="公开统计">
           <a href="{{ root }}?scope=topic#works"><b>{{ counts.topics }}</b>讨论</a>
           <a href="{{ root }}?scope=reply#works"><b>{{ replies }}</b>回复</a>
@@ -48,6 +59,7 @@
         <div class="up-actions">
           {% if own %}
           <a class="pp-button pp-primary" href="/account/profile">编辑我的资料</a>
+          <a class="pp-button" href="/account/identity">学术身份</a>
           <a class="pp-button" href="/account/followers">粉丝列表</a>
           {% endif %}
           {% if followState %}

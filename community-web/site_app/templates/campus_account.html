@@ -31,6 +31,12 @@
     {% endfor %}
   </div>
   <h2>快捷入口</h2>
+  <nav class="ac-list" aria-label="学术身份">
+    <a href="/account/identity">学术身份<small>学校资料、邮箱、ORCID 与平台专家申请</small></a>
+    {% if 'identity_reviewer' in viewer.roles or 'identity_approver' in viewer.roles or 'identity_admin' in viewer.roles %}
+    <a href="/staff/qualifications">专家资质审核<small>审核与授权记录</small></a>
+    {% endif %}
+  </nav>
   <nav class="ac-list" aria-label="快捷入口">
     <a href="/account/posts">我的帖子<small>{{ stats.topics }} 个主题 · {{ stats.replies }} 条回复</small></a>
     <a href="/account/corrections">我的更正<small>楼层更正 · {{ stats.pending }} 条待处理</small></a>
@@ -86,6 +92,7 @@
     <div class="ac-tools">{{ avatar() }}<a class="ac-btn" href="/account/avatar">{{ '更换或移除头像' if hasAvatar else '上传头像' }}</a></div>
   </div>
   {% if message %}<p class="state error" role="alert">{{ message }}</p>{% endif %}
+  <p><a class="ac-btn" href="/account/identity">学术身份与展示设置</a></p>
   <form class="ac-profile" method="post" action="/account/profile">
     <input type="hidden" name="profileCsrf" value="{{ csrf }}">
     <label>昵称<input name="nickname" value="{{ profile.nickname }}" autocomplete="nickname" required></label>
@@ -94,7 +101,7 @@
     {% if profile.campusEligible %}
       <label><input type="checkbox" name="campusBadgeVisible" value="on" {% if profile.campusBadgeVisible %}checked{% endif %}> 在公开资料显示校内标识</label>
     {% else %}
-      <p class="meta">当前邮箱不属于校内域名，不能显示校内标识。</p>
+      <p class="meta">可在「学术身份」单独验证校园邮箱，登录邮箱保持不变。</p>
     {% endif %}
     <div class="ac-row"><div>邮箱<small>{{ ownEmail }}（已验证，仅本人可见）</small></div></div>
     <div class="ac-tools"><button type="submit">保存</button><small>保存后将打开更新的公开主页。</small></div>

@@ -222,6 +222,11 @@ def build_export(conn, user, research_review_path: Path | None = None) -> dict:
                          'email_verified': bool(user['email_verified']),
                          'campus_eligible': bool(user['campus_eligible']),
                          'campus_badge_visible': bool(user['campus_badge_visible'])}
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name='identity_profiles'").fetchone():
+        add_rows('academic_profile',conn.execute("""SELECT school,department,major,year,level,visible,domain,
+                 valid_until,orcid,link FROM identity_profiles WHERE owner=?""",(actor,)))
+        add_rows('academic_applications',conn.execute("""SELECT field,evidence,statement,state,decision,updated
+                 FROM identity_cases WHERE owner=? ORDER BY id""",(actor,)))
     if total_chars + len(json.dumps(result['profile'], ensure_ascii=False)) > MAX_TEXT_CHARS:
         raise ExportTooLarge
     omitted = ['attachment_bytes', 'browser_drafts', 'note_conflict_drafts', 'post_history', 'removed_content',

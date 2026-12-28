@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% set private_label = '学术身份' %}
+{% set private_reopen = desk if staff_page else home %}
+{% macro meta(action) -%}
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if action %}<input type="hidden" name="action" value="{{ action }}">{% endif %}
+{%- endmacro %}
+{% block head %}
+{% include "_private_session_head.html" %}
+<meta name="referrer" content="same-origin">
+<link rel="stylesheet" href="/static/academic.css?v=1">
+{% endblock %}
+{% block body %}
+{% include "_private_session_status.html" %}
+<article class="wrap ai" data-private-owner="{{ handle }}" data-private-label="{{ private_label }}"
+ {% if staff_page %}data-private-session-check="/api/v1/me/qualification-access?{% if reviewer %}identity_reviewer=1&amp;{% endif %}{% if approver %}identity_approver=1&amp;{% endif %}{% if admin %}identity_admin=1{% endif %}"{% endif %}>
+  <nav><a href="/account">个人中心</a><a href="{{ home }}">学术身份</a>
+    {% if reviewer or approver or admin %}<a href="{{ desk }}">资质审核</a>{% endif %}
+    <a href="/users/{{ handle|urlencode }}">查看我的主页 ↗</a>
+  </nav>
+  {% if error %}<p class="ai-alert" role="alert">{{ error.message }}</p>
+  {% elif notice %}<p class="ai-success" role="status">{{ notice }}</p>{% endif %}
+  {% block academic %}{% endblock %}
+</article>
+{% endblock %}

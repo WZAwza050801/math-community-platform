@@ -74,6 +74,8 @@ if release_selection:
     from site_app.campus_account import install as install_campus_account
     install_trial_corrections(app)
     install_campus_account(app)
+    from site_app import academic_views
+    academic_views.install(app)
     from site_app import campus_friends
     campus_friends.install(app)
     from site_app import campus_live

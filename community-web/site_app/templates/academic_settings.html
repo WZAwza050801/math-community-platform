@@ -1,0 +1,105 @@
+{% extends 'academic_base.html' %}
+{% set staff_page = false %}
+{% block title %}学术身份 · Mathesis{% endblock %}
+{% block academic %}
+<header><div><h1>学术身份</h1><p>资料默认仅自己可见。你可以逐项选择在校内个人主页展示的内容。</p></div>
+<span class="ai-tag">@{{ handle }}</span></header>
+<div class="ai-grid">
+<div>
+<section>
+  <h2>学校资料</h2><p>由本人填写，邮箱验证不会改变这些资料。请勿填写学号或证件号码。</p>
+  <form method="post" action="{{ home }}" id="academic-profile">{{ meta('save') }}
+    <input type="hidden" name="revision" value="{{ p.revision }}">
+    <div class="ai-form">
+      {% for key,label in fields.items() %}
+      <label>{{ label }}
+        {% if key=='level' %}<select name="level"><option value="">暂不填写</option>
+          {% for option in levels %}<option {% if p.level==option %}selected{% endif %}>{{ option }}</option>{% endfor %}
+        </select>
+        {% else %}<input name="{{ key }}" maxlength="{{ 4 if key=='year' else 80 }}" value="{{ p[key] }}"
+               {% if key=='year' %}inputmode="numeric" pattern="[0-9]{4}" placeholder="例如 2024"{% endif %}>
+        {% endif %}
+      </label>
+      {% endfor %}
+      {% if not p.orcid %}<label>ORCID 自填链接<input name="link" value="{{ p.link|default('') }}" maxlength="80" placeholder="0000-0000-0000-000X"></label>{% endif %}
+    </div>
+    <fieldset><legend>在个人主页展示</legend>
+      <div class="ai-checks">
+        {% for key,name in labels.items() %}
+        <label><input type="checkbox" name="show_{{ key }}" value="yes" {% if key in p.visible %}checked{% endif %}>{{ name }}</label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <p>仅已取得的标识会显示。新验证和新批准的标识需要重新勾选。每张表单独立保存。</p>
+    <button>保存资料与展示设置</button>
+  </form>
+</section>
+<section id="application">
+  <h2>申请成为 Mathesis 特邀审校员</h2>
+  <p>由平台初审员和批准员分别核对专业背景。通过后可展示领域标识。题库操作权限单独分配。</p>
+  {% if not active %}
+  <form method="post" action="{{ home }}">{{ meta('apply') }}
+    <label>申请领域<input name="field" maxlength="70" required placeholder="例如 数论与代数" value="{{ form.get('field','') }}"></label>
+    <label>公开学术主页<input type="url" name="evidence" placeholder="https://" maxlength="400" required value="{{ form.get('evidence','') }}"></label>
+    <label>专业经历及代表性成果<textarea name="statement" rows="5" maxlength="1500" required>{{ form.get('statement','') }}</textarea></label>
+    <p>请使用可公开核查的学校主页或论文链接。不提交证件、学号、私人联系方式或含访问凭据的链接。可随时撤回并清除材料。</p>
+    <label class="ai-consent"><input type="checkbox" name="consent" value="yes" required>同意资质审核人员仅为本次平台审核查看上述资料。</label>
+    <button>提交申请</button>
+  </form>{% endif %}
+  {% for item in history %}
+  <div class="ai-record">
+    <b>申请 #{{ item.id }} · {{ item.field }}　{{ states[item.state] }}</b>
+    <small>{{ item.updated }}</small>
+    {% if item.decision %}<p>处理意见　{{ item.decision }}</p>{% endif %}
+    {% if item.state!='withdrawn' %}
+    <details><summary>查看材料与撤回</summary><p>{{ item.evidence }}</p><p>{{ item.statement }}</p>
+      <form method="post" action="{{ home }}">{{ meta('withdraw') }}
+        <input type="hidden" name="case" value="{{ item.id }}">
+        <p>撤回将删除材料、处理意见及本次申请获得的展示资格，保留操作时间记录。</p>
+        <button class="ai-alt">撤回并清除材料</button>
+      </form>
+    </details>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+</div>
+<aside>
+<section id="mail">
+  <h2>校园邮箱</h2>
+  {% if p.mail %}<strong class="ai-tag">{{ '浙江大学邮箱已验证' if p.mail=='zju.edu.cn' else '校园邮箱已验证' }}</strong>
+    <p>@{{ p.mail }} · 有效期至 {{ p.until }}</p>
+    <form method="post" action="{{ home }}">{{ meta('unlink_mail') }}
+      <input type="hidden" name="revision" value="{{ p.revision }}">
+      <button class="ai-alt">解除校园邮箱</button>
+    </form>
+  {% endif %}
+  <p>支持 {% for domain in domains %}{{ '浙江大学 ' if domain=='zju.edu.cn' else '' }}@{{ domain }}{% if not loop.last %}、{% endif %}{% endfor %}。验证有效期一年，只证明可收取该域名邮件，不核验学籍、任职或实名。</p>
+  <p>仅向本人邮箱发信。登录邮箱不变，主页仅可显示域名。本站保存去重校验值和域名。</p>
+  <form method="post" action="{{ home }}">{{ meta('send') }}
+    <label>校园邮箱地址<input type="email" name="email" autocomplete="off" maxlength="254" required></label>
+    <button class="ai-alt">发送验证码</button>
+  </form>
+  <form method="post" action="{{ home }}">{{ meta('verify') }}
+    <label>8 位验证码<input name="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required></label>
+    <p>10 分钟内有效，输入错误 5 次后失效。</p>
+    <button>验证邮箱</button>
+  </form>
+</section>
+<section id="orcid">
+  <h2>ORCID</h2>
+  {% if p.orcid %}
+    <strong class="ai-tag">ORCID 已验证</strong><p>{{ p.orcid }}</p>
+    <form method="post" action="{{ home }}">{{ meta('unlink_orcid') }}<input type="hidden" name="revision" value="{{ p.revision }}">
+      <button class="ai-alt">解除 ORCID 绑定</button>
+    </form>
+  {% else %}
+    {% if p.link %}<p>自填链接 · {{ p.link }}</p>{% endif %}
+    {% if enabled %}<p>前往 ORCID 确认授权后，仅保存 iD。不会读取你的研究记录或保存访问令牌。</p>
+      <form method="post" action="{{ home }}">{{ meta('orcid_start') }}<button>前往 ORCID 授权</button></form>
+    {% else %}<span class="ai-tag ai-muted">官方授权待开通</span>
+    <p>可在学校资料中填写 ORCID iD 或链接。通过格式校验后仍标注为自填链接。</p>{% endif %}
+  {% endif %}
+</section>
+</aside>
+</div>
+{% endblock %}
