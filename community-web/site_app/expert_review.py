@@ -8,7 +8,7 @@ from fastapi import Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from site_app import expert_batch
+from site_app import expert_batch, peer_review
 from site_app.campus_audit_reading import GRADES, KINDS
 from site_app.campus_roles import MANAGER
 from site_app.contact import _form
@@ -172,16 +172,21 @@ def _diff(left,right):
     return list(difflib.unified_diff(lines(left),lines(right),fromfile=left['label'],tofile=right['label'],lineterm=''))
 
 
-def _detail(db,request,user,uid,left,right):
-    task = task_for(db,request,uid)
-    item = request.app.state.expert_index[uid]
-    me = user['forum_user_id']
-    edition = current(db,uid)
+def _versions(db,uid,item,edition):
     versions = {0:dict(item,label='AI 试读原稿')}
     if edition:
         versions[-1] = dict(edition,label=f"当前主库 · 第 {edition['version']} 版")
     for row in db.execute('SELECT * FROM expert_drafts WHERE uid=? ORDER BY number',(uid,)):
         versions[row['number']] = dict(row,label=f"修订 {row['number']} · "+('送审' if row['checked'] else '草稿'))
+    return versions
+
+
+def _detail(db,request,user,uid,left,right):
+    task = task_for(db,request,uid)
+    item = request.app.state.expert_index[uid]
+    me = user['forum_user_id']
+    edition = current(db,uid)
+    versions = _versions(db,uid,item,edition)
     n = task['draft']
     if left is None:
         left = max(0,n-1) if n else (-1 if edition else 0)
@@ -214,9 +219,65 @@ def _detail(db,request,user,uid,left,right):
                 changes=_diff(versions[left],versions[right]),base=edition['version'] if edition else 0)
 
 
+def _peer_page(request, uid, draft, left, opinion=False, error=None, form=None):
+    params = peer_review.filters(request)
+    with _db(request) as db:
+        db.execute('BEGIN')
+        user = actor(db,request,REVIEW)
+        task = task_for(db,request,uid)
+        who = user['forum_user_id']
+        context = _context(user,peer_review.ROOT)
+        context.update(peer=True, back=peer_review.link(params), task=task, opinion=opinion, error=error,
+                       submitted=form or {}, filters=params)
+        votes = db.execute('SELECT actor FROM expert_votes WHERE uid=? AND number=?',
+                           (uid,task['draft'])).fetchall()
+        blocked = (task['state']!='review' or who==task['owner'] or any(v[0]==who for v in votes)
+                   or (draft is not None and draft!=task['draft']) or (error and error.status==409))
+        if blocked:
+            context.update(unavailable=True)
+        else:
+            item = request.app.state.expert_index[uid]
+            owner = db.execute('SELECT handle FROM users WHERE forum_user_id=?',(task['owner'],)).fetchone()
+            versions = _versions(db,uid,item,current(db,uid))
+            context.update(peer_review.comparison(db,task,versions,left), item=item,
+                           owner=owner[0] if owner else None, votes=len(votes))
+            context.update(compare_url=peer_review.link(params,uid,draft=task['draft'],left=context['left']),
+                           opinion_url=peer_review.link(params,uid,opinion=True,draft=task['draft'],left=context['left']))
+    return _html(request,'peer_detail.html',context,status=error.status if error else 409 if blocked else 200)
+
+
 def install(app):
     from site_app.campus_library import Library
     app.state.campus_library = Library(app.state.expert_index)
+    @app.get(peer_review.ROOT,include_in_schema=False)
+    def pending_reviews(request: Request):
+        with _db(request) as db:
+            db.execute('BEGIN')
+            user = actor(db,request,REVIEW)
+            context = _context(user,peer_review.ROOT)
+            context.update(peer_review.queue(db,request,user),peer=True)
+        return _html(request,'peer_queue.html',context)
+
+    @app.get(peer_review.ROOT+'/{uid}',include_in_schema=False)
+    def compare(request: Request, uid:str, draft:int|None=None, left:int|None=None):
+        return _peer_page(request,uid,draft,left)
+
+    @app.get(peer_review.ROOT+'/{uid}/opinion',include_in_schema=False)
+    def opinion(request: Request, uid:str, draft:int|None=None, left:int|None=None):
+        return _peer_page(request,uid,draft,left,True)
+
+    @app.post(peer_review.ROOT+'/{uid}/opinion',include_in_schema=False)
+    async def decide(request: Request, uid:str, draft:int|None=None, left:int|None=None):
+        form = await _form(request)
+        try:
+            await run_in_threadpool(peer_review.decide,request,uid,form,draft)
+        except ApiError as exc:
+            if exc.status not in (409,422):
+                raise
+            return await run_in_threadpool(_peer_page,request,uid,draft,left,True,exc,form)
+        target = peer_review.link(peer_review.filters(request),completed=form['intent'])
+        return RedirectResponse(target,status_code=303,headers={'Cache-Control':'private, no-store'})
+
     @app.get(TASKS,include_in_schema=False)
     def personal(request: Request):
         with _db(request) as db:

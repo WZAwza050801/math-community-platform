@@ -136,10 +136,12 @@
     {% if task.state in ('review','ready') and right==task.draft %}
     <section class="er-card"><h2>独立复核与批准</h2>
       <p>两名主审之外的专家分别复核，另由一名发布员批准入库。批准后对校内已验证会员可见。</p>
-      {% if task.state=='review' and editor and not conflicted %}{{ decision('agree','复核意见与依据') }}{% endif %}
+      {% if task.state=='review' and editor and not conflicted %}
+        <p class="rt-status"><a href="/staff/peer-review/{{ task.uid }}?draft={{ task.draft }}">对照修改前后并填写复核意见 →</a></p>
+      {% endif %}
       {% if voted %}<p>你已复核此版本。</p>{% endif %}
       {% if publisher and task.state=='ready' and not conflicted %}{{ decision('publish','批准依据') }}{% endif %}
-      {% if not assigned and (task.state=='review' or publisher) %}{{ decision('return','退回原因与修改建议') }}{% endif %}
+      {% if not assigned and publisher and (task.state=='ready' or not editor or voted) %}{{ decision('return','退回原因与修改建议') }}{% endif %}
     </section>{% endif %}
   </div>
 </div>

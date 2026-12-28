@@ -1,0 +1,78 @@
+/* Keep each manuscript readable at narrow widths, including unbroken formulae. */
+.er :is(#changes,#manuscripts) { scroll-margin-top: 76px; }
+.er .pr-links { justify-content: space-between; margin: 16px 0; }
+.er .pr-links h2, .er .pr-changes h2 { margin: 0; font-size: 17px; }
+.er .pr-links a, .er .pr-receipt a, .er .pr-unavailable a { color: var(--er-accent); font-weight: 600; }
+.er .pr-links a.pr-action, .er .pr-base a.pr-action, .station .er .pr-opinion button {
+  display: inline-flex; justify-content: center; align-items: center; min-height: 44px;
+  background: var(--er-accent); color: var(--er-paper); border-radius: 6px;
+  font: 600 15px/1.5 var(--interface-face,sans-serif); padding: 8px 18px; text-decoration: none;
+}
+.er :is(.pr-action,.pr-opinion button):hover { text-decoration: underline; text-underline-offset: 3px; }
+.er .pr-brief, .er .pr-receipt {
+  padding: 14px 18px; margin: 14px 0 20px; background: var(--er-wash);
+  border-left: 3px solid var(--er-accent); border-radius: 0 8px 8px 0;
+}
+.er .pr-brief p, .er .pr-receipt p, .er .pr-copy .pr-source {
+  color: inherit; margin: 0; font-size: 14px; line-height: 1.8; white-space: pre-line;
+}
+.er .pr-brief p { display: grid; grid-template-columns: 5em minmax(0,1fr); }
+.er .pr-brief b, .pr-receipt strong { color: var(--er-accent); }
+.er .pr-brief p + p, .pr-receipt details { margin-top: 6px; }
+.er .pr-base select { flex: 1 1 190px; max-width: min(100%,310px); }
+.er .pr-base .pr-action { margin-inline-start: auto; }
+.er .pr-labels { font-weight: 600; color: var(--er-dim); font-size: 14px; }
+.er .pr-labels span { flex: 1; min-width: 0; }
+.er .pr-changes section { margin: 18px 0; }
+.er .pr-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 10px; }
+.er .pr-pair > div { border-radius: 6px; padding: 12px; min-width: 0; }
+.pr-old { background: var(--er-pink); }
+.pr-new { background: var(--er-wash); grid-column: 2; }
+.er .pr-old small { color: var(--er-red); }
+.er .pr-new small { color: var(--er-accent); }
+.er .pr-pair mark { background: transparent; color: inherit; font-weight: 700; }
+.er .pr-old mark { color: var(--er-red); text-decoration: line-through; }
+.er .pr-new mark { color: var(--er-accent); text-decoration: underline; text-underline-offset: .2em; }
+.er .pr-pair code {
+  margin-top: 4px; display: block; color: inherit; background: none; padding: 0;
+  white-space: pre-wrap; overflow-wrap: anywhere; font: 15px/1.8 ui-monospace,Consolas,monospace;
+}
+.er #manuscripts { margin: 24px 0; border-top: 1px solid var(--er-line); }
+.er .pr-copy {
+  background: var(--er-paper); border: 1px solid var(--er-line); padding: 16px;
+  border-radius: 8px; min-width: 0; overflow-wrap: anywhere;
+}
+.er .pr-copy h2 { font: 700 20px/1.5 var(--reading-face,serif); margin: 10px 0; }
+.er .pr-copy .pr-source { color: var(--er-dim); padding-bottom: 12px; border-bottom: 1px solid var(--er-line); }
+.er .pr-copy .er-prose { font-size: 16px; line-height: 1.9; }
+.er .pr-copy .problem-paragraph { margin-top: .75em; }
+.er .pr-copy :is(.katex-display,.problem-math-inline.is-wide) { display: block; overflow-x: auto; overflow-y: hidden; }
+.er .pr-disclosure { margin: 12px 0; border-bottom: 1px solid var(--er-line); }
+.er .pr-disclosure summary { padding-block: 10px; }
+.er .pr-disclosure[open] { padding-bottom: 14px; }
+.er .pr-opinion { margin-top: 20px; }
+.er .pr-opinion fieldset { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 8px 0 14px; margin: 0; border: 0; }
+.er .pr-opinion :is(legend,label[for]) { font-weight: 650; font-size: 16px; padding: 0; color: var(--ink); }
+.er .pr-opinion label { display: flex; gap: 8px; align-items: center; cursor: pointer; color: var(--ink); font-size: 15px; }
+.er .pr-opinion fieldset label { min-height: 42px; padding: 8px 14px; border: 1px solid var(--er-line); border-radius: 6px; }
+.er .pr-opinion fieldset label:has(:checked) { background: var(--er-wash); border-color: var(--er-accent); }
+.er .pr-opinion fieldset label:has([value=return]:checked) { background: var(--er-pink); border-color: var(--er-red); }
+.er .pr-opinion input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--er-accent); }
+.er :is(.pr-opinion,.pr-unavailable) textarea { display: block; width: 100%; font: inherit; font-size: 16px; line-height: 1.8; margin: 8px 0; }
+.er .pr-opinion .pr-links { margin: 16px 0 0; border-top: 1px solid var(--er-line); padding-top: 16px; }
+.er .pr-unavailable { margin-top: 24px; }
+.er .pr-unavailable p { margin-bottom: 12px; }
+@media (max-width: 850px) {
+  .er .pr-tabs { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .er .pr-pair { grid-template-columns: minmax(0,1fr); gap: 6px; margin-bottom: 16px; }
+  .er .pr-new { grid-column: 1; }
+  .er .pr-copy { padding: 12px; }
+  .er .pr-labels { display: none; }
+  .er .pr-base select { flex-basis: 125px; }
+  .er .pr-base a.pr-action { width: 100%; }
+  .er .pr-brief { padding-inline: 12px; }
+  .er .pr-brief p { display: block; }
+  .er .pr-brief b { display: block; }
+  .er .pr-opinion fieldset { gap: 8px; }
+  .er .pr-opinion fieldset label { padding: 8px; flex: 1 0 auto; justify-content: center; }
+}

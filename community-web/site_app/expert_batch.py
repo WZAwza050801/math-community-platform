@@ -2,10 +2,10 @@
 import hmac
 import json
 
-from site_app.expert_actions import actor, eligible, require, task_for, write_action
+from site_app.expert_actions import actor, eligible, require, review_draft, task_for, write_action
 from site_app.problem_editorial_store import digest
 from site_app.trial_corrections import PUBLISH, REVIEW, _conflict, _number, _text
-from site_app.trial_editions import current, roles_of
+from site_app.trial_editions import roles_of
 from site_app.writes import INTENT, _check_staff_csrf, _db, _remember, _replay
 
 
@@ -26,7 +26,9 @@ def options(task, user, voted):
     if not {REVIEW,PUBLISH}.intersection(roles) or task['owner']==user['forum_user_id']:
         return []
     if task['state']=='review':
-        return ['agree','return'] if REVIEW in roles and not voted else ['return']
+        if REVIEW in roles and not voted:
+            return ['agree','return']
+        return ['return'] if PUBLISH in roles else []
     if task['state']=='ready' and PUBLISH in roles:
         return ['return']
     return []
@@ -90,15 +92,8 @@ def process(request, form, commit):
             voted = db.execute('SELECT 1 FROM expert_votes WHERE uid=? AND number=? AND actor=?',
                                (uid,task['draft'],who)).fetchone()
             require(action in options(task,user,voted), f'题目 {uid} 不符合当前操作条件，请重新选择。')
-            draft = None
-            if action!='assign':
-                draft = db.execute('SELECT * FROM expert_drafts WHERE uid=? AND number=?',
-                                   (uid,task['draft'])).fetchone()
-                require(draft and draft['checked'] and draft['author']==task['owner'], '送审稿已变化，请重新打开。')
-                if action=='agree':
-                    edition = current(db,uid)
-                    require(draft['base']==(edition['version'] if edition else 0),'主库版本已变化，请先退回修订。')
-            rows.append(dict(task=task,item=request.app.state.expert_index[uid],draft=draft))
+            draft = review_draft(db,task,action) if action!='assign' and not commit else None
+            rows.append(dict(task=task,item=request.app.state.expert_index[uid],draft=draft,voted=bool(voted)))
         if not commit:
             return user, dict(selection=payload,seal=seal,items=rows)
         for uid,revision in payload['picks']:

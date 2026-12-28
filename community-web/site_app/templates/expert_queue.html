@@ -35,7 +35,7 @@
       <a href="{{ root }}">全部题目</a>
       <a href="{{ root }}?revised=1" {% if filters.revised=='1' %}aria-current="page"{% endif %}>初审修订待核 {{ active_revisions|length }}</a>
       {% if editor %}<a href="{{ root }}?state=open">可认领</a><a href="{{ root }}?mine=1">我负责的</a>
-      <a href="{{ root }}?mine=review">等我复核</a>{% endif %}
+      <a href="{{ root }}?mine=review">批量复核</a>{% endif %}
       {% if publisher %}<a href="{{ root }}?state=ready">待我批准</a>{% endif %}
     </nav>
     <form method="get" class="er-filter">

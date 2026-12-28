@@ -139,7 +139,17 @@ def change(request, uid, form):
         write_action(db, request, uid, form, scan)
 
 
-def write_action(db, request, uid, form, scan=None):
+def review_draft(db, task, action):
+    draft = db.execute('SELECT * FROM expert_drafts WHERE uid=? AND number=?',
+                       (task['uid'],task['draft'])).fetchone()
+    require(draft and draft['checked'] and draft['author']==task['owner'], '送审稿已变化，请重新打开。')
+    if action=='agree':
+        edition = current(db,task['uid'])
+        require(draft['base']==(edition['version'] if edition else 0),'主库版本已变化，请先退回修订。')
+    return draft
+
+
+def write_action(db, request, uid, form, scan=None, *, peer_draft=None):
     """Caller owns the write transaction. Single and batch actions use identical checks and events."""
     info = _check(db, request, uid, form)
     if not info:
@@ -150,6 +160,13 @@ def write_action(db, request, uid, form, scan=None):
     state, owner, number = task['state'],task['owner'],task['draft']
     reason = _text(form,'reason',3000,required=action not in ('claim','save'))
     target = None
+    if peer_draft is not None:
+        require(state=='review' and number==peer_draft and who!=owner,'送审稿已变化，请重新打开待复核列表。')
+    if peer_draft is not None or (action=='return' and PUBLISH not in roles_of(user)):
+        require(not db.execute('SELECT 1 FROM expert_votes WHERE uid=? AND number=? AND actor=?',
+                               (uid,number,who)).fetchone(), '已复核该版本。')
+    if action in ('agree','return'):
+        review_draft(db,task,action)
     if action=='claim':
         require(state=='open' and not owner, '题目已被认领。')
         owner, state = who, 'editing'

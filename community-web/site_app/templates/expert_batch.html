@@ -22,7 +22,7 @@
     {% if row.draft %}
     <p>送审稿 v{{ row.draft.number }} · 来源　{{ row.draft.source }}</p>
     <div class="er-prose" data-problem-math data-problem-statement-source>{{ row.draft.markdown }}</div>
-    <a href="{{ root }}/{{ row.task.uid }}" target="_blank" rel="noopener">另开页面查看版本差异 ↗</a>
+    <a href="{{ '/staff/peer-review/' ~ row.task.uid ~ '?draft=' ~ row.task.draft if editor and row.task.state=='review' and not row.voted else root ~ '/' ~ row.task.uid }}" target="_blank" rel="noopener">另开页面查看版本差异 ↗</a>
     <label><input type="checkbox" name="checked.{{ row.task.uid }}" value="yes" required> 我已核对本题送审稿及来源</label>
     {% else %}<p>{{ row.item.msc|join(' · ') }}　{{ row.item.pending|join(' · ') }}</p>{% endif %}
   </section>
