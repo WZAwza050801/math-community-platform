@@ -68,7 +68,7 @@ def initialize(db):
     capture('floor_moderation_actions', 'floor', 'r.action', 'r.topic_id', related='r.post_number',
             version='r.post_version_after')
     # A resubmitted reply reuses the same review row. Retain every distinct version.
-    capture('reply_review_actions', 'reply', 'r.action', 'r.topic_id', related='r.post_number',
+    capture('reply_review_actions', 'reply', "coalesce(r.action,'legacy')", 'r.topic_id', related='r.post_number',
             version='r.post_version_after', key="r.id||':'||r.post_version_after",
             events=('INSERT', 'UPDATE OF post_version_after'))
     capture('post_corrections', 'post', 'r.state', 'r.id', related='r.post_id', actor='r.reviewer_id',

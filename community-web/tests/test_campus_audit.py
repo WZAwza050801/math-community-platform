@@ -120,6 +120,25 @@ def test_history_idempotent_local_dates_and_paging(admins):
     assert html.count('历史回填')==1 and '2026-05-01 00:00:00' in html and 'private-import' not in html
 
 
+def test_legacy_reply_review_and_repeated_decisions(admins):
+    c,path = admins
+    with closing(connect(path)) as db,db:
+        db.execute('DROP TRIGGER campus_log_reply_0')
+        db.execute('DROP TRIGGER campus_log_reply_1')
+        db.execute("""INSERT INTO reply_review_actions
+            (topic_id,post_number,post_id,actor_id,subject_user_id,reason,
+             post_version_before,post_version_after,intent_id,created_at)
+            VALUES(1,2,3,'staff','member','private review',1,2,'old','2026-05-01T00:00:00Z')""")
+        audit_store.initialize(db)
+        for version, outcome in ((4,'return'),(6,'approve')):
+            db.execute("""UPDATE reply_review_actions SET action=?,post_version_before=?,post_version_after=?,
+                          intent_id=?,created_at=? WHERE post_id=3""",
+                       (outcome,version-1,version,outcome,f'2026-05-0{version}T00:00:00Z'))
+    html=view(c,'peer',ROOT+'?actor=staff')
+    assert '共 3 条' in html and '回复审核 · 结果未留存' in html and 'private review' not in html
+    assert html.index('回复审核 · 通过</strong>') < html.index('回复审核 · 退回</strong>')
+
+
 def test_expert_release_includes_votes_and_no_draft(desk):
     c,folder = desk
     ready(c)

@@ -28,7 +28,7 @@ ACTIONS = {
     'link_change': ('关联讨论', {'withdraw':'撤下', 'restore':'恢复', 'correct':'更正'}),
     'event': ('研究进展', {'add':'添加'}),
     'review': ('主题审核', REVIEW),
-    'reply': ('回复审核', REVIEW),
+    'reply': ('回复审核', {**REVIEW, 'legacy':'结果未留存'}),
     'topic': ('主题管理', {'lock':'锁定', 'unlock':'解锁', 'pin':'置顶', 'unpin':'取消置顶',
              'exclude_hot':'移出热门', 'include_hot':'恢复热门', 'feature':'加精', 'unfeature':'取消加精',
              'withdraw_topic':'撤下', 'restore_topic':'恢复', 'highlight':'高亮', 'unhighlight':'取消高亮',
