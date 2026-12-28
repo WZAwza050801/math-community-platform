@@ -98,6 +98,7 @@
     {% if 'news_editor' in viewer.roles %}{{ navitem('/staff/news','新闻编辑','pen') }}{% endif %}
     {% if 'archive_editor' in viewer.roles %}{{ navitem('/staff/problems','档案编辑','archive') }}{% endif %}
     {% if request.app.state.expert_index | default(false) and ('staff' in viewer.roles or 'role_admin' in viewer.roles or 'archive_editor' in viewer.roles or 'archive_publisher' in viewer.roles) %}
+    {% if 'archive_editor' in viewer.roles %}{{ navitem('/staff/review-tasks','我的审校','check') }}{% endif %}
     {{ navitem('/staff/question-bank','题库管理','layers') }}
     {% endif %}
     {% if 'staff' in viewer.roles or 'archive_editor' in viewer.roles or 'archive_publisher' in viewer.roles %}

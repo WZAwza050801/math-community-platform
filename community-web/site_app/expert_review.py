@@ -1,5 +1,6 @@
 """Staff-only quality dashboard, expert work queue and revision comparison."""
 from collections import Counter
+from datetime import datetime
 import difflib
 from urllib.parse import urlencode
 
@@ -14,6 +15,7 @@ from site_app.contact import _form
 from site_app.errors import ApiError
 from site_app.expert_actions import ACTIONS, CHECKS, STATES, actor, change, require, task_for
 from site_app.expert_store import admitted
+from site_app.read_api import NEWS_TIMEZONE
 from site_app.trial_corrections import PUBLISH, REVIEW, _actor
 from site_app.trial_editions import current, roles_of
 from site_app.writes import _db, _html, _new_intent
@@ -24,6 +26,67 @@ SIZE = expert_batch.SIZE
 RELEASES = {'snapshot':'仅试读稿', 'pending':'主库试读', 'reviewed':'主库已发布'}
 
 
+TASKS = '/staff/review-tasks'
+TASK_STATES = {'':'全部', 'returned':'已退回', 'editing':'待修订', 'review':'复核中',
+               'ready':'待批准', 'released':'已入库'}
+
+
+def _local_time(value):
+    return datetime.fromisoformat(value).astimezone(NEWS_TIMEZONE).strftime('%Y-%m-%d %H:%M') if value else ''
+
+
+def _task_filters(request):
+    params = request.query_params
+    state = params.get('state', '')
+    raw = params.get('page', '1')
+    return dict(state=state if state in TASK_STATES else '', q=params.get('q','').strip()[:120],
+                page=max(1, int(raw)) if raw.isdecimal() and len(raw)<7 else 1)
+
+
+def _task_url(values, uid=None):
+    path = ROOT+'/'+uid if uid else TASKS
+    query = {k:v for k,v in values.items() if v and not (k=='page' and v==1)}
+    if uid:
+        query['mine'] = 1
+    return path+('?'+urlencode(query) if query else '')
+
+
+def _personal(db, request, user):
+    filters = _task_filters(request)
+    q = filters['q'].casefold()
+    counts = Counter()
+    rows = []
+    tasks = db.execute("""
+        SELECT t.uid,t.state,t.draft,t.updated,d.title,d.base,r.version,
+          coalesce(r.review,'snapshot') AS release,
+          (SELECT count(*) FROM expert_votes v WHERE v.uid=t.uid AND v.number=t.draft) AS votes,
+          (SELECT e.reason FROM expert_events e WHERE e.uid=t.uid
+           AND e.action IN ('claim','assign','return') ORDER BY e.id DESC LIMIT 1) AS note
+        FROM expert_tasks t LEFT JOIN expert_drafts d ON d.uid=t.uid AND d.number=t.draft
+        LEFT JOIN trial_releases r ON r.uid=t.uid
+        WHERE t.owner=? AND t.snapshot=?
+        ORDER BY CASE t.state WHEN 'returned' THEN 0 WHEN 'editing' THEN 1 WHEN 'review' THEN 2
+                 WHEN 'ready' THEN 3 ELSE 4 END, t.updated DESC, t.uid""",
+        (user['forum_user_id'], request.app.state.expert_snapshot))
+    for task in tasks:
+        item = request.app.state.expert_index[task['uid']]
+        if q and q not in ' '.join([task['uid'],item['key'],item['title'],task['title'] or '',*item['msc']]).casefold():
+            continue
+        counts[''] += 1
+        counts[task['state']] += 1
+        if not filters['state'] or filters['state']==task['state']:
+            rows.append((task,item))
+
+    pages = max(1,(len(rows)+SIZE-1)//SIZE)
+    page = filters['page'] = min(pages, filters['page'])
+
+    def href(uid=None, **changes):
+        return _task_url({**filters, **changes},uid)
+
+    return dict(rows=rows[(page-1)*SIZE:page*SIZE], counts=counts, filters=filters, task_states=TASK_STATES,
+                href=href, page=page, pages=pages, total=len(rows), personal=True)
+
+
 def admissions(request):
     with _db(request) as db:
         return admitted(db)
@@ -31,7 +94,7 @@ def admissions(request):
 
 def _context(user, root=ROOT):
     roles = roles_of(user)
-    return dict(root=root, releases=RELEASES, states=STATES, grades=GRADES, kinds=KINDS, checks=CHECKS, actions=ACTIONS,
+    return dict(root=root, tasks_url=TASKS, local_time=_local_time, releases=RELEASES, states=STATES, grades=GRADES, kinds=KINDS, checks=CHECKS, actions=ACTIONS,
                 staff_role=REVIEW if REVIEW in roles else PUBLISH, editor=REVIEW in roles,
                 publisher=PUBLISH in roles, me=user['forum_user_id'], csrf=user['csrf'], intent=_new_intent())
 
@@ -139,7 +202,13 @@ def _detail(db,request,user,uid,left,right):
     corrections = db.execute("""SELECT id,state FROM reading_corrections
         WHERE uid=? AND state IN ('accepted','received','reviewing')
         ORDER BY state='accepted' DESC,created_at,id""", (uid,)).fetchall() if REVIEW in roles_of(user) else []
-    return dict(task=task,record=item,edition=edition,owner=owner[0] if owner else None,corrections=corrections,
+    handoff = next((e for e in history if e['action'] in ('assign','claim','release')),None)
+    advice = next((e for e in history if e['action'] in ('assign','claim','return','submit')),None)
+    last = history[0] if history else None
+    reason = last['reason'] if last and last['action']=='save' and last['actor']==me else ''
+    back = _task_url(_task_filters(request)) if request.query_params.get('mine')=='1' else TASKS
+    return dict(tasks_url=back, handoff=handoff, advice=advice, draft_reason=reason, last=last,
+                task=task,record=item,edition=edition,owner=owner[0] if owner else None,corrections=corrections,
                 assigned=me==task['owner'],conflicted=me in people or me==task['owner'],voted=me in people,
                 editors=editors,voters=voters,history=history,latest=latest,versions=versions,left=left,right=right,
                 changes=_diff(versions[left],versions[right]),base=edition['version'] if edition else 0)
@@ -148,6 +217,15 @@ def _detail(db,request,user,uid,left,right):
 def install(app):
     from site_app.campus_library import Library
     app.state.campus_library = Library(app.state.expert_index)
+    @app.get(TASKS,include_in_schema=False)
+    def personal(request: Request):
+        with _db(request) as db:
+            db.execute('BEGIN')
+            user = actor(db,request,REVIEW)
+            context = _context(user,TASKS)
+            context.update(_personal(db,request,user))
+        return _html(request,'expert_tasks.html',context)
+
     @app.get(BANK,include_in_schema=False)
     @app.get(ROOT,include_in_schema=False)
     def dashboard(request: Request):
@@ -211,4 +289,7 @@ def install(app):
             if exc.status not in (409,422,503):
                 raise
             return await run_in_threadpool(render_detail,request,uid,error=exc,form=form)
-        return RedirectResponse(ROOT+'/'+uid,status_code=303,headers={'Cache-Control':'private, no-store'})
+        target = ROOT+'/'+uid
+        if request.query_params.get('mine')=='1':
+            target = _task_url(_task_filters(request),uid)
+        return RedirectResponse(target,status_code=303,headers={'Cache-Control':'private, no-store'})

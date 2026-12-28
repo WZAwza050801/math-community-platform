@@ -33,14 +33,14 @@
         image.alt = '';
         image.loading = 'lazy';
         // W8-07：图片不可用时保留可读替代文字，不留空白按钮。
+        const label = document.createElement('span');
+        label.className = 'emoji-caption';
+        label.textContent = item.name || item.id;
         image.addEventListener('error', () => {
           image.remove();
-          const label = document.createElement('span');
           label.className = 'emoji-fallback';
-          label.textContent = item.name;
-          button.append(label);
         }, { once: true });
-        button.append(image);
+        button.append(image, label);
         button.addEventListener('click', () => {
           const editor = window.EditorVisual?.get(form);
           if (!editor?.canCommand()) { status.textContent = '请返回源码编辑后插入表情。'; return; }

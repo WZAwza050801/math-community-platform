@@ -1142,7 +1142,12 @@ def render_blocks(blocks: list[dict]) -> str:
         elif block["type"] == "paragraph":
             level = block.get('heading')
             tag = 'h' + str(level) if type(level) is int and 1 <= level <= 6 else 'p'
-            parts.append('<' + tag + '>' + _render_inlines(block["inlines"]) + '</' + tag + '>')
+            entries = block["inlines"]
+            standalone = (tag == 'p' and any(item.get('emojiId') for item in entries)
+                          and all(item.get('emojiId') or (item.get('type')=='text' and not item['text'].strip())
+                                  for item in entries))
+            style = ' class="emoji-line"' if standalone else ''
+            parts.append('<' + tag + style + '>' + _render_inlines(entries) + '</' + tag + '>')
         index += 1
     return "".join(parts)
 
