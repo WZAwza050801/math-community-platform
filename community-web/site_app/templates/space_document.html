@@ -20,6 +20,7 @@
 {% endblock %}
 {% block description %}<a href="{{ url }}">研究空间</a>　/　{{ room.title }}{% endblock %}
 {% block action %}
+<a class="ac-btn" href="/account/share/document/{{ room.id }}">分享文档</a>
 {% if reading %}<a class="ac-btn solid" href="{{ editor }}">多人协同编辑</a>
 {% else %}<div class="sn-actions"><a href="{{ reader }}">阅读文档</a><a class="ac-btn" href="{{ url }}/history">已发布版本</a></div>{% endif %}
 {% endblock %}

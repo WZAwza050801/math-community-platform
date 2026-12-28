@@ -1,0 +1,29 @@
+{% extends "campus_inbox.html" %}
+{% set private_label = '校园分享' %}
+{% set english = 'Mathesis' %}
+{% set private_reopen = '/s/' ~ code %}
+{% set room = true %}
+{% set private_check = '/api/v1/me/shared/' ~ code %}
+{% block head %}{{ super() }}
+<meta property="og:title" content="Mathesis · 校园学术分享">
+<meta property="og:description" content="连接校园网络，登录后按分享范围查看。">
+<meta property="og:image" content="{{ request.app.state.settings.public_origin }}/static/mathesis-preview.png">
+<meta property="og:url" content="{{ link }}">
+<link rel="stylesheet" href="/static/campus-share.css?v=2">
+{% include "math_assets.html" %}
+{% endblock %}
+{% block description %}{{ item.label }} · {{ scope }} · {{ deadline }} 失效{% endblock %}
+{% block inbox %}
+<section class="ib-box sh-box sh-read">
+  <h2 {% if item.edition %}data-problem-math{% endif %}>{{ item.title }}</h2>
+  {% if item.kind=='note' %}
+    <p>笔记第 {{ item.revision }} 版 · 仅供阅读，请勿外传。</p>
+    <div class="sh-body" data-problem-math>{{ item.body }}</div>
+  {% else %}
+    {% if item.badge %}<p>{{ item.badge }}</p>{% endif %}
+    {% if item.card %}<p>@{{ item.ref }}</p>{% endif %}
+    {% if item.summary %}<p class="sh-body" data-problem-math>{{ item.summary|truncate(800,true) }}</p>{% endif %}
+    <a class="ac-btn solid" href="{{ item.path }}">打开{{ item.label }} →</a>
+  {% endif %}
+</section>
+{% endblock %}

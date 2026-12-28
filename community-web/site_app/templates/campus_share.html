@@ -1,27 +1,36 @@
 {% extends "campus_inbox.html" %}
 {% set private_label = '分享与邀请' if item.owner else '分享' ~ item.label if item.private else '分享' %}
+{% set share_form = true %}
 {% set english = 'Share' %}
 {% set private_reopen = '/account/spaces' if item.private else item.path %}
 {% set anchor = 'invite' if item.owner else 'send' %}
 {% block head %}{{ super() }}
-<link rel="stylesheet" href="/static/campus-share.css?v=1">
+<link rel="stylesheet" href="/static/campus-share.css?v=2">
 {% if item.private %}<link rel="stylesheet" href="/static/space-join.css?v=1">{% endif %}
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 <script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
-{% if item.edition or item.owner %}<script defer src="/static/vendor/qrcode-generator/qrcode.js"></script>{% endif %}
-{% if item.edition %}<script defer src="/static/vendor/html2canvas/html2canvas.min.js"></script>{% endif %}
-<script defer src="/static/campus-share.js?v=1"></script>
+<script defer src="/static/vendor/qrcode-generator/qrcode.js"></script>
+<script defer src="/static/vendor/html2canvas/html2canvas.min.js"></script>
+<script defer src="/static/campus-share.js?v=2"></script>
 {% if item.owner %}<script defer src="/static/space-join.js?v=1"></script>{% endif %}
 {% endblock %}
 {% block description %}{% if item.private %}<a href="{{ url }}">{{ item.title }}</a>　/　{{ '数学白板' if item.kind == 'board' else '研究空间' }}{% else %}{{ item.label }}　/　校园网登录可见{% endif %}{% endblock %}
-{% block action %}<a class="ac-btn" href="{{ item.path }}">返回{{ item.label }}</a>{% endblock %}
+{% block action %}<div class="sh-tools"><a class="ac-btn" href="{{ history }}">我的分享</a><a class="ac-btn" href="{{ item.path }}">返回{{ item.label }}</a></div>{% endblock %}
 
 {% macro copy(value, label) %}
 <div class="sh-copy">
   <input type="text" readonly aria-label="{{ label }}" value="{{ value }}">
   <button type="button" class="ac-btn" data-copy-link>复制{{ label }}</button>
 </div>
+{% endmacro %}
+
+{% macro duration() %}
+<label>链接有效期<select name="ttl" required><option value="1">1 小时</option><option selected value="24">24 小时</option><option value="168">7 天</option><option value="720">30 天</option></select></label>
+{% if item.kind=='note' %}
+<input type="hidden" name="revision" value="{{ item.revision }}">
+<label class="sh-consent"><input type="checkbox" name="consent" value="yes" required>我同意向所选对象只读分享已保存的第 {{ item.revision }} 版笔记全文。</label>
+{% endif %}
 {% endmacro %}
 
 {% macro send(target, label, rows) %}
@@ -37,6 +46,7 @@
       {% else %}<option value="{{ r.id }}">{{ r.title }} · {{ r.uid }}</option>{% endif %}
       {% endfor %}
     </select>
+    {{ duration() }}
     <textarea name="note" rows="2" maxlength="500" aria-label="{{ label }}附言" placeholder="写几句想法（选填）"></textarea>
     <button class="ac-btn solid" name="action" value="{{ target }}">{{ '发送私信' if target == 'friend' else '发布到空间' }}</button>
   </form>
@@ -47,53 +57,100 @@
 {% endmacro %}
 
 {% block inbox %}
-<div class="sh-grid{{ ' sj-share' if item.private }}" id="send">
+<div class="sh-grid{{ ' sj-share' if item.private }}" id="send" data-share-page
+     data-token="{{ csrf }}" data-endpoint="/account/share/{{ item.kind }}/{{ item.ref }}"
+     data-direct="{{ '1' if direct else '0' }}">
   <div class="sh-column">
-    {% if item.owner %}{% include "_space_invite.html" %}{% endif %}
-    {% if not item.owner %}
+    {% if item.owner and not managed %}{% include "_space_invite.html" %}{% endif %}
     <section class="ib-box sh-box">
-      <h2>{{ '数学题目分享卡片' if item.edition else '成员链接' if item.private else item.label }}</h2>
-      {% if item.edition %}
+      <div class="sh-mark"><h2>{{ '数学题目分享卡片' if item.edition else item.label }}</h2>
+      <span>{{ '可撤销' if managed else '原页面' if direct else '仅指定对象' }}</span></div>
+      {% if managed %}
+      <p class="sh-info">限时链接 · {{ audience }} · {{ deadline }} 失效。可在「我的分享」撤销。<a href="/account/share/{{ item.kind }}/{{ item.ref }}">重新选择范围</a></p>
+      {% elif item.kind=='note' %}
+      <p>笔记默认私有。请先选择指定好友或空间，生成限时链接。笔记更新、删除或撤销分享后，旧链接失效。</p>
+      {% elif item.private %}
+      <p>仅本空间成员可打开。新成员需由创建人邀请。</p>
+      {% endif %}
+      {% if link %}
+      {% set safe_only = managed or item.private %}
+      {% set headline = item.label ~ ' · 校园分享' if safe_only else item.title %}
+      {% set has_card = managed or not item.private %}
+      {% if has_card %}
       <article class="sh-card" data-card>
-        <div class="sh-mark"><b>Mathesis</b><span>开放问题　/　{{ item.ref.removeprefix('op-2026-') }}</span></div>
-        <div class="sh-title" data-problem-math>{{ item.title }}</div>
-        {% if item.summary %}<div class="sh-summary" data-problem-math>{{ item.summary }}</div>{% endif %}
-        {% if item.paper %}<div class="sh-source" data-problem-math>来源 · {{ item.paper.title }}{% if item.paper.year %} ({{ item.paper.year }}){% endif %}</div>{% endif %}
+        <div class="sh-mark"><b>Mathesis</b><span>{{ item.label }}{% if item.edition and not safe_only %}　/　{{ item.ref.removeprefix('op-2026-') }}{% endif %}</span></div>
+        <div class="sh-title" {% if item.edition and not safe_only %}data-problem-math{% endif %}>{{ headline }}</div>
+        {% if safe_only %}
+          <div class="sh-summary">请使用自己的账号登录。只有符合分享条件的成员可以打开。</div>
+        {% elif item.card %}
+          <div class="sh-identity">@{{ item.ref }}</div>
+          {% if item.academic.expert %}<p>Mathesis 特邀审校员 · {{ item.academic.expert }}</p>{% endif %}
+          {% if item.card.researchAreas %}<div class="sh-summary">研究方向　{{ item.card.researchAreas|join(' · ') }}</div>{% endif %}
+          <p>{% for k in ['school','department','major','level'] if item.academic.get(k) %}{{ item.academic[k] }} {% endfor %}</p>
+          {% if item.academic.orcid %}<p>ORCID{{ '（自填）' if not item.academic.authenticated else '' }}　{{ item.academic.orcid }}</p>{% endif %}
+        {% else %}
+          {% if item.summary %}<div class="sh-summary" data-problem-math>{{ item.summary|truncate(390,true,'…') if not item.edition else item.summary }}</div>{% endif %}
+          {% if item.paper %}<div class="sh-source" data-problem-math>来源 · {{ item.paper.title }}{% if item.paper.year %} ({{ item.paper.year }}){% endif %}</div>{% endif %}
+        {% endif %}
         <div class="sh-foot">
-          <div><b>第 {{ item.edition.version }} 版 · {{ '人工已审' if item.edition.review == 'reviewed' else '待核对' }}</b>
-            <span>题目摘录 · 校园内测</span><span>连接校园网，扫码登录读原题</span></div>
-          <img data-qr="{{ link }}" alt="题目二维码" width="110" height="110">
+          <div>
+            {% if not safe_only and item.edition %}<b>{% if item.badge %}{{ item.badge }}{% else %}第 {{ item.edition.version }} 版 · {{ '人工已审' if item.edition.review == 'reviewed' else '待核对' }}{% endif %}</b><span>题目摘录 · 校园内测</span>
+            {% elif managed %}<b>{{ audience }} · {{ deadline }} 失效</b>
+            {% elif item.card %}<b>扫码查看主页、关注或加好友</b>
+            {% endif %}
+            <span>连接校园网，扫码登录{{ '读原题' if item.edition else '查看' }}</span>
+          </div>
+          <img data-qr="{{ link }}" alt="{{ '题目' if item.edition else item.label }}二维码" width="110" height="110">
         </div>
       </article>
-      <button type="button" class="ac-btn" data-card-download="{{ item.ref }}" disabled>下载题卡 PNG</button>
-      <p>图片含可直接阅读的内容，请仅与内测同学分享。完整条件以题目页为准。</p>
-      {% else %}
-      <strong data-problem-math>{{ item.title }}</strong>
-      {% if item.private %}<p>仅限本空间成员打开。邀请新成员请联系空间创建人。</p>{% endif %}
       {% endif %}
-      {{ copy(link, '成员链接' if item.private else '链接') }}
+      <div class="sh-tools">
+        <button type="button" class="ac-btn solid" data-native data-url="{{ link }}" data-title="{{ headline|truncate(70,true) }}">手机系统分享</button>
+        {% if has_card %}<button type="button" class="ac-btn" data-card-download="{{ item.ref if not safe_only else 'Share' }}" disabled>{{ '下载题卡' if item.edition else '下载名片' if item.card else '下载卡片' }} PNG</button>{% endif %}
+      </div>
+      {{ copy(link,'限时链接' if managed else '成员链接' if item.private else '链接') }}
+      <details class="sh-preview"><summary>微信 / QQ 分享预览</summary>
+        <div><img src="/static/mathesis-preview.png" width="48" height="48" alt=""><div><b>Mathesis · 校园学术分享</b>
+          <p>连接校园网络，登录后按分享范围查看。</p></div></div>
+        <p>限时链接提供通用预览。客户端可能只显示网址。要发送题目或名片样式，请保存图片后在微信或 QQ 中发送。</p>
+        {% if has_card %}<button type="button" class="ac-btn" data-preview-card>预览图片卡片</button>{% endif %}
+      </details>
+      <p>{% if has_card %}图片可在站外阅读，保存后无法收回。请仅向内测成员分享。{% else %}成员链接不能邀请新成员。生成限时链接后可下载成员卡片。{% endif %}{% if direct %}原网址沿用原页面权限，不能撤销。需要控制范围请生成限时链接。{% endif %}</p>
+      {% endif %}
     </section>
-    {% endif %}
-    {% if item.private and not item.owner %}{{ send('friend','转发给好友', contacts) }}{% endif %}
+    <section class="ib-box sh-box">
+      <h2>生成限时链接</h2>
+      <form method="post" data-scope-form>
+        {{ token() }}
+        <label>允许打开的人<select name="scope">
+          {% if not item.private and item.kind!='note' %}<option value="campus">已登录的校内成员</option>{% endif %}
+          <option value="friend">指定好友</option><option value="space">指定空间成员</option>
+        </select></label>
+        <label data-choice="friend">选择好友<select name="handle">
+          <option value="">请选择好友</option>
+          {% for r in contacts %}<option value="{{ r.handle }}">{{ r.alias or r.nickname }} · @{{ r.handle }}</option>{% endfor %}
+        </select></label>
+        <label data-choice="space">选择空间<select name="dest">
+          <option value="">请选择研究空间</option>
+          {% for r in spaces if not item.private or r.id==item.ref %}<option value="{{ r.id }}">{{ r.title }}</option>{% endfor %}
+        </select></label>
+        {{ duration() }}
+        <button class="ac-btn solid" name="action" value="create">生成可撤销链接</button>
+      </form>
+      <p>仅限制这条链接，不改变原页面的访问权限。撤销不会删除已经发出的消息。</p>
+    </section>
   </div>
   <div class="sh-column">
-    {% if item.owner %}
-    <section class="ib-box sh-box">
-      <h2>成员链接</h2>
-      <p>仅本空间成员可打开{{ item.label }}。新成员请使用邀请链接或二维码。</p>
-      {{ copy(link, '成员链接') }}
-    </section>
-    {% endif %}
-    {% if not item.private or item.owner %}
+    {% if item.owner and managed %}{% include "_space_invite.html" %}{% endif %}
     {{ send('friend','转发给好友', contacts) }}
-    {% endif %}
-    {{ send('space','分享到研究空间', spaces) }}
+    {{ send('space','分享到研究空间', spaces|selectattr('id','equalto',item.ref)|list if item.private else spaces) }}
+    <p>每次转发生成独立的限时链接，仅所选对象可打开。你可以在「我的分享」查看和撤销链接。复制原链接、导出卡片与系统分享会记录操作，不记录接收者或访问次数。</p>
   </div>
 </div>
 <div role="status" class="sh-status" data-share-status hidden></div>
-{% if item.edition %}<dialog class="sh-result" aria-label="题卡预览">
+{% if link and (managed or not item.private) %}<dialog class="sh-result" aria-label="分享卡片预览">
   <form method="dialog"><button class="ac-btn">关闭</button> 长按图片即可保存</form>
-  <img alt="已生成的数学题目分享卡片">
-  <a class="ac-btn" data-save>保存图片</a>
+  <img alt="已生成的分享卡片">
+  <div class="sh-tools"><a class="ac-btn" data-save>保存图片</a><button type="button" class="ac-btn" data-native-file hidden>分享图片</button></div>
 </dialog>{% endif %}
 {% endblock %}

@@ -57,6 +57,7 @@
           <a href="{{ root }}">@{{ profile.handle }} 的主页链接</a>
         </details>
         <div class="up-actions">
+          {% if own or messageState %}<a class="pp-button" href="/account/share/profile/{{ profile.handle | urlencode }}">分享学术名片</a>{% endif %}
           {% if own %}
           <a class="pp-button pp-primary" href="/account/profile">编辑我的资料</a>
           <a class="pp-button" href="/account/identity">学术身份</a>

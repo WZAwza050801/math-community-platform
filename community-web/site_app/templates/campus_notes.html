@@ -56,6 +56,7 @@
       </div>
       {% if selected %}
       <h2 data-heading>{{ selected.heading }}</h2>
+      <a class="nb-link" href="/account/share/note/{{ selected.noteId }}">分享已保存的版本 ↗</a>
       {% if source %}
       <a class="nb-link" href="/problems/{{ selected.problemUid | urlencode }}">关联题目　{{ selected.problemUid.removeprefix('op-2026-') }}　·　{{ source.title }} →</a>
       {% else %}<p>题目当前不可读。仍可整理自己的笔记。</p>{% endif %}

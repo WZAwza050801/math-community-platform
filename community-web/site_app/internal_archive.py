@@ -533,6 +533,9 @@ async def _protected_response(request, call_next):
             except (OSError, sqlite3.Error):
                 return _busy()
             if not user:
+                if release_selection and method in {'GET','HEAD'} and re.fullmatch('/s/[a-f0-9]{32}',path):
+                    from site_app.share_center import guest
+                    return guest(request,path)
                 if path.startswith('/api/') or method not in {'GET', 'HEAD'}:
                     return JSONResponse({'code': 'unauthenticated', 'message': '请先登录。'}, status_code=401,
                                         headers={'Cache-Control': 'no-store'})
@@ -542,6 +545,9 @@ async def _protected_response(request, call_next):
                     if (re.fullmatch(r'/papers/[A-Za-z0-9_-]{1,200}', destination)
                             and re.fullmatch(r'[A-Za-z0-9_-]{1,80}', uid)):
                         destination += '?' + urlencode({'uid': uid})
+                    elif (release_selection and re.fullmatch(r'/problems/[A-Za-z0-9_-]{1,200}', destination)
+                          and request.query_params.get('edition') == 'original'):
+                        destination += '?edition=original'
                     return RedirectResponse('/login?' + urlencode({'next': destination}), status_code=303,
                                             headers={'Cache-Control': 'no-store'})
                 landing = True

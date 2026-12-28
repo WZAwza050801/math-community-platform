@@ -20,6 +20,7 @@
       <span>{{ kinds[draft.kind] }} · 第 {{ draft.batch }} 批 · {{ draft.checked }}</span>
     </div>
     <h1 data-problem-math>{{ draft.title }}</h1>
+    <a class="pp-button" href="/account/share/audit/{{ draft.uid | urlencode }}">分享试读题</a>
     <p class="op-meta">待核项　{{ draft.pending | join('、') or '本轮各项已核，尚未完成专家审定' }}</p>
     {% if admitted %}<p><a href="/problems/{{ draft.uid }}">阅读主库审定版与讨论 →</a></p>{% elif draft.kind == 'existing' %}<p class="op-meta"><a href="/problems/{{ draft.uid }}?edition=original">查看原内测版本与讨论 →</a></p>{% endif %}
   </header>

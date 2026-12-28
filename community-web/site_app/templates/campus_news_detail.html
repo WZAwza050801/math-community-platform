@@ -12,6 +12,7 @@
       <h1>{{ item.title }}</h1>
       <p>
         <span class="cn-badge">{{ item.sourceName }}</span>
+        <a href="/account/share/news/{{ item.slug | urlencode }}">分享新闻 ↗</a>
         {% if item.archiveDate %}<a href="/news?date={{ item.archiveDate }}" title="查看当天归档"><time datetime="{{ item.archiveDate }}">{{ item.archiveDate }}</time></a>{% endif %}
         {% if item.byline %} · {{ item.byline }}{% endif %}
         · 阅读约 {{ minutes }} 分钟

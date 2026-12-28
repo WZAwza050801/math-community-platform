@@ -8,12 +8,50 @@
     timer = setTimeout(() => { status.hidden = true; }, 3500);
   }
 
+  const page = document.querySelector('[data-share-page]');
+  function record(channel) {
+    if (!page || page.dataset.direct !== '1') return;
+    const body = new URLSearchParams({csrf: page.dataset.token, action: 'record', channel});
+    fetch(page.dataset.endpoint, {method: 'POST', credentials: 'same-origin', body, keepalive: true})
+      .then(response => { if (!response.ok) feedback('操作成功，分享记录未保存'); })
+      .catch(() => feedback('操作成功，分享记录未保存'));
+  }
+  const form = document.querySelector('[data-scope-form]');
+  if (form) {
+    function updateScope() {
+      for (const label of form.querySelectorAll('[data-choice]')) {
+        const active = form.elements.scope.value === label.dataset.choice;
+        label.hidden = !active;
+        label.querySelector('select').disabled = !active;
+        label.querySelector('select').required = active;
+      }
+    }
+    form.elements.scope.addEventListener('change', updateScope);
+    updateScope();
+  }
+  for (const button of document.querySelectorAll('[data-native]')) {
+    button.addEventListener('click', async () => {
+      const payload = {url: button.dataset.url, title: button.dataset.title,
+                       text: 'Mathesis · ' + button.dataset.title + '（校园网登录查看）'};
+      try {
+        if (!navigator.share || (navigator.canShare && !navigator.canShare(payload))) {
+          feedback('当前浏览器无法打开系统分享，请复制链接');
+          return;
+        }
+        await navigator.share(payload);
+        record('native');
+      } catch (error) {
+        if (error.name !== 'AbortError') feedback('系统分享未完成，请复制链接');
+      }
+    });
+  }
   for (const button of document.querySelectorAll('[data-copy-link]')) {
     button.addEventListener('click', async () => {
       const input = button.previousElementSibling;
       try {
         await navigator.clipboard.writeText(input.value);
         feedback('已复制链接');
+        if (input.value === document.querySelector('[data-native]')?.dataset.url) record('copy');
       } catch {
         input.focus();
         input.select();
@@ -63,7 +101,22 @@
   const result = document.querySelector('.sh-result');
   const save = result.querySelector('[data-save]');
   download.disabled = false;
-  download.addEventListener('click', async () => {
+  const fileButton = result.querySelector('[data-native-file]');
+  let file;
+  fileButton.addEventListener('click', async () => {
+    try {
+      await navigator.share({files: [file]});
+      record('card');
+    } catch (error) {
+      if (error.name !== 'AbortError') feedback('请手动保存并发送图片');
+    }
+  });
+  save.addEventListener('click', () => record('card'));
+  download.addEventListener('click', () => preview(true));
+  const previewButton = document.querySelector('[data-preview-card]');
+  previewButton.addEventListener('click', () => preview(false));
+  async function preview(autoDownload) {
+    previewButton.disabled = true;
     download.disabled = true;
     try {
       await card.querySelector('img').decode();
@@ -86,12 +139,21 @@
       result.querySelector('img').src = data;
       save.download = 'Mathesis-' + download.dataset.cardDownload + '.png';
       save.href = data;
+      fileButton.hidden = true;
+      if (navigator.share && navigator.canShare && window.File) {
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (blob) {
+          file = new File([blob], save.download, {type: 'image/png'});
+          fileButton.hidden = !navigator.canShare({files: [file]});
+        }
+      }
       result.showModal();
-      save.click();
+      if (autoDownload) save.click();
     } catch {
-      feedback('题卡生成失败，请刷新重试或复制链接');
+      feedback('卡片生成失败，请刷新重试或复制链接');
     } finally {
       download.disabled = false;
+      previewButton.disabled = false;
     }
-  });
+  }
 })();
