@@ -82,7 +82,7 @@
     {{ navitem('/help','使用文档','book') }}
     {% if 'staff' in viewer.roles or 'news_editor' in viewer.roles or 'archive_editor' in viewer.roles or 'archive_publisher' in viewer.roles or 'role_admin' in viewer.roles %}
     <p>站务</p>
-    {% if 'role_admin' in viewer.roles %}{{ navitem('/staff/users','用户与权限','person') }}{% endif %}
+    {% if 'role_admin' in viewer.roles %}{{ navitem('/staff/users','用户与权限','person') }}{{ navitem('/staff/audit','操作审计','clock') }}{% endif %}
     {% if 'staff' in viewer.roles %}
     {{ navitem('/staff/workbench','站务工作台','layers') }}
     {{ navitem('/staff/traffic','访问统计','stats') }}

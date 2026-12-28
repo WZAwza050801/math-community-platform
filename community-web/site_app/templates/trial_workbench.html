@@ -16,7 +16,8 @@
   {% if request.app.state.expert_index | default(false) and ('archive_editor' in viewer.roles or 'archive_publisher' in viewer.roles) %}<a href="/staff/expert-review">专家审校工作台</a>{% endif %}
   <section class="traffic-overview" aria-label="权限与题库">
     <div class="traffic-top"><h2>权限与题库</h2><a href="/problems">查看题库 →</a></div>
-    {% if 'role_admin' in viewer.roles %}<a class="station-action" href="/staff/users">管理用户与权限 →</a>{% endif %}
+    {% if 'role_admin' in viewer.roles %}<a class="station-action" href="/staff/users">管理用户与权限 →</a>
+    <a class="station-action" href="/staff/audit">查看操作审计 →</a>{% endif %}
     <p>已验证成员 {{ overview.members }} 人</p>
     <p>{% for label,n in overview.roles %}{{ label }} {{ n }} 人　{% endfor %}</p>
     {% if overview.total %}<p>试读目录 {{ overview.total }} 题　修订待核 {{ overview.revised }} 题　专家批准 {{ overview.admitted }} 题</p>{% endif %}

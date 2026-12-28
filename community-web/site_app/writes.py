@@ -22,6 +22,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
+from site_app import audit_store
 from site_app.db import hash_password, reindex, reindex_topic
 from site_app.errors import ApiError
 from site_app.image_uploads import MAX_UPLOAD_BYTES, normalize_png
@@ -3557,6 +3558,7 @@ def _create_site_notice(conn, user, payload: dict) -> dict:
                              (title, body, starts, ends, actor)).lastrowid
     result = {'noticeId': notice_id, 'state': 'draft', 'version': 1}
     _remember(conn, actor, 'notice-create', payload, result)
+    audit_store.record(conn, actor, 'notice', 'create', notice_id, version=1)
     return result
 
 
@@ -3588,6 +3590,7 @@ def _change_site_notice(conn, user, notice_id: int, payload: dict) -> dict:
                      (state, _activity_stamp(conn) if action == 'publish' else notice['published_at'], actor, notice_id))
     result = {'noticeId': notice_id, 'state': state, 'version': expected + 1}
     _remember(conn, actor, 'notice-action', payload, result)
+    audit_store.record(conn, actor, 'notice', action, notice_id, version=expected + 1)
     return result
 
 
@@ -4117,6 +4120,7 @@ def _review_topic(conn, user, topic_id: int, payload: dict) -> dict:
     _notify(conn, topic["author_id"], "主题审核有了结果。", topic_id, 1, kind='review')
     body = {"topicId": topic_id, "state": topic["state"], "version": topic["version"]}
     _remember(conn, user["forum_user_id"], "review-topic", payload, body)
+    audit_store.record(conn, user["forum_user_id"], 'review', action, topic_id, version=topic['version'])
     return body
 
 
@@ -4907,6 +4911,8 @@ def _add_event(conn, user, uid: str, payload: dict) -> dict:
         "parentOverallStatus": parent_status if problem["parent_uid"] else status,
     }
     _remember(conn, user["forum_user_id"], "add-event", payload, body)
+    audit_store.record(conn, user["forum_user_id"], 'event', 'add', uid, related=event_id,
+                       role='overall_verifier' if affects or 'archive_editor' not in roles else 'archive_editor')
     return body
 
 

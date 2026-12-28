@@ -14,6 +14,7 @@ import re
 from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
 
+from site_app import audit_store
 from site_app.errors import ApiError
 from site_app.writes import _body, _check_staff_csrf, _db, _html, _optional_user, _require_user, _now
 
@@ -253,6 +254,7 @@ def install_taxonomy(app: FastAPI) -> None:
                 parent=str(payload.get('parent', '')).strip().lower(),
                 sort_order=_int_or_zero(payload.get('sortOrder')),
             )
+            audit_store.record(conn, user['forum_user_id'], 'tag', 'create', slug)
         return RedirectResponse(
             '/staff/taxonomy?message=' + _quote(f'已创建标签「{created["name"]}」。'), status_code=303)
 
@@ -266,6 +268,7 @@ def install_taxonomy(app: FastAPI) -> None:
             slug = str(payload.get('slug', '')).strip().lower()
             retired = str(payload.get('retired', '')).lower() in {'1', 'on', 'true'}
             set_retired(conn, slug, retired)
+            audit_store.record(conn, user['forum_user_id'], 'tag', 'retire' if retired else 'restore', slug)
         return RedirectResponse(
             '/staff/taxonomy?message=' + _quote('已停用标签。' if retired else '已恢复标签。'), status_code=303)
 
@@ -285,6 +288,8 @@ def install_taxonomy(app: FastAPI) -> None:
                 str(payload.get('child', '')).strip().lower(),
             )
             topic_id = int(raw_topic)
+            audit_store.record(conn, user['forum_user_id'], 'tag_topic', 'assign' if assigned['parent'] else 'clear',
+                               topic_id, related=assigned['child'] or assigned['parent'])
         label = '已清空话题标签。' if not assigned['parent'] else (
             f'已设为「{assigned["parentName"]}」' +
             (f' / 「{assigned["childName"]}」' if assigned['child'] else '') + '。')

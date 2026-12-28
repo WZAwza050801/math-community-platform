@@ -23,7 +23,7 @@
     {% if target %}<a href="/staff/users">用户与权限</a> / 账号详情{% else %}用户与权限{% endif %}
   </nav>
   {% if not target %}
-  <h1>用户与权限</h1>
+  <div class="fb-title"><h1>用户与权限</h1><a href="/staff/audit">查看操作审计 →</a></div>
   <p class="fb-muted">按用户名或昵称查找成员。请核对唯一的 @用户名，避免给同名成员分错权限。</p>
   <form class="fb-filter" method="get" action="/staff/users">
     <input type="search" aria-label="用户名或昵称" placeholder="搜索用户名或昵称" name="q" maxlength="80" value="{{ q }}">
@@ -59,6 +59,7 @@
   </nav>{% endif %}
   {% else %}
   <div class="fb-title"><h1>{{ target.nickname }}</h1>{{ badges(target) }}</div>
+  <a href="/staff/audit?actor=id%3A{{ target.forum_user_id|urlencode }}">查看该账号的操作记录 →</a>
   <p class="fb-muted">@{{ target.handle }} · {{ '邮箱已验证' if target.email_verified else '邮箱未验证' }}</p>
   {% if success %}<p class="fb-result" role="status">权限已更新。该成员的旧会话已失效，请提醒对方重新登录。</p>{% endif %}
   {% if target.forum_user_id==me or manager in target.roles %}

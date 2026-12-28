@@ -347,8 +347,9 @@ def _listing(conn, request, actor, *, staff=False):
 
 
 def install(app):
-    from site_app import campus_users
+    from site_app import campus_audit, campus_users
     campus_users.install(app)
+    campus_audit.install(app)
 
     @app.get('/api/v1/trial-staff-access')
     def trial_staff_access(request: Request, role: str):

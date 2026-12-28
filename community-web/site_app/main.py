@@ -125,6 +125,8 @@ async def lifespan(app: FastAPI):
             initialize_traffic(conn)
             from site_app.academic_identity import SCHEMA as identity_schema
             conn.executescript(identity_schema)
+            from site_app import audit_store
+            audit_store.initialize(conn)
             app.state.page_counter = PageCounter(settings.db_path)
             app.state.browse_slots = asyncio.Semaphore(6)
     if settings.demo_fixtures:

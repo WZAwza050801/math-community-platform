@@ -1,0 +1,35 @@
+#content .audit .audit-filter {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px 16px;
+}
+#content .audit .audit-filter label { display:grid; gap:5px; margin:0; font-size:14px }
+#content .audit .audit-filter :is(input,select) { width:100%; min-width:0; margin:0; font-size:15px }
+#content .audit .audit-filter .fb-title { grid-column:1 / -1; justify-content:flex-end }
+#content .audit .audit-entry summary {
+  list-style:none; cursor:pointer; position:relative; padding:16px 44px 16px 20px;
+}
+#content .audit summary::-webkit-details-marker { display:none }
+#content .audit summary::after {
+  content:""; position:absolute; top:24px; right:20px; width:7px; height:7px;
+  border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
+}
+#content .audit [open] summary::after { transform:rotate(225deg) }
+#content .audit summary:hover, #content .audit [open] { background:var(--soft,#efeff0) }
+#content .audit .audit-line { display:flex; align-items:center; flex-wrap:wrap; gap:5px 12px; margin-top:6px; font-size:14px }
+#content .audit .audit-change { display:block; margin-top:6px; font-size:14px }
+#content .audit .audit-detail { padding:0 20px 16px; line-height:2 }
+#content .audit time { font-variant-numeric:tabular-nums }
+#content .audit [data-role=staff] { color:#284891; background:#e7edff }
+#content .audit [data-role=archive_editor] { color:#12624e; background:#dff5ec }
+#content .audit [data-role=archive_publisher] { color:#8a4304; background:#fff1dc }
+#content .audit [data-role=role_admin] { color:#583697; background:#efe9ff }
+@media(max-width:720px) {
+  #content .audit .audit-filter { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:12px; margin:12px 0 18px }
+  #content .audit .audit-filter label:is(:first-child,:nth-child(4)) { grid-column:1 / -1 }
+  #content .audit .audit-filter :is(input,select) { font-size:16px; padding-inline:6px }
+  #content .audit .audit-entry summary { padding:14px 32px 14px 14px }
+  #content .audit .audit-detail { padding:0 14px 14px }
+  #content .audit .audit-entry summary::after { right:15px }
+}
+@media(max-width:365px) {
+  #content .audit .audit-filter { grid-template-columns:1fr }
+}
