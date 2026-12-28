@@ -1,0 +1,38 @@
+{% extends "expert_base.html" %}
+{% block title %}核对批量操作 · Mathesis{% endblock %}
+{% block review %}
+{% set action = selection.action %}
+<header class="er-head">
+  <div><h1>核对批量{{ actions[action] }}</h1>
+    <p>共 {{ items|length }} 道题{% if selection.target %}，将分配给 <b>@{{ selection.target }}</b>{% else %}，请逐题核对送审稿和来源{% endif %}。任一题状态有变化，整批都不会提交。</p>
+  </div>
+  <a href="/staff/question-bank">取消并返回</a>
+</header>
+<form action="{{ root }}/batch/apply" method="post" class="bank-confirm">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="intent" value="{{ selection.intentId }}">
+  <input type="hidden" name="action" value="{{ action }}">
+  <input type="hidden" name="target" value="{{ selection.target }}">
+  <input type="hidden" name="seal" value="{{ seal }}">
+  {% for row in items %}
+  <section class="er-card">
+    <input type="hidden" name="pick.{{ row.task.uid }}" value="{{ row.task.revision }}">
+    <small>{{ loop.index }} / {{ items|length }}　{{ row.task.uid }}　{{ states[row.task.state] }}</small>
+    <h2>{{ row.draft.title if row.draft else row.item.title }}</h2>
+    {% if row.draft %}
+    <p>送审稿 v{{ row.draft.number }} · 来源　{{ row.draft.source }}</p>
+    <div class="er-prose" data-problem-math data-problem-statement-source>{{ row.draft.markdown }}</div>
+    <a href="{{ root }}/{{ row.task.uid }}" target="_blank" rel="noopener">另开页面查看版本差异 ↗</a>
+    <label><input type="checkbox" name="checked.{{ row.task.uid }}" value="yes" required> 我已核对本题送审稿及来源</label>
+    {% else %}<p>{{ row.item.msc|join(' · ') }}　{{ row.item.pending|join(' · ') }}</p>{% endif %}
+  </section>
+  {% endfor %}
+  <section class="er-card">
+    <label>{{ '分配说明' if action=='assign' else '复核依据' if action=='agree' else '退回原因与修改建议' }}（将写入每道题的处理记录）
+      <textarea name="reason" rows="3" required maxlength="1000"></textarea>
+    </label>
+    <label><input type="checkbox" name="confirm" value="yes" required> 我确认对以上 {{ items|length }} 道题执行{{ actions[action] }}</label>
+    <div class="er-row"><button type="submit">确认{{ actions[action] }}</button><a href="/staff/question-bank">取消</a></div>
+  </section>
+</form>
+{% endblock %}

@@ -14,7 +14,7 @@
 {% block review %}
 <header class="er-head">
   <div><h1>{{ record.title }}</h1><p>{{ kinds[record.kind] }}　{{ record.uid }}　{{ record.msc|join(' · ') }}</p></div>
-  <div class="er-row"><a href="/audit-problems/{{ record.uid }}">试读原稿 ↗</a>
+  <div class="er-row"><span class="er-badge">{{ releases[edition.review if edition else 'snapshot'] }}</span><a href="/audit-problems/{{ record.uid }}">试读原稿 ↗</a>
   {% if edition %}<a href="/problems/{{ record.uid }}?edition=original">主库第 {{ base }} 版 ↗</a>{% endif %}</div>
 </header>
 {% if corrections %}

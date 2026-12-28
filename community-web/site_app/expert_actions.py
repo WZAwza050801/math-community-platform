@@ -136,57 +136,63 @@ def change(request, uid, form):
     scan = _scan(request,uid,form) if action=='publish' else None
     with _db(request) as db:
         db.execute('BEGIN IMMEDIATE')
-        info = _check(db, request, uid, form)
-        if not info:
-            return
-        user, task, payload = info
-        who, now = user['forum_user_id'], _now()
-        state, owner, number = task['state'],task['owner'],task['draft']
-        reason = _text(form,'reason',3000,required=action not in ('claim','save'))
-        target = None
-        if action=='claim':
-            require(state=='open' and not owner, '题目已被认领。')
-            owner, state = who, 'editing'
-        elif action=='assign':
-            person = db.execute('SELECT * FROM users WHERE handle=?',(_text(form,'target',64),)).fetchone()
-            require(eligible(person), '请选择已验证的在职审校员。',422)
-            target = person['forum_user_id']
-            require(target!=owner,'该审校员已负责此题。')
-            owner, state = target, 'editing'
-        elif action=='release':
-            require(who==owner and state in ('editing','returned'), '当前不能放回。')
-            owner, state = None, 'open'
-        elif action in ('save','submit'):
-            require(who==owner and state in ('editing','returned'), '请由当前主审修订。')
-            base = _number(form.get('base'))
-            edition = current(db,uid)
-            if base != (edition['version'] if edition else 0):
-                _conflict()
-            checked = action=='submit'
-            require(not checked or all(form.get(k)=='yes' for k in CHECKS), '请逐项核对后送审。',422)
-            source = _text(form,'source',2000,required=checked)
-            title = _text(form,'title',300)
-            body = _text(form,'markdown',24000).replace('\\r\\n','\\n')
-            number += 1
-            db.execute('INSERT INTO expert_drafts VALUES(?,?,?,?,?,?,?,?,?,?)',
-                       (uid,number,who,base,title,body,source,content_digest(title,body),int(checked),now))
-            state = 'review' if checked else 'editing'
-        elif action=='return':
-            require(state in ('review','ready') and who!=owner and
-                    (state=='review' or PUBLISH in roles_of(user)), '当前不能退回。')
-            state = 'returned'
-        elif action=='agree':
-            require(state=='review' and who!=owner, '不能复核自己的稿件或重复投票。')
-            vote = db.execute('INSERT INTO expert_votes VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING',
-                              (uid,number,who,reason,now))
-            require(vote.rowcount==1, '已复核该版本。')
-            count = db.execute('SELECT count(*) FROM expert_votes WHERE uid=? AND number=?',(uid,number)).fetchone()[0]
-            if count==2:
-                state='ready'
-        elif action=='publish':
-            _publish(db, task, request.app.state.expert_index[uid], who, reason, scan, now)
-            state='released'
-        db.execute('UPDATE expert_tasks SET owner=?,state=?,draft=?,revision=revision+1,updated=? WHERE uid=?',
-                   (owner,state,number,now,uid))
-        db.execute("""INSERT INTO expert_events(uid,actor,action,target,number,reason,created,intent,payload)
-                      VALUES(?,?,?,?,?,?,?,?,?)""",(uid,who,action,target,number,reason,now,form['intent'],payload))
+        write_action(db, request, uid, form, scan)
+
+
+def write_action(db, request, uid, form, scan=None):
+    """Caller owns the write transaction. Single and batch actions use identical checks and events."""
+    info = _check(db, request, uid, form)
+    if not info:
+        return
+    user, task, payload = info
+    action = form['action']
+    who, now = user['forum_user_id'], _now()
+    state, owner, number = task['state'],task['owner'],task['draft']
+    reason = _text(form,'reason',3000,required=action not in ('claim','save'))
+    target = None
+    if action=='claim':
+        require(state=='open' and not owner, '题目已被认领。')
+        owner, state = who, 'editing'
+    elif action=='assign':
+        person = db.execute('SELECT * FROM users WHERE handle=?',(_text(form,'target',64),)).fetchone()
+        require(eligible(person), '请选择已验证的在职审校员。',422)
+        target = person['forum_user_id']
+        require(target!=owner,'该审校员已负责此题。')
+        owner, state = target, 'editing'
+    elif action=='release':
+        require(who==owner and state in ('editing','returned'), '当前不能放回。')
+        owner, state = None, 'open'
+    elif action in ('save','submit'):
+        require(who==owner and state in ('editing','returned'), '请由当前主审修订。')
+        base = _number(form.get('base'))
+        edition = current(db,uid)
+        if base != (edition['version'] if edition else 0):
+            _conflict()
+        checked = action=='submit'
+        require(not checked or all(form.get(k)=='yes' for k in CHECKS), '请逐项核对后送审。',422)
+        source = _text(form,'source',2000,required=checked)
+        title = _text(form,'title',300)
+        body = _text(form,'markdown',24000).replace('\\r\\n','\\n')
+        number += 1
+        db.execute('INSERT INTO expert_drafts VALUES(?,?,?,?,?,?,?,?,?,?)',
+                   (uid,number,who,base,title,body,source,content_digest(title,body),int(checked),now))
+        state = 'review' if checked else 'editing'
+    elif action=='return':
+        require(state in ('review','ready') and who!=owner and
+                (state=='review' or PUBLISH in roles_of(user)), '当前不能退回。')
+        state = 'returned'
+    elif action=='agree':
+        require(state=='review' and who!=owner, '不能复核自己的稿件或重复投票。')
+        vote = db.execute('INSERT INTO expert_votes VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING',
+                          (uid,number,who,reason,now))
+        require(vote.rowcount==1, '已复核该版本。')
+        count = db.execute('SELECT count(*) FROM expert_votes WHERE uid=? AND number=?',(uid,number)).fetchone()[0]
+        if count==2:
+            state='ready'
+    elif action=='publish':
+        _publish(db, task, request.app.state.expert_index[uid], who, reason, scan, now)
+        state='released'
+    db.execute('UPDATE expert_tasks SET owner=?,state=?,draft=?,revision=revision+1,updated=? WHERE uid=?',
+               (owner,state,number,now,uid))
+    db.execute("""INSERT INTO expert_events(uid,actor,action,target,number,reason,created,intent,payload)
+                  VALUES(?,?,?,?,?,?,?,?,?)""",(uid,who,action,target,number,reason,now,form['intent'],payload))

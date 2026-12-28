@@ -7,17 +7,21 @@ from fastapi import Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
+from site_app import expert_batch
 from site_app.campus_audit_reading import GRADES, KINDS
+from site_app.campus_roles import MANAGER
 from site_app.contact import _form
 from site_app.errors import ApiError
-from site_app.expert_actions import ACTIONS, CHECKS, STATES, actor, change, eligible, require, task_for
+from site_app.expert_actions import ACTIONS, CHECKS, STATES, actor, change, require, task_for
 from site_app.expert_store import admitted
-from site_app.trial_corrections import PUBLISH, REVIEW
+from site_app.trial_corrections import PUBLISH, REVIEW, _actor
 from site_app.trial_editions import current, roles_of
 from site_app.writes import _db, _html, _new_intent
 
 ROOT = '/staff/expert-review'
-SIZE = 25
+BANK = '/staff/question-bank'
+SIZE = expert_batch.SIZE
+RELEASES = {'snapshot':'仅试读稿', 'pending':'主库试读', 'reviewed':'主库已发布'}
 
 
 def admissions(request):
@@ -25,36 +29,45 @@ def admissions(request):
         return admitted(db)
 
 
-def _context(user):
+def _context(user, root=ROOT):
     roles = roles_of(user)
-    return dict(root=ROOT, states=STATES, grades=GRADES, kinds=KINDS, checks=CHECKS, actions=ACTIONS,
+    return dict(root=root, releases=RELEASES, states=STATES, grades=GRADES, kinds=KINDS, checks=CHECKS, actions=ACTIONS,
                 staff_role=REVIEW if REVIEW in roles else PUBLISH, editor=REVIEW in roles,
                 publisher=PUBLISH in roles, me=user['forum_user_id'], csrf=user['csrf'], intent=_new_intent())
 
 
-def _overview(db, request, user):
+def _overview(db, request, user, root):
     index = request.app.state.expert_index
     library = request.app.state.campus_library
     active = library.active(db)
     params = request.query_params
     q = params.get('q','').strip()[:120]
-    filters = {k:params.get(k,'') for k in ('grade','kind','state','mine','issue','active','revised')}
+    filters = {k:params.get(k,'') for k in ('grade','kind','state','mine','issue','active','revised','release','owner')}
     mine = user['forum_user_id']
     counts = Counter()
+    releases = Counter()
     issues = Counter()
     queue = []
-    tasks = db.execute("""SELECT t.*,u.handle,
+    tasks = db.execute("""SELECT t.*,u.handle,r.version,coalesce(r.review,'snapshot') AS release,
+              e.title AS published_title,
               (SELECT COUNT(*) FROM expert_votes v WHERE v.uid=t.uid AND v.number=t.draft) AS votes,
               EXISTS(SELECT 1 FROM expert_votes v WHERE v.uid=t.uid AND v.number=t.draft AND v.actor=?) AS voted
-              FROM expert_tasks t LEFT JOIN users u ON t.owner=u.forum_user_id WHERE t.snapshot=?""",
+              FROM expert_tasks t LEFT JOIN users u ON t.owner=u.forum_user_id
+              LEFT JOIN trial_releases r ON r.uid=t.uid
+              LEFT JOIN trial_editions e ON e.uid=r.uid AND e.version=r.version WHERE t.snapshot=?""",
               (mine,request.app.state.expert_snapshot))
     for task in tasks:
         item = index[task['uid']]
         state = task['state']
         counts[state] += 1
+        releases[task['release']] += 1
         if state != 'released':
             issues.update(item['pending'])
             counts[item['grade']] += 1
+        if filters['release'] and filters['release']!=task['release']:
+            continue
+        if filters['owner'] and (task['handle'] or '').casefold()!=filters['owner'].strip().removeprefix('@').casefold():
+            continue
         if filters['revised']=='1' and task['uid'] not in active:
             continue
         if filters['active']=='1' and state=='released':
@@ -70,9 +83,9 @@ def _overview(db, request, user):
         if filters['issue'] and (filters['issue'] not in item['pending'] or state=='released'):
             continue
         if q and q.casefold() not in ' '.join([item['uid'],item['key'],*item['msc'],item['title'],
-                                               task['handle'] or '',item['markdown']]).casefold():
+                                               task['handle'] or '',task['published_title'] or '',item['markdown']]).casefold():
             continue
-        queue.append((task,item))
+        queue.append((dict(task,options=expert_batch.options(task,user,task['voted'])),item))
     queue.sort(key=lambda pair:('ECB'.index(pair[1]['grade']),pair[0]['uid']))
     pages = max(1,(len(queue)+SIZE-1)//SIZE)
     raw = params.get('page','1')
@@ -81,10 +94,12 @@ def _overview(db, request, user):
     def href(**values):
         query = dict(filters,q=q,page=1)
         query.update(values)
-        return ROOT+'?'+urlencode({k:v for k,v in query.items() if v})
+        return root+'?'+urlencode({k:v for k,v in query.items() if v})
 
     return dict(revisions=library.revisions, active_revisions=active, rows=queue[(page-1)*SIZE:page*SIZE],total=len(queue),size=len(index),q=q,
                 filters=filters,counts=counts,issues=issues.most_common(),pending=sum(issues.values()),
+                release_counts=releases,editors=expert_batch.editors(db) if PUBLISH in roles_of(user) else [],
+                receipt=expert_batch.receipt(db,user,params.get('completed')),
                 page=page,pages=pages,href=href)
 
 
@@ -116,11 +131,7 @@ def _detail(db,request,user,uid,left,right):
     history = db.execute("""SELECT e.*,u.handle,a.handle AS assigned FROM expert_events e
         LEFT JOIN users u ON u.forum_user_id=e.actor LEFT JOIN users a ON a.forum_user_id=e.target
         WHERE e.uid=? ORDER BY e.id DESC""",(uid,)).fetchall()
-    editors = []
-    if PUBLISH in roles_of(user):
-        editors = [r['handle'] for r in db.execute(
-            'SELECT handle,roles,email_verified,closed FROM users WHERE email_verified=1 AND closed=0 ORDER BY handle')
-            if eligible(r)]
+    editors = expert_batch.editors(db) if PUBLISH in roles_of(user) else []
     owner = db.execute('SELECT handle FROM users WHERE forum_user_id=?',(task['owner'],)).fetchone()
     if task['state'] not in ('review','ready','released'):
         voters = []
@@ -137,14 +148,37 @@ def _detail(db,request,user,uid,left,right):
 def install(app):
     from site_app.campus_library import Library
     app.state.campus_library = Library(app.state.expert_index)
+    @app.get(BANK,include_in_schema=False)
     @app.get(ROOT,include_in_schema=False)
     def dashboard(request: Request):
         with _db(request) as db:
             db.execute('BEGIN')
-            user = actor(db,request)
-            context = _context(user)
-            context.update(_overview(db,request,user))
+            root = request.url.path
+            user = _actor(db,request) if root==BANK else actor(db,request)
+            role = next((r for r in (REVIEW,PUBLISH,MANAGER,'staff') if r in roles_of(user)),None)
+            require(role, '没有这条可访问的记录。',404)
+            context = _context(user,root)
+            context.update(_overview(db,request,user,root),staff_role=role,desk=ROOT)
         return _html(request,'expert_queue.html',context)
+
+    def batch(request, form, commit):
+        result = expert_batch.process(request,form,commit)
+        if commit:
+            return RedirectResponse(BANK+'?completed='+result,status_code=303,
+                                    headers={'Cache-Control':'private, no-store'})
+        user,context = result
+        context.update(_context(user))
+        return _html(request,'expert_batch.html',context)
+
+    @app.post(ROOT+'/batch/preview',include_in_schema=False)
+    async def preview(request: Request):
+        form = await _form(request,max_bytes=8192,max_fields=SIZE+4)
+        return await run_in_threadpool(batch,request,form,False)
+
+    @app.post(ROOT+'/batch/apply',include_in_schema=False)
+    async def apply_batch(request: Request):
+        form = await _form(request,max_bytes=24576,max_fields=SIZE*2+7)
+        return await run_in_threadpool(batch,request,form,True)
 
     @app.get(ROOT+'/{uid}',include_in_schema=False)
     def detail(request: Request,uid:str,left:int|None=None,right:int|None=None):
