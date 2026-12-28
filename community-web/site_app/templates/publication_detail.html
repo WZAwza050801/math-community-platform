@@ -1,0 +1,97 @@
+{% extends "expert_base.html" %}
+{% from "_review_comparison.html" import manuscript, snippets with context %}
+{% block title %}{{ '正式发布确认' if confirm else '最终审核' }} · {{ task.uid }} · Mathesis{% endblock %}
+{% macro inputs(action) %}
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="intent" value="{{ intent }}">
+  <input type="hidden" name="revision" value="{{ task.revision }}">
+  <input type="hidden" name="draft" value="{{ task.draft }}">
+  <input type="hidden" name="action" value="{{ action }}">
+{% endmacro %}
+{% macro opinions() %}
+<div class="pr-pair pub-opinions">
+  {% for vote in votes %}
+  <section class="pub-vote">
+    <div class="er-row"><b>@{{ vote.handle or '已关闭账号' }}</b><span class="er-badge">复核通过</span></div>
+    <p>{{ vote.reason }}</p>
+    <small>修订 {{ task.draft }} · <time datetime="{{ vote.created }}">{{ local_time(vote.created) }}</time></small>
+  </section>
+  {% endfor %}
+</div>
+{% endmacro %}
+{% block review %}
+{% if unavailable %}
+<section class="er-card pr-unavailable" role="alert">
+  <h1>当前不能处理这份稿件</h1>
+  <p>{{ error.message if error else '任务或修订版本已经变化，请返回待发布列表核对。' }}</p>
+  {% if submitted.reason %}<label>本次意见未提交，请先复制保留。<textarea rows="4" readonly>{{ submitted.reason }}</textarea></label>{% endif %}
+  <a href="{{ back }}">返回待发布列表 →</a>
+</section>
+{% else %}
+<header class="er-head rt-head">
+  <div><small>{{ '正式发布确认' if confirm else '最终审核' }}　/　{{ task.uid }}　{{ item.msc|join(' · ') }}</small>
+    <h1 data-problem-math>{{ draft.title }}</h1>
+    <p>主审 @{{ owner or '已关闭账号' }}　·　修订 {{ task.draft }}　·　{{ local_time(task.updated) }} 完成复核</p>
+  </div>
+  <span class="er-badge">{{ '更新主库 · 当前 v' ~ edition.version if edition else '首次入库' }}</span>
+</header>
+{% if error %}<p class="er-card er-alert" role="alert">未提交 · {{ error.message }}</p>{% endif %}
+{% if blocker %}<p class="er-card er-alert" role="alert">暂不能批准 · {{ blocker }}</p>{% endif %}
+{% if confirm %}
+<section class="pr-brief">
+  <p><b>发布范围</b>校园内测的已验证会员</p>
+  <p><b>版本变化</b>{{ '创建新版本并更新当前主库指针，保留历史版本。' if edition else '将本题首次纳入主库，原试读稿继续保留。' }}</p>
+  <p><b>读者可见</b>最终题名、正文和来源。复核意见与批准依据仅留在审校记录中。</p>
+</section>
+<details class="pr-disclosure"><summary>复查两份独立复核意见</summary>{{ opinions() }}</details>
+<details class="pr-disclosure"><summary>展开最终稿与来源</summary>{{ manuscript(draft,'最终稿') }}</details>
+{% if not blocker %}
+<form class="pr-opinion er-card pub-confirm" method="post" action="{{ confirm_url }}" autocomplete="off">
+  {{ inputs('publish') }}
+  <input type="hidden" name="seal" value="{{ seal }}">
+  <label for="pub-reason">批准依据</label>
+  <textarea id="pub-reason" name="reason" required rows="4" maxlength="3000" data-private-draft-field
+    placeholder="记录最终核对结果、出处和批准理由。">{{ submitted.reason|default('') }}</textarea>
+  <label class="er-check"><input type="checkbox" name="confirm" value="yes" required>我已核对修订 {{ task.draft }} 的最终稿、来源和两份独立复核意见，确认批准入库。</label>
+  <p>提交时将再次校验人员资格、主库版本和公式。通过后立即更新题目详情和站内搜索。</p>
+  <div class="er-row pr-links"><a href="{{ detail_url }}">返回最终审核</a><button type="submit">确认批准入库</button></div>
+</form>
+{% else %}<div class="pr-links"><a href="{{ detail_url }}">返回最终审核 →</a></div>{% endif %}
+{% else %}
+<nav class="rt-jump" aria-label="最终审核目录">
+  <a href="#opinions">复核意见 · {{ votes|length }}</a><a href="#final">最终稿</a><a href="#changes">修改对照</a>
+  <a href="/staff/expert-review/{{ task.uid }}#events" target="_blank" rel="noopener">审校记录 ↗</a>
+</nav>
+<section class="pr-brief">
+  <p><b>修订说明</b>{{ reason or '未附说明' }}</p>
+  <p><b>本次来源</b>{{ draft.source }}</p>
+</section>
+<section id="opinions" class="pub-section">
+  <h2>独立复核意见</h2>{{ opinions() }}
+</section>
+<div id="final" class="pub-section">{{ manuscript(draft,'最终稿') }}</div>
+<details id="changes" class="pr-disclosure">
+  <summary>修改对照 · {{ before.label }} → {{ draft.label }}</summary>
+  {{ snippets() }}
+  {{ manuscript(before,'修改前') }}
+</details>
+<div class="er-row pr-links pub-links">
+  <a href="{{ back }}">← 待发布列表</a>
+  {% if may_return %}<a href="#return">退回修订</a>{% endif %}
+  {% if not blocker %}<a href="{{ confirm_url }}" class="pr-action">进入发布确认 →</a>{% endif %}
+</div>
+{% if may_return %}
+<section id="return" class="pub-return">
+  <form method="post" action="{{ return_url }}" class="pr-opinion" autocomplete="off">
+    {{ inputs('return') }}
+    <label for="return-reason">退回原因与修改建议</label>
+    <textarea id="return-reason" name="reason" rows="4" required maxlength="3000" data-private-draft-field
+      placeholder="说明具体问题、所在位置和需要补充的依据。">{{ submitted.reason|default('') }}</textarea>
+    <p>退回后主审可以继续修改，重新送审时重新计票。现有读者版本保持不变。</p>
+    <button type="submit">确认退回修订</button>
+  </form>
+</section>
+{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

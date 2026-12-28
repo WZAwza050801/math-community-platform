@@ -4,6 +4,7 @@ from contextlib import closing
 import hashlib
 import importlib
 import json
+import re
 import secrets
 from threading import Barrier
 
@@ -48,9 +49,17 @@ def visit(c, who, path, status=200):
     return r.text
 
 
+def confirmation(c,who,uid):
+    html=visit(c,who,'/staff/publication/'+uid+'/confirm')
+    fields = {key:re.search('name="'+key+'" value="([^"]+)"',html)[1] for key in ('intent','draft','seal')}
+    return dict(fields,confirm='yes')
+
+
 def post(c,who,uid,action,revision,status=303,**kw):
     data=dict(csrf=who,action=action,revision=str(revision),reason='核对原文第 2 页与定义的依据',
               intent=secrets.token_hex(16))
+    if action=='publish' and 'seal' not in kw:
+        data.update(confirmation(c,who,uid))
     data.update(kw)
     r=c.post(BASE+'/'+uid,data=data,headers={'cookie':'session='+who},follow_redirects=False)
     assert r.status_code==status, (action,status,r.status_code,r.text[:210])
@@ -116,11 +125,11 @@ def test_revision_diff_return_and_votes_bound_to_exact_draft(desk):
     post(c,'owner',uid,'agree',4,409)
     post(c,'first',uid,'agree',4)
     post(c,'first',uid,'agree',5,409)
-    post(c,'pub',uid,'publish',5,409)
+    post(c,'pub',uid,'publish',5,409,seal='')
     post(c,'second',uid,'return',5)
     submit(c,rev=6,text='重审后的正文')
     post(c,'first',uid,'agree',7)
-    post(c,'pub',uid,'publish',8,409)
+    post(c,'pub',uid,'publish',8,409,seal='')
     post(c,'second',uid,'agree',8)
     with closing(connect(folder/'index.sqlite')) as db:
         assert db.execute('SELECT count(*) FROM expert_votes').fetchone()[0]==3
@@ -133,8 +142,9 @@ def test_release_visible_searchable_and_restarts(desk,uid):
     with closing(connect(folder/'index.sqlite')) as db:
         before=db.execute('SELECT version FROM trial_releases WHERE uid=?',(uid,)).fetchone()
     ready(c,uid,base=before[0] if before else 0)
-    post(c,'pub',uid,'publish',5,intent='publish-once-0001')
-    post(c,'pub',uid,'publish',5,intent='publish-once-0001')
+    confirmed=confirmation(c,'pub',uid)
+    post(c,'pub',uid,'publish',5,**confirmed)
+    post(c,'pub',uid,'publish',5,**confirmed)
     detail=visit(c,'reader','/problems/'+uid)
     assert '人工核验正文' in detail
     assert '作者，论文第 2 页' in detail
@@ -160,10 +170,10 @@ def test_separation_revocation_and_new_baseline(desk):
     submit(c)
     post(c,'first',uid,'agree',3)
     post(c,'both',uid,'agree',4)
-    post(c,'both',uid,'publish',5,409)
+    post(c,'both',uid,'publish',5,409,seal='')
     with closing(connect(folder/'index.sqlite')) as db,db:
         db.execute("UPDATE users SET roles='[]' WHERE forum_user_id='first'")
-    post(c,'pub',uid,'publish',5,409)
+    post(c,'pub',uid,'publish',5,409,seal='')
     post(c,'pub',uid,'return',5)
     visit(c,'first',BASE,404)
     visit(c,'reader','/problems/added-id',404)
@@ -188,7 +198,7 @@ def test_recheck_account_after_render_and_durable_reassignment(desk,monkeypatch)
     monkeypatch.setattr(problem_editorial_latex,'render_many',revoke)
     post(c,'pub','added-id','publish',5,404)
     post(c,'both','added-id','assign',5,target='second')
-    post(c,'both','added-id','publish',6,409)
+    post(c,'both','added-id','publish',6,409,seal='')
     post(c,'owner','added-id','save',6,409,base='0',title='旧稿',markdown='越权')
     post(c,'second','added-id','release',6)
     post(c,'first','added-id','claim',7)

@@ -1,33 +1,6 @@
 {% extends "expert_base.html" %}
 {% block title %}{{ '复核意见' if opinion else '修订对照' }} · {{ task.uid }} · Mathesis{% endblock %}
-{% macro manuscript(doc,caption) %}
-<section class="problem-section pr-copy">
-  <small>{{ caption }} · {{ doc.label }}</small>
-  <h2 data-problem-math>{{ doc.title }}</h2>
-  <p class="pr-source">来源与定位　{{ doc.source or '未单列，请核对正文出处' }}</p>
-  <div class="er-prose" data-problem-math>{{ doc.markdown }}</div>
-  <p data-math-warning hidden>部分公式无法排版，请核对源码。</p>
-</section>
-{% endmacro %}
-{% macro changed(parts) -%}
-  <code>{% for highlight,text in parts %}{% if highlight %}<mark>{{ text }}</mark>{% else %}{{ text or '（空行）' }}{% endif %}{% endfor %}</code>
-{%- endmacro %}
-{% macro snippets() %}
-<div class="pr-changes">
-  {% for name,lines in differences.items() %}
-    <section><h2>{{ name }}</h2>
-      {% for i,a,j,b in lines %}
-      <div class="pr-pair">
-        {% if a is not none %}<div class="pr-old"><small>− 修改前 · 第 {{ i }} 行起</small>{{ changed(a) }}</div>{% endif %}
-        {% if b is not none %}<div class="pr-new"><small>＋ 送审稿 · 第 {{ j }} 行起</small>{{ changed(b) }}</div>{% endif %}
-      </div>
-      {% endfor %}
-    </section>
-  {% else %}
-    <p>两版题名、正文和来源没有文字差异。可切换对比基准，核实送审说明。</p>
-  {% endfor %}
-</div>
-{% endmacro %}
+{% from "_review_comparison.html" import manuscript, snippets with context %}
 {% block review %}
 {% if unavailable %}
 <section class="er-card pr-unavailable" role="alert">

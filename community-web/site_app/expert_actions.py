@@ -1,4 +1,5 @@
 """Transactional review actions. Keep unpublished versions out of the member catalog."""
+import hmac
 import json
 import re
 import subprocess
@@ -62,32 +63,53 @@ def _check(db, request, uid, form):
     return user, task, payload
 
 
-def _ready(db, uid, task, who):
+def publication_check(db, request, task, who, intent):
+    """Bind confirmation to this publisher, reviewed manuscript, votes and release baseline."""
+    uid = task['uid']
     require(task['state']=='ready', '尚未完成两名专家的独立复核。')
     draft = db.execute('SELECT * FROM expert_drafts WHERE uid=? AND number=?',(uid,task['draft'])).fetchone()
     require(draft and draft['checked'] and draft['author']==task['owner']
             and draft['digest']==content_digest(draft['title'],draft['markdown']), '稿件已变化，需重新送审。')
-    voters = [r[0] for r in db.execute('SELECT actor FROM expert_votes WHERE uid=? AND number=? ORDER BY actor',
-                                       (uid,task['draft']))]
+    reviews = db.execute('SELECT actor,reason,created FROM expert_votes WHERE uid=? AND number=? ORDER BY actor',
+                         (uid,task['draft'])).fetchall()
+    voters = [r['actor'] for r in reviews]
     people = [*voters,task['owner']]
     require(len(voters)==2 and len(set(people+[who]))==4, '主审、两名复核人与发布员须分别由不同账号担任。')
     for person in people:
         require(eligible(db.execute('SELECT * FROM users WHERE forum_user_id=?',(person,)).fetchone()),
                 '主审或复核人已无审校权限，请退回重审。')
     edition = current(db, uid)
-    if (edition['version'] if edition else 0) != draft['base']:
-        _conflict()
-    return draft, voters, edition
+    require((edition['version'] if edition else 0)==draft['base'],'主库版本已变化，请退回主审重新核对。')
+    if not edition:
+        require(request.app.state.expert_index[uid]['kind'] in ('added','candidate') and
+                not db.execute('SELECT 1 FROM problem_aliases WHERE alias=?',(uid,)).fetchone()
+                and not db.execute('SELECT 1 FROM problems WHERE problem_uid=?',(uid,)).fetchone(),
+                '编号已占用，或原题已发生变化。')
+    value = ['expert-publish',who,intent,task['snapshot'],uid,task['revision'],draft['number'],
+             draft['author'],draft['base'],draft['digest'],draft['source'],[tuple(r) for r in reviews]]
+    seal = hmac.digest(request.app.state.settings.session_secret.encode(),json.dumps(value).encode(),'sha256').hex()
+    return draft, voters, edition, seal
+
+
+def _confirmed(db, request, task, who, form):
+    draft,voters,edition,seal = publication_check(db,request,task,who,form['intent'])
+    require(form.get('confirm')=='yes','请在正式发布确认页核对最终稿、来源和两份意见。',422)
+    require(form.get('draft')==str(draft['number']) and
+            hmac.compare_digest(form.get('seal','').encode(),seal.encode()),
+            '确认内容与当前送审稿或复核意见不一致，请重新核对。')
+    return draft,voters,edition
 
 
 def _scan(request, uid, form):
     from site_app.problem_editorial_latex import render_many
     with _db(request) as db:
+        db.execute('BEGIN')
         info = _check(db, request, uid, form)
         if not info:
             return None
         user, task, _ = info
-        draft, _, _ = _ready(db,uid,task,user['forum_user_id'])
+        draft, _, _ = _confirmed(db,request,task,user['forum_user_id'],form)
+        _text(form,'reason',3000)
     fingerprint = renderer_sha256()
     try:
         checks = render_many([('title',draft['number'],draft['title']),('body',draft['number'],draft['markdown'])])
@@ -98,16 +120,13 @@ def _scan(request, uid, form):
     return draft['digest'], fingerprint
 
 
-def _publish(db, task, item, who, reason, scan, now):
-    uid = item['uid']
-    draft, voters, edition = _ready(db,uid,task,who)
+def _publish(db, request, task, form, who, reason, scan, now):
+    uid = task['uid']
+    item = request.app.state.expert_index[uid]
+    draft, voters, edition = _confirmed(db,request,task,who,form)
     require(scan==(draft['digest'],renderer_sha256()), '公式校验与当前稿不匹配。')
     title, body = draft['title'], draft['markdown']
     if not edition:
-        require(item['kind'] in ('added','candidate') and
-                not db.execute('SELECT 1 FROM problem_aliases WHERE alias=?',(uid,)).fetchone()
-                and not db.execute('SELECT 1 FROM problems WHERE problem_uid=?',(uid,)).fetchone(),
-                '编号已占用，或原题已发生变化。')
         db.execute("""INSERT INTO problems(problem_uid,title,statement,overall_status,scope_kind,classifications)
                       VALUES(?,?,?,'pending_verification','overall',?)""",(uid,title,body,json.dumps(item['msc'])))
         db.execute("INSERT INTO research_meta(uid,review_state) VALUES(?,'reviewed')",(uid,))
@@ -195,6 +214,9 @@ def write_action(db, request, uid, form, scan=None, *, peer_draft=None):
                    (uid,number,who,base,title,body,source,content_digest(title,body),int(checked),now))
         state = 'review' if checked else 'editing'
     elif action=='return':
+        if 'draft' in form and peer_draft is None:
+            require(PUBLISH in roles_of(user) and state=='ready' and form['draft']==str(number),
+                    '待发布稿已变化，请重新核对。')
         require(state in ('review','ready') and who!=owner and
                 (state=='review' or PUBLISH in roles_of(user)), '当前不能退回。')
         state = 'returned'
@@ -207,7 +229,7 @@ def write_action(db, request, uid, form, scan=None, *, peer_draft=None):
         if count==2:
             state='ready'
     elif action=='publish':
-        _publish(db, task, request.app.state.expert_index[uid], who, reason, scan, now)
+        _publish(db, request, task, form, who, reason, scan, now)
         state='released'
     db.execute('UPDATE expert_tasks SET owner=?,state=?,draft=?,revision=revision+1,updated=? WHERE uid=?',
                (owner,state,number,now,uid))

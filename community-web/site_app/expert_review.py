@@ -8,7 +8,7 @@ from fastapi import Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from site_app import expert_batch, peer_review
+from site_app import expert_batch, peer_review, publication
 from site_app.campus_audit_reading import GRADES, KINDS
 from site_app.campus_roles import MANAGER
 from site_app.contact import _form
@@ -249,6 +249,7 @@ def _peer_page(request, uid, draft, left, opinion=False, error=None, form=None):
 def install(app):
     from site_app.campus_library import Library
     app.state.campus_library = Library(app.state.expert_index)
+    publication.install(app,_context)
     @app.get(peer_review.ROOT,include_in_schema=False)
     def pending_reviews(request: Request):
         with _db(request) as db:

@@ -140,8 +140,9 @@
         <p class="rt-status"><a href="/staff/peer-review/{{ task.uid }}?draft={{ task.draft }}">对照修改前后并填写复核意见 →</a></p>
       {% endif %}
       {% if voted %}<p>你已复核此版本。</p>{% endif %}
-      {% if publisher and task.state=='ready' and not conflicted %}{{ decision('publish','批准依据') }}{% endif %}
-      {% if not assigned and publisher and (task.state=='ready' or not editor or voted) %}{{ decision('return','退回原因与修改建议') }}{% endif %}
+      {% if publisher and task.state=='ready' %}
+        <p class="rt-status"><a href="/staff/publication/{{ task.uid }}?draft={{ task.draft }}&amp;revision={{ task.revision }}">查看两份复核意见并最终审核 →</a></p>
+      {% elif not assigned and publisher and (not editor or voted) %}{{ decision('return','退回原因与修改建议') }}{% endif %}
     </section>{% endif %}
   </div>
 </div>
