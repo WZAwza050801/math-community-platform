@@ -36,7 +36,7 @@
       <a href="{{ root }}?revised=1" {% if filters.revised=='1' %}aria-current="page"{% endif %}>初审修订待核 {{ active_revisions|length }}</a>
       {% if editor %}<a href="{{ root }}?state=open">可认领</a><a href="{{ root }}?mine=1">我负责的</a>
       <a href="{{ root }}?mine=review">批量复核</a>{% endif %}
-      {% if publisher %}<a href="/staff/publication">最终审核</a>{% endif %}
+      {% if publisher %}<a href="/staff/publication">最终审核</a> <a href="/staff/releases">已发布题目</a>{% endif %}
     </nav>
     <form method="get" class="er-filter">
       <input type="search" name="q" value="{{ q }}" aria-label="搜索" placeholder="题号、题名、正文、MSC 或负责人" maxlength="120">

@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/static/campus-reviewer.css?v=1">
   {% if record is defined %}<script defer src="/static/campus-reviewer.js?v=1"></script>{% endif %}
   {% if peer or publication %}<link rel="stylesheet" href="/static/campus-peer.css?v=1">{% endif %}
+  {% if release_history %}<link rel="stylesheet" href="/static/campus-history.css?v=1">{% endif %}
   {% if publication %}<link rel="stylesheet" href="/static/campus-publication.css?v=1">{% endif %}
   {% if record is defined or selection is defined or personal is defined or peer or publication %}
     <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
@@ -20,6 +21,8 @@
 {% set private_label = '我的审校' if personal is defined else '专家审校' %}{% set private_reopen = root %}
 {% if publication %}
   {% set private_label = '发布审核' %}
+  {% if release_history %}{% set private_label = '发布历史' %}{% endif %}
+  {% if rollback %}{% set private_draft_kind = '回滚原因' %}{% set private_draft_recovery = true %}{% endif %}
   {% if task is defined %}{% set private_draft_kind = '发布意见' %}{% set private_draft_recovery = true %}{% endif %}
 {% elif peer %}
   {% set private_label = '独立复核' %}
@@ -34,6 +37,7 @@
   <nav class="er-row er-crumb" aria-label="审校导航">
     {% if editor and personal is not defined %}<a href="{{ tasks_url }}">我的审校</a>{% endif %}
     {% if editor and (not peer or task is defined) %}<a href="{{ back if peer else '/staff/peer-review' }}">待复核</a>{% endif %}
+    {% if publisher and release_history %}<a href="/staff/publication">待发布</a>{% endif %}
     {% if publisher and (not publication or task is defined) %}<a href="{{ back if publication else '/staff/publication' }}">待发布</a>{% endif %}
     {% if peer or personal is defined or publication %}<a href="/staff/question-bank">题库管理</a>
     {% elif record is defined or selection is defined %}<a href="/staff/question-bank">题库管理</a><span>/</span>

@@ -102,7 +102,7 @@
     {{ navitem('/staff/review-tasks','我的审校','check') }}
     {{ navitem('/staff/peer-review','待复核','book') }}
     {% endif %}
-    {% if 'archive_publisher' in viewer.roles %}{{ navitem('/staff/publication','待发布','check') }}{% endif %}
+    {% if 'archive_publisher' in viewer.roles %}{{ navitem('/staff/publication','待发布','check') }}{{ navitem('/staff/releases','已发布题目','book') }}{% endif %}
     {{ navitem('/staff/question-bank','题库管理','layers') }}
     {% endif %}
     {% if 'staff' in viewer.roles or 'archive_editor' in viewer.roles or 'archive_publisher' in viewer.roles %}

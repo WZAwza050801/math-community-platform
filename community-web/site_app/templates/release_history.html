@@ -1,0 +1,72 @@
+{% extends "expert_base.html" %}
+{% from "_review_comparison.html" import manuscript, snippets with context %}
+{% block title %}版本历史 · {{ uid }} · Mathesis{% endblock %}
+{% block review %}
+<header class="er-head rt-head">
+  <div><small>版本历史　/　{{ uid }}</small><h1 data-problem-math>{{ live.title }}</h1>
+  <p>当前 v{{ live.version }}　·　{{ versions|length }} 个读者可见版本</p></div>
+  <a class="rt-find" href="/problems/{{ uid }}">查看读者页面 ↗</a>
+</header>
+{% if receipt %}
+<section class="pr-receipt" role="status"><strong>已完成回滚</strong> · 恢复 v{{ receipt.target }} 的内容，生成 v{{ receipt.version }}。历史版本均已保留。</section>
+{% endif %}
+<div class="er-row pr-links pub-links">
+  <a href="{{ back }}">← 已发布题目</a>
+  {% if versions|length>1 %}<a href="#compare">选择版本对比 ↓</a>{% endif %}
+</div>
+<ol class="rh-timeline">
+{% for doc in versions.values() %}
+  <li>
+    <div class="er-row">
+      <strong>{{ doc.label }}</strong>{% if doc.version==live.version %}<span class="er-badge">当前版本</span>{% endif %}
+      <small>{{ '审核通过' if doc.reviewed else '待审试读' }}{% if doc.target %} · 从 v{{ doc.base_version }} 回滚到 v{{ doc.target }}{% endif %}</small>
+    </div>
+    <h2 data-problem-math>{{ doc.title }}</h2>
+    <small><time datetime="{{ doc.published }}">{{ local_time(doc.published) }}</time>　·　{{ '@' ~ doc.handle if doc.handle else '初始记录' }}</small>
+    <details class="rh-notes"><summary>{{ '回滚原因' if doc.target else '发布说明' }}</summary>
+      <p>{{ doc.reason }}</p>
+      {% if doc.reviewed %}<p>{{ '沿用原审核意见' if doc.target else '审核意见' }} · {{ doc.approval }}</p>{% endif %}
+    </details>
+    <div class="er-row rh-links">
+    {% if not doc.valid %}<span role="alert">内容校验失败</span>
+    {% else %}
+      <a href="{{ href(left=doc.version,right=doc.version) }}#compare">查看全文</a>
+      {% if doc.version!=live.version %}
+      <a href="{{ href(left=doc.version,right=live.version) }}#compare">与当前版对比</a>
+      {% if eligible(doc) %}<a class="rh-restore" href="{{ href(rollback=True,base=live.version,target=doc.version) }}">回滚到 {{ doc.label }} →</a>
+      {% else %}<small>{{ '同一内容，无需回滚' if doc.reviewed else '待审试读仅供对照' }}</small>{% endif %}
+      {% endif %}
+    {% endif %}
+    </div>
+  </li>
+{% endfor %}
+</ol>
+<section class="pub-section" id="compare">
+{% if versions|length>1 %}
+  <h2>版本对比</h2>
+  <form class="er-row rh-select" method="get" action="{{ root }}/{{ uid }}#compare">
+    {% for key,value in filters.items() %}{% if value %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+    {% for key,label,pick in [('left','对照版',before),('right','目标版',after)] %}
+    <label>{{ label }}
+      <select name="{{ key }}">{% for doc in versions.values() %}{% if doc.valid %}
+        <option value="{{ doc.version }}" {% if doc.version==pick.version %}selected{% endif %}>{{ doc.label }}{% if doc.version==live.version %} · 当前{% endif %}</option>
+      {% endif %}{% endfor %}</select>
+    </label>
+    {% endfor %}
+    <button>对比版本</button>
+  </form>
+{% else %}
+  <p>目前只有一个读者可见版本，暂无可对比或回滚的旧版。</p>
+{% endif %}
+{% if before.version!=after.version %}
+  {{ snippets(before.label,after.label,'题名、正文和来源相同。') }}
+  {% if live.version in (before.version,after.version) %}
+    {% set prior = before if after.version==live.version else after %}
+    {% if eligible(prior) %}
+    <p class="rh-links"><a class="rh-restore" href="{{ href(rollback=True,base=live.version,target=prior.version) }}">核对并回滚到 {{ prior.label }} →</a></p>
+    {% endif %}
+  {% endif %}
+  <div class="pr-pair">{{ manuscript(before,'对照版') }}{{ manuscript(after,'目标版') }}</div>
+{% else %}{{ manuscript(after,'版本全文') }}{% endif %}
+</section>
+{% endblock %}
