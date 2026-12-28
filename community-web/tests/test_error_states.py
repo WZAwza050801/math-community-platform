@@ -17,6 +17,7 @@ def client(tmp_path, monkeypatch):
 def test_missing_content_and_service_failure_have_distinct_safe_exits(client):
     missing = client.get('/discussions/99999?window=1')
     assert missing.status_code == 404
+    assert '<article class="wrap reading">' in missing.text
     assert '<h1>这项内容现在不可用</h1>' in missing.text
     assert 'href="/"' in missing.text and '>重试</a>' not in missing.text
     assert 'name="q" value="" autofocus' not in missing.text

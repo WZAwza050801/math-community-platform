@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}审校试读 · 开放问题 · Mathesis{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/campus-problems.css?v=1">
+<link rel="stylesheet" href="/static/audit-reading.css?v=1">
+{% endblock %}
+{% block body_class %}read-problems{% endblock %}
+{% block body %}
+<div class="op op-index aud">
+  <nav class="op-crumb" aria-label="面包屑"><a href="/">首页</a> / <a href="/problems">开放问题</a> / 审校试读</nav>
+  <header class="op-lead">
+    <span class="op-badge">内测 · 只读</span>
+    <h1>审校试读</h1>
+    <p>{{ request.app.state.audit_reading_count }} 条 AI 初审原稿，{{ admitted|length }} 条已有专家审定版。尚未入库的题目待专家审定。分级表示稿件还需核对的内容，和题目难度无关。</p>
+  </header>
+  <form method="get" action="{{ prefix }}" class="aud-search" role="search">
+    <input type="hidden" name="grade" value="{{ grade }}">
+    <input type="search" aria-label="搜索题目" name="q" maxlength="120" placeholder="题名、题号、正文或 MSC 分类" value="{{ q }}">
+    <select name="kind" aria-label="收录范围">
+      <option value="">全部来源</option>
+      {% for value,label in kinds.items() %}<option value="{{ value }}"{% if kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button type="submit">搜索</button>
+    {% if q or kind or grade %}<a href="{{ prefix }}">重置</a>{% endif %}
+  </form>
+  <nav class="op-tabs aud-grades" aria-label="按初审等级筛选">
+    {% for key, label, number, href in tabs %}
+    <a href="{{ href }}"{% if grade == key %} aria-current="page"{% endif %}>{% if key %}{{ key }} · {% endif %}{{ label }} <span>{{ number }}</span></a>
+    {% endfor %}
+  </nav>
+  <p class="aud-total">共 {{ total }} 题{% if total %} · 第 {{ page }} / {{ pages }} 页{% endif %}</p>
+  <ol class="aud-results">
+    {% for row in rows %}
+    <li data-uid="{{ row.uid }}">
+      <div class="aud-id">
+        <span>{{ row.key if row.kind == 'candidate' else row.uid }}</span>
+        <small>{{ kinds[row.kind] }} · {{ row.msc[0] }}</small>
+      </div>
+      <div class="aud-main">
+        <a href="{{ prefix }}{{ row.uid }}{{ suffix }}">{{ row.title }}</a>
+        <small>待核项　{{ row.pending | join('、') or '无未结字段，仍待专家审定' }}</small>
+      </div>
+      <div class="aud-state"><span class="op-badge aud-{{ row.grade }}">{{ row.grade }} · {{ grades[row.grade] }}</span><small>{{ '审定版已入库' if row.uid in admitted else '待专家审定' }}</small></div>
+    </li>
+    {% else %}
+    <li class="aud-empty">没有符合条件的题目。<a href="{{ prefix }}">查看全部试读稿</a></li>
+    {% endfor %}
+  </ol>
+  {% if pages > 1 %}
+  <div class="op-bottom">
+    <nav aria-label="试读稿分页">
+      {% for n, href in links %}
+      {% if not loop.first and n > links[loop.index0 - 1][0] + 1 %}<span>…</span>{% endif %}
+      <a href="{{ href }}"{% if n == page %} aria-current="page"{% elif n == page + 1 %} rel="next"{% elif n == page - 1 %} rel="prev"{% endif %}>{{ n }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

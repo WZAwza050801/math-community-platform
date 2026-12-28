@@ -1,0 +1,74 @@
+/* P50 private collections in the campus account shell. */
+body.campus-bookmarks {
+  --channel: #38a68c; --accent: #087b65; --tint: #e9f8f4; --bm-link: #1e63cc;
+  --bm-blue: #eaf3ff; --bm-purple: #f0edff; --bm-violet: #6545b4;
+}
+[data-color-scheme=dark] body.campus-bookmarks {
+  --accent: #7bdfc1; --tint: #173d37; --bm-link: #9bc5ff;
+  --bm-blue: #213450; --bm-purple: #342b58; --bm-violet: #cdbeff;
+}
+.bm header > div { min-width: 0; flex: 1; }
+.bm header .pp-button { font-weight: 600; }
+.bm .bm-return, .bm .bm-manage, .bm .bm-organize a, .bm [data-resume-paper] a { color: var(--bm-link); font-size: 14px; }
+.bm-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(238px,28.1%); gap: 16px; align-items: start; }
+.bm .bm-main { padding: 18px 22px 14px; }
+.bm-tabs { display: flex; align-items: flex-end; gap: 24px; border-bottom: 1px solid var(--line); }
+.bm-tabs a { padding: 14px 0; font-size: 14px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.bm-tabs a[aria-current] { border-color: var(--channel); color: var(--ink); font-weight: 600; }
+.bm-rows, .bm aside ul { list-style: none; margin: 0; padding: 0; }
+.bm-rows > li + li { border-top: 1px solid var(--line); }
+.bm .bm-entry { display: flex; align-items: center; gap: 14px; padding: 18px 0; color: var(--ink); }
+.bm .bm-entry:hover { text-decoration: none; }
+.bm .bm-entry:hover strong { text-decoration: underline; color: var(--bm-link); }
+.bm-entry code, .bm-msc, .bm-text > span { font-size: 13px; color: var(--muted); }
+.bm-entry code { flex: none; padding: 0; background: none; }
+.bm-text { display: grid; grid-template-columns: minmax(0,1fr); flex: 1; min-width: 0; gap: 5px; }
+.bm-text strong { font-weight: 600; line-height: 1.6; }
+.bm-badge { color: var(--accent); background: var(--tint); font-size: 12px; border-radius: 4px; padding: 2px 8px; max-width: 105px; text-align: center; }
+.bm-msc { max-width: 70px; }
+.bm-rows [data-kind=paper] .bm-badge { background: var(--bm-blue); color: var(--bm-link); }
+.bm-rows [data-kind=topic] .bm-badge { background: var(--bm-purple); color: var(--bm-violet); }
+.bm-empty { padding: 38px 0; text-align: center; }
+.bm .bm-empty a { padding-inline: 4px; }
+.bm aside h2 { margin-bottom: 4px; }
+.bm-folders a { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ink); font-size: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.bm-folders [aria-current] { font-weight: 600; }
+.bm-folders span { color: var(--muted); font-size: 13px; }
+.bm-manage, .bm [data-resume-paper] a { display: inline-block; margin-top: 16px; }
+.bm-organize { text-align: right; border-top: 1px solid var(--line); padding-top: 10px; }
+.bm #new-folder { scroll-margin-top: 72px; }
+.bm-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; font-size: 14px; }
+.bm-form :is(input,select) { max-width: 100%; }
+.bm-form input { width: 100%; }
+.bm-form select { flex: 0 1 160px; }
+.bm-actions { margin: 0 0 14px; }
+.bm summary { cursor: pointer; color: var(--bm-link); font-size: 14px; padding: 8px 0; }
+.bm [role=alert], .bm .bm-remove { color: var(--stop); }
+.bm .bm-remove { background: none; border: none; cursor: pointer; font: inherit; padding: 6px; }
+.bm .bm-remove:hover { text-decoration: underline; }
+.bm aside :is(p,li) { color: var(--muted); font-size: 14px; margin-top: 14px; }
+.bm [data-recent-list] li:nth-child(n+3),
+.bm [data-resume-paper]:not([hidden]) + div:has([data-recent-list]:empty) { display: none; }
+.bm [data-recent-list] span { display: block; font-size: 12px; }
+.bm [data-recent-clear] { font-size: 12px; margin-top: 14px; }
+@media (max-width: 820px), (min-width: 901px) and (max-width: 1080px) {
+  .bm-layout { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 620px) {
+  .bm header { padding: 18px 16px; }
+  .bm .bm-main { padding: 18px 16px; }
+  .bm .bm-entry { gap: 9px; }
+  .bm-text strong { font-size: 14px; }
+  .bm-msc { display: none; }
+  .bm-tabs { gap: 16px; }
+  .bm-badge { max-width: 88px; }
+  .bm-form select { flex: 1 1 116px; padding: 4px; }
+}
+@media (max-width: 370px) {
+  .bm h1 em { display: none; }
+  .bm-tabs { gap: 5px; justify-content: space-between; }
+  .bm-tabs a { font-size: 13px; }
+  .bm .bm-entry { flex-wrap: wrap; }
+  .bm-entry code { flex-basis: 100%; }
+  .bm-badge { padding: 2px 5px; }
+}

@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% set root = '/account/following' %}
+{% set directory = root ~ '/list' %}
+{% set private_label = '关注列表' if manage else '关注动态' %}
+{% set private_reopen = directory if manage else root %}
+{% block title %}{{ private_label }} · Mathesis{% endblock %}
+{% block head %}
+{% include "_private_session_head.html" %}
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="/static/campus-papers.css?v=1">
+<link rel="stylesheet" href="/static/campus-following.css?v=1">
+{% if not manage %}
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+{% endif %}
+{% if nextHref %}<script defer src="/static/list-more.js?v=l184-bd"></script>{% endif %}
+{% endblock %}
+{% block body_class %}campus-following{% endblock %}
+{% block body %}
+{% include "_private_session_status.html" %}
+<article class="pp fl" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}" data-private-initial-anchor="add-follow">
+  <header>
+    <div>
+      <h1 tabindex="-1">{{ private_label }} <em lang="en">{{ 'Following' if manage else 'Feed' }}</em></h1>
+      <p>{% if manage %}已关注 {{ counts.author }} 位用户、{{ counts.community }} 个专题。{% else %}查看关注用户和专题的公开讨论。{% endif %}</p>
+    </div>
+    <a class="pp-button" href="{{ root if manage else directory }}">{{ '关注动态' if manage else '关注列表' }}</a>
+  </header>
+  <div class="pp-columns">
+    <section aria-label="{{ private_label }}">
+      <nav class="fl-tabs" aria-label="{{ '关注类型' if manage else '动态范围' }}">
+        {% set tabs = [('all','全部'),('author','关注用户'),('community','关注专题')] %}
+        {% if not manage %}{% set tabs = tabs + [('saved','收藏讨论')] %}{% endif %}
+        {% for value, label in tabs %}
+        <a href="{{ private_reopen }}?scope={{ value }}{% if manage and search %}&amp;q={{ search | urlencode }}{% elif not manage and community %}&amp;community={{ community | urlencode }}{% endif %}" {% if scope == value %}aria-current="page"{% endif %}>{{ label }}{% if manage %} {{ subscriptions|length if value == 'all' else counts[value] }}{% endif %}</a>
+        {% endfor %}
+      </nav>
+      <form method="get" class="fl-filter" action="{{ private_reopen }}" aria-label="{{ '搜索关注列表' if manage else '筛选动态' }}">
+        <input type="hidden" name="scope" value="{{ scope }}">
+        {% if manage %}
+        <input type="search" name="q" value="{{ search }}" placeholder="用户名、昵称、方向或专题" aria-label="搜索关注列表" maxlength="100">
+        {% else %}
+        <select name="community" aria-label="筛选专题">
+          <option value="">全部专题</option>
+          {% for group in communities.groups %}
+          <optgroup label="{{ group.name }}">
+            {% for item in group.communities %}<option value="{{ item.slug }}" {% if community == item.slug %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select>
+        {% if scope == 'saved' %}
+        <select name="sort" aria-label="排序">
+          <option value="activity" {% if sort == 'activity' %}selected{% endif %}>最近活动</option>
+          <option value="saved" {% if sort == 'saved' %}selected{% endif %}>收藏时间</option>
+        </select>
+        {% endif %}
+        {% endif %}
+        <button class="pp-button" type="submit">{{ '查找' if manage else '筛选' }}</button>
+        {% if search or community or sort == 'saved' %}<a href="{{ private_reopen }}?scope={{ scope }}">重置</a>
+        {% elif not manage and scope != 'saved' %}<small>最近活动优先</small>{% endif %}
+      </form>
+      {% if expired %}<p class="state error">列表已更新，请<a href="{{ refreshHref }}">重新查询</a>。</p>{% endif %}
+      <ul class="fl-rows" data-list-content>
+        {% if manage %}
+        {% for item in rows %}
+        <li data-follow-kind="{{ item.kind }}">
+          <span class="fl-avatar {{ item.kind }}" aria-hidden="true">{{ item.name[:1] }}</span>
+          <div>
+            <a class="fl-title" href="{{ item.href }}">{{ item.name }}</a>
+            <div class="fl-meta">
+              {% if item.kind == 'author' %}<span>@{{ item.key }}</span>{% else %}<span class="pp-badge">专题</span>{% endif %}
+              {% if item.details %}<span>{{ item.details }}</span>{% endif %}
+              {% if item.when %}<span>{{ item.when }}关注</span>{% endif %}
+            </div>
+          </div>
+          <form action="{{ directory }}" method="post">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="kind" value="{{ item.kind }}">
+            <input type="hidden" name="key" value="{{ item.key }}">
+            <input type="hidden" name="scope" value="{{ scope }}">
+            <input type="hidden" name="q" value="{{ search }}">
+            <button type="submit" name="action" value="unfollow" class="pp-button" aria-label="取消关注{{ item.name }}">取消关注</button>
+          </form>
+        </li>
+        {% endfor %}
+        {% else %}
+        {% for item in listing['items'] %}
+        <li data-topic="{{ item.id }}">
+          <span class="fl-avatar{{ ' community' if not item.handle else '' }}" aria-hidden="true">{{ (item.author or item.communityName)[:1] }}</span>
+          <div>
+            <a class="fl-title" data-problem-math href="/discussions/{{ item.id }}?window=1">{{ item.title }}</a>
+            <div class="fl-meta">
+              {% if item.handle %}<a href="/users/{{ item.handle | urlencode }}">{{ item.author }}</a>{% elif item.author %}<span>{{ item.author }}</span>{% endif %}
+              <a href="/communities/{{ item.communitySlug | urlencode }}">{{ item.communityName }}</a>
+              {% if scope == 'saved' %}<span class="pp-badge">{{ item.groupName }}</span>{% endif %}
+              {% if item.replies is not none %}<span>{{ item.replies }} 条回复</span>{% endif %}
+            </div>
+          </div>
+          <small>{{ item.when or '时间待核对' }}{{ '收藏' if sort == 'saved' and item.when else '' }}</small>
+        </li>
+        {% endfor %}
+        {% endif %}
+      </ul>
+      {% if not expired and not (rows if manage else listing['items']) %}
+      <div class="state empty fl-empty">
+        {% if nextHref %}本页内容已不可见，可继续查看下一页。
+        {% elif manage and search %}没有匹配的关注。<a href="{{ directory }}">清除筛选</a>
+        {% elif community %}这个专题下暂无可见动态。<a href="{{ root }}?scope={{ scope }}">查看全部专题</a>
+        {% elif scope == 'saved' %}暂无可见的收藏讨论。<a href="/discussions">浏览最新讨论 →</a>
+        {% elif scope == 'author' %}{{ '还没有关注用户。' if not counts.author else '关注的用户暂无公开署名主题。' }}<a href="{{ directory }}#add-follow">按用户名关注 →</a>
+        {% elif scope == 'community' %}{{ '还没有关注专题。' if not counts.community else '关注的专题暂无公开讨论。' }}<a href="/communities">浏览专题 →</a>
+        {% elif not subscriptions %}还没有关注用户或专题。<a href="{{ directory }}#add-follow">关注用户</a> · <a href="/communities">浏览专题</a>
+        {% else %}暂无可见动态。<a href="/discussions">浏览最新讨论 →</a>{% endif %}
+      </div>
+      {% endif %}
+      {% if nextHref %}<p class="fl-more"><a href="{{ nextHref }}" data-list-more data-following-next>下一页 →</a> <span role="status" data-list-status></span></p>{% endif %}
+    </section>
+    <aside>
+      {% if manage %}
+      <section id="add-follow">
+        <h2>关注用户</h2>
+        <form method="post" action="{{ directory }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="kind" value="author">
+          <input name="key" aria-label="站内用户名" placeholder="输入站内用户名" autocomplete="off" maxlength="33" required>
+          <button class="pp-button pp-primary" name="action" value="follow" type="submit">关注</button>
+        </form>
+        <a class="fl-link" href="/communities">浏览专题并关注 →</a>
+      </section>
+      <section>
+        <h2>关注与隐私</h2>
+        <p>关注列表仅自己可见。对方公开粉丝名单时，你的昵称和用户名可能显示在其中。</p>
+        <a class="fl-link" href="/account/followers">我的粉丝公开设置 →</a>
+      </section>
+      {% else %}
+      <section>
+        <h2>我的关注</h2>
+        <nav class="fl-counts" aria-label="管理关注">
+          <a href="{{ directory }}?scope=author">关注用户 <span>{{ counts.author }}</span></a>
+          <a href="{{ directory }}?scope=community">关注专题 <span>{{ counts.community }}</span></a>
+        </nav>
+        <a class="fl-link" href="{{ directory }}#add-follow">按用户名关注 →</a>
+      </section>
+      <section>
+        <h2>关注的专题</h2>
+        {% set topics = subscriptions | selectattr('kind','equalto','community') | list %}
+        {% for item in topics[:5] %}
+        <a class="fl-shortcut" href="{{ root }}?scope=community&amp;community={{ item.key | urlencode }}"><span class="fl-avatar community" aria-hidden="true">{{ item.name[:1] }}</span>{{ item.name }}</a>
+        {% else %}<p>关注感兴趣的专题后，可在这里查看讨论。</p>{% endfor %}
+        <a class="fl-link" href="/communities">浏览全部专题 →</a>
+      </section>
+      {% if scope == 'saved' %}<section><h2>收藏讨论</h2><p>这里显示收藏中的公开讨论，查看题目和论文请前往我的收藏。</p><a class="fl-link" href="/account/bookmarks">我的收藏 →</a></section>{% endif %}
+      {% endif %}
+    </aside>
+  </div>
+</article>
+{% endblock %}

@@ -91,6 +91,7 @@ function fixture(source = '正文', withPreview = false, leaves = false, withDra
     emit(type, options = {}) { const event = new FakeEvent(type, options); this.dispatchEvent(event); return event; }
     setAttribute(name, value) { this._attributes[name] = String(value); }
     getAttribute(name) { return this._attributes[name] ?? null; }
+    hasAttribute(name) { return Object.hasOwn(this._attributes, name); }
     removeAttribute(name) { delete this._attributes[name]; }
     hasAttributes() { return Object.keys(this._attributes).length > 0; }
     get textContent() { return this.childNodes.map(node => node.textContent).join(''); }

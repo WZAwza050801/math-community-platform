@@ -1,0 +1,77 @@
+{% extends "expert_base.html" %}
+{% block title %}{{ '复核意见' if opinion else '修订对照' }} · {{ task.uid }} · Mathesis{% endblock %}
+{% from "_review_comparison.html" import manuscript, snippets with context %}
+{% block review %}
+{% if unavailable %}
+<section class="er-card pr-unavailable" role="alert">
+  <h1>这份稿件当前不能复核</h1>
+  <p>{{ error.message if error else '任务或版本已变化，或你是主审、已复核过本稿。请返回列表查看可处理的题目。' }}</p>
+  {% if submitted.reason %}<label>本次意见未提交，请先复制保留。<textarea readonly rows="5">{{ submitted.reason }}</textarea></label>{% endif %}
+  <a href="{{ back }}">返回待复核列表 →</a>
+</section>
+{% else %}
+<header class="er-head rt-head">
+  <div><small>{{ '复核意见' if opinion else '修订对照' }}　/　{{ task.uid }}　{{ item.msc|join(' · ') }}</small>
+    <h1 data-problem-math>{{ draft.title }}</h1>
+    <p>主审 @{{ owner or '已关闭账号' }}　·　修订 {{ draft.number }}　·　{{ local_time(draft.created) }} 送审</p>
+  </div>
+  <span class="er-badge">{{ votes }} / 2 人通过</span>
+</header>
+{% if error %}<p class="er-card er-alert" role="alert">未提交 · {{ error.message }}</p>{% endif %}
+{% if stale %}<p class="er-card er-alert" role="alert">主库已更新。本稿只能退回，请主审对照新版本后重新送审。</p>{% endif %}
+<section class="pr-brief">
+  <p><b>修订说明</b>{{ reason or '未附说明' }}</p>
+  {% if returned %}<p><b>上次退回</b>{{ returned }}</p>{% endif %}
+  <p><b>本次来源</b>{{ draft.source }}</p>
+</section>
+{% if opinion %}
+<div class="pr-links er-row"><a href="{{ compare_url }}">← 返回修订对照</a>
+  <a href="{{ compare_url }}" target="_blank" rel="noopener">另开对照页 ↗</a></div>
+<details class="pr-disclosure"><summary>核对修改内容 · {{ before.label }} → {{ draft.label }}</summary>
+  {{ snippets() }}
+</details>
+<details class="pr-disclosure"><summary>阅读完整送审稿</summary>{{ manuscript(draft,'送审稿') }}</details>
+<form class="pr-opinion er-card" method="post" action="{{ opinion_url }}" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="intent" value="{{ intent }}">
+  <input type="hidden" name="revision" value="{{ task.revision }}">
+  <input type="hidden" name="draft" value="{{ draft.number }}">
+  <fieldset>
+    <legend>复核结论</legend>
+    {% if not stale %}<label><input type="radio" name="action" value="agree" required {% if submitted.action=='agree' %}checked{% endif %}> 复核通过</label>{% endif %}
+    <label><input type="radio" name="action" value="return" required {% if submitted.action=='return' %}checked{% endif %}> 退回修订</label>
+  </fieldset>
+  <label for="pr-reason">复核意见与依据</label>
+  <textarea id="pr-reason" name="reason" rows="6" maxlength="3000" required aria-describedby="pr-help"
+    data-private-draft-field placeholder="写明核对过的条件、公式和出处。退回时请指出位置和修改建议。">{{ submitted.reason|default('') }}</textarea>
+  <p id="pr-help">最多 3,000 字。意见将写入审校记录，主审可见。同一版本须累计两人独立通过，再由发布员批准入库。</p>
+  <label class="er-check"><input type="checkbox" name="confirm" value="yes" required {% if submitted.confirm=='yes' %}checked{% endif %}>我已核对修订 {{ draft.number }} 的题目、改动和来源</label>
+  <div class="er-row pr-links"><a href="{{ back }}">返回列表</a><button type="submit">提交复核意见</button></div>
+</form>
+{% else %}
+<form class="er-row pr-base" method="get">
+  <input type="hidden" name="draft" value="{{ draft.number }}">
+  {% for k,v in filters.items() if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <label for="pr-left">修改前</label>
+  <select id="pr-left" name="left">
+    {% for n,v in choices.items() %}<option value="{{ n }}" {% if n==left %}selected{% endif %}>{{ '上次送审 · 修订 ' ~ n if n==previous and previous else v.label }}</option>{% endfor %}
+  </select>
+  <button class="er-secondary">切换基准</button>
+  <a class="pr-action" href="{{ opinion_url }}">填写复核意见 →</a>
+</form>
+<nav class="rt-jump" aria-label="对照目录">
+  <a href="#changes">改动明细 · {{ differences|length }} 个字段</a><a href="#manuscripts">全文对照</a>
+  <a href="/staff/expert-review/{{ task.uid }}#events" target="_blank" rel="noopener">审校记录 ↗</a>
+</nav>
+<section id="changes" aria-label="改动明细">
+  <div class="er-row pr-labels"><span>修改前　{{ before.label }}</span><span>送审稿　修订 {{ draft.number }}</span></div>
+  {{ snippets() }}
+</section>
+<section id="manuscripts" aria-label="全文对照">
+  <div class="er-row pr-links"><h2>全文对照</h2><a href="{{ opinion_url }}">填写复核意见 →</a></div>
+  <div class="pr-pair">{{ manuscript(before,'修改前') }}{{ manuscript(draft,'送审稿') }}</div>
+</section>
+<div class="er-row pr-links"><a href="{{ back }}">返回待复核列表</a><a class="pr-action" href="{{ opinion_url }}">填写复核意见 →</a></div>
+{% endif %}
+{% endif %}
+{% endblock %}

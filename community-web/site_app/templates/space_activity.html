@@ -1,0 +1,90 @@
+{% extends "campus_inbox.html" %}
+{% set url = '/account/spaces/' ~ room.id %}
+{% set activity = url ~ '/activity' %}
+{% set private_label = '发布记录' if composing else '讨论与进展' %}
+{% set english = 'Compose' if composing else 'Activity' %}
+{% set private_reopen = url ~ '/compose' if composing else activity %}
+{% set filters = [('all','全部'),('discuss','证明讨论'),('progress','研究进展'),('paper','论文'),('note','笔记')] %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/campus-spaces.css?v=sync1">
+<link rel="stylesheet" href="/static/space-notebook.css?v=1">
+<link rel="stylesheet" href="/static/space-activity.css?v=1">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+<script defer src="/static/math-render.js"></script>
+<script defer src="/static/campus-spaces.js?v=activity1"></script>
+{% endblock %}
+{% block description %}<a href="{{ url }}">{{ room.title }}</a>　/　仅空间成员可见{% endblock %}
+{% block action %}<a class="ac-btn solid" href="{{ url }}/compose{% if kind in ('progress', 'paper') and (kind != 'paper' or papers) %}?kind={{ kind }}{% endif %}">发布记录</a>{% endblock %}
+
+{% block inbox %}
+<div class="sa sn" data-room="{{ url }}" data-activity data-latest="{{ latest }}" data-total="{{ totals.all }}">
+  <small role="status" data-sync-status></small>
+  <div class="rs-grid" id="activity">
+    <section class="ib-box sa-list" aria-label="空间时间线">
+      <nav class="ib-tabs" aria-label="记录类型筛选">
+        {% for key,name in filters %}
+        <a href="{{ activity }}?kind={{ key }}" {% if kind == key and not entry %}aria-current="page"{% endif %}>{{ name }}</a>
+        {% endfor %}
+      </nav>
+      {% if entry or before %}<a class="sa-latest" href="{{ activity }}?kind={{ kind }}">← 返回最新记录</a>{% endif %}
+      <ol class="rs-timeline">
+        {% for e in events %}
+        <li id="entry-{{ e.id }}" data-event="{{ e.kind }}" data-event-id="{{ e.id }}">
+          <div class="rs-between">
+            <h2>{{ e.author_name }}</h2>
+            <span class="rs-tag">{{ kinds[e.kind] }}</span>
+          </div>
+          <small><time datetime="{{ e.created }}">{{ local_time(e.created) }}</time></small>
+          {% if e.paper %}
+            {% if e.paper in papers %}<a class="rs-paper" href="/papers/{{ e.paper|urlencode }}">{{ papers[e.paper] }} ↗</a>
+            {% else %}<p>这篇论文已不可用。</p>{% endif %}
+          {% endif %}
+          <div class="sc-prose rs-note">{{ e.rendered|safe }}</div>
+          <div class="rs-line sa-links">
+            {% if e.share and not e.paper %}<a data-shared-link href="{{ e.share }}">打开分享内容 ↗</a>{% endif %}
+            {% if e.kind == 'note' %}<a href="{{ url }}/history">查看版本记录 →</a>{% endif %}
+            {% if e.can_reply %}<a href="{{ url }}/compose?reply={{ e.id }}">@ 回复</a>{% endif %}
+            {% if not entry %}<a href="{{ activity }}?entry={{ e.id }}">单条记录 ↗</a>{% endif %}
+          </div>
+        </li>
+        {% else %}
+        <li class="ib-empty">暂无{{ kinds.get(kind,'') }}记录。
+          {% if kind == 'note' %}<a href="{{ url }}/note/edit">编辑共享笔记 →</a>
+          {% elif kind != 'all' %}<a href="{{ activity }}">查看全部记录 →</a>
+          {% else %}<a href="{{ url }}/compose">发布第一条记录 →</a>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      {% if older %}<a class="ib-more" href="{{ activity }}?kind={{ kind }}&amp;before={{ older }}">查看更早记录 →</a>{% endif %}
+    </section>
+    <aside>
+      <section class="ib-box rs-source">
+        <h2>关联问题</h2>
+        <div class="rs-line"><span class="rs-tag blue">{{ room.uid.removeprefix('op-2026-') }}</span>
+          <span class="rs-tag">{{ '已核对' if edition.review == 'reviewed' else '待核对' }}</span>
+        </div>
+        <strong data-problem-math>{{ edition.title }}</strong>
+        <a class="ib-more" href="/problems/{{ room.uid|urlencode }}">进入题目档案 →</a>
+      </section>
+      <section class="ib-box">
+        <div class="rs-between"><h2>空间记录</h2><small>共 {{ totals.all }} 条</small></div>
+        <nav class="sa-counts" aria-label="各类记录数量">
+          {% for key,name in filters[1:] %}
+          <a class="rs-between" href="{{ activity }}?kind={{ key }}"><span>{{ kinds[key] }}</span><strong>{{ totals.get(key, 0) }}</strong></a>
+          {% endfor %}
+        </nav>
+      </section>
+      <section class="ib-box">
+        <h2>继续协作</h2>
+        <div class="sa-shortcuts">
+          <a href="{{ url }}/note">共享笔记 →</a><a href="{{ url }}/tasks">任务分配 →</a>
+          <a href="{{ url }}/proof">证明步骤 →</a><a href="{{ url }}/board">数学白板 →</a>
+          <a href="{{ url }}">返回空间 →</a>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+{% endblock %}

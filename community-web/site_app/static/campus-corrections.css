@@ -1,0 +1,34 @@
+/* Inline reports share the reading page palette. The private queue uses the feedback controls. */
+#content .pc-report {
+  background:var(--panel,#fff); border:1px solid var(--line,#dbd9d3);
+  border-radius:10px; margin:16px 0; overflow-wrap:anywhere;
+}
+#content .pc-report summary { cursor:pointer; padding:14px 18px; font-weight:700; color:var(--accent,#38499e) }
+#content .pc-report summary span { margin-left:8px; font-weight:400; font-size:13px; color:var(--muted,#586178) }
+#content .pc-report[open] summary { border-bottom:1px solid var(--line,#dbd9d3) }
+#content .pc-report .pc-fields { margin:0 auto; padding:4px 18px 20px; max-width:720px }
+#content .pc-fields label { display:block; margin-bottom:16px; font-size:15px; font-weight:600 }
+#content .pc-fields :is(input:not([type=hidden]),textarea) {
+  display:block; width:100%; box-sizing:border-box; margin-top:6px; min-height:44px; padding:10px 12px;
+  border:1px solid var(--field,#c4c5cc); border-radius:6px; background:var(--page,#faf9f7);
+  color:inherit; line-height:1.65; font-family:inherit; font-size:16px; font-weight:400; resize:vertical;
+}
+#content .pc-fields p { font-size:13px; color:var(--muted,#586178); margin:12px 0 16px }
+#content .pc-fields button { background:var(--ink,#141825); color:var(--panel,#fff); padding:12px 20px; cursor:pointer; border:0; border-radius:6px; font:inherit; font-weight:600 }
+#content .pc-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px }
+#content .pc-bar a { font-size:14px; text-underline-offset:4px }
+#content .pc { overflow-wrap:anywhere }
+#content .pc .fb-state:is([data-state=received],[data-state=awaiting_release]) { color:#84410a; background:#ffedd5 }
+#content .pc .fb-state:is([data-state=accepted],[data-state=fixed]) { color:#105c47; background:#d5f8ea }
+#content .pc .fb-state[data-state=reviewing] { color:#234099; background:#e0e7ff }
+#content .pc-desk form.stack, #content .pc-desk details {
+  display:block; margin:18px 0; border:1px solid var(--line,#dbd9d3); background:var(--panel,#fff);
+  border-radius:10px; padding:clamp(14px,2.4vw,24px)
+}
+#content .pc-desk summary { cursor:pointer; font-weight:600 }
+#content .pc-desk pre { max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere; font:14px/1.75 ui-monospace,monospace; padding:12px; background:var(--soft,#f3f3f6); color:inherit }
+#content .pc-desk ul { padding-left:20px }
+#content .pc-desk form.stack textarea { min-height:84px }
+#content .pc-desk form.stack textarea[name=markdown] { min-height:260px }
+#content .pc-desk form.stack button { font-weight:600 }
+#content .pc-desk form.stack button:hover { border-color:var(--accent,#38499e) }

@@ -14,20 +14,48 @@ def enabled(request) -> bool:
                 and getattr(state, 'research_access_mode', None) == 'campus')
 
 
-def may_read_candidates(conn, request) -> bool:
+def may_review_candidates(conn, request) -> bool:
     if not enabled(request):
         return True
     if not getattr(request.app.state, 'research_role_guard', True):
         return False
     from site_app.writes import _optional_user
     user = _optional_user(conn, request)
-    if user is None or user['closed'] or not user['email_verified'] or not user['campus_eligible']:
+    release_mode = getattr(request.app.state, 'trial_release_selection', None)
+    if user is None or user['closed'] or not user['email_verified'] or (not release_mode and not user['campus_eligible']):
         return False
     try:
         roles = json.loads(user['roles'])
     except (ValueError, TypeError):
         return False
     return isinstance(roles, list) and 'archive_editor' in roles
+
+
+def may_read_candidates(conn, request) -> bool:
+    if not enabled(request):
+        return True
+    if not getattr(request.app.state, 'research_role_guard', True):
+        return False
+    if getattr(request.app.state, 'campus_trial_members', False):
+        from site_app.writes import _optional_user
+        user = _optional_user(conn, request)
+        if (not user or user['closed'] or not user['email_verified']
+                or (not request.app.state.settings.allow_any_email and not user['campus_eligible'])):
+            return False
+        selected = request.app.state.campus_trial_uids
+        if getattr(request.app.state, 'trial_release_selection', None):
+            released = frozenset(row[0] for row in conn.execute('SELECT uid FROM trial_releases'))
+            if released != selected:
+                from site_app.expert_store import extensions
+                state = request.app.state
+                if not getattr(state, 'expert_index', None):
+                    return False
+                selected = selected | extensions(conn, selected, state.expert_index, state.expert_snapshot)
+                if released != selected:
+                    return False
+        return (frozenset(row[0] for row in conn.execute('SELECT problem_uid FROM problems')) == selected
+                and frozenset(row[0] for row in conn.execute('SELECT uid FROM research_meta')) == selected)
+    return may_review_candidates(conn, request)
 
 
 def check_news_access(conn, request, payload=None, *, news_id=None) -> None:

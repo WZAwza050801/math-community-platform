@@ -1,0 +1,181 @@
+/* P32 楼层更正审核：仅作用于本页，复用全站阅读与表单语义。 */
+body.read-page #content .staff-corrections-page {
+  width: min(100%, 72rem);
+  padding-top: 1.5rem;
+}
+.staff-corrections-page .staff-corrections-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  align-items: center;
+}
+.staff-corrections-page .staff-corrections-header {
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid var(--rd-line, #e5e3de);
+  border-radius: .5rem;
+  background: var(--rd-surface, #fff);
+}
+.staff-corrections-page .staff-corrections-header h1 {
+  margin: 0 0 .65rem;
+  font-size: clamp(1.75rem, 4vw, 2.35rem);
+}
+.staff-corrections-page .staff-corrections-header p {
+  margin: 0;
+  color: var(--rd-muted, #5b6172);
+}
+.staff-corrections-page .staff-corrections-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem 1.1rem;
+  margin: .9rem 0 1.25rem;
+  font-size: .875rem;
+}
+.staff-corrections-page .staff-corrections-queue-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 1.25rem 0 .65rem;
+}
+.staff-corrections-page .staff-corrections-queue-heading h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.staff-corrections-page .staff-correction-count {
+  margin: 0;
+  padding: .2rem .65rem;
+  border: 1px solid var(--rd-line, #e5e3de);
+  border-radius: 999px;
+  background: var(--rd-surface, #fff);
+  color: var(--rd-muted, #5b6172);
+  font-size: .875rem;
+}
+.staff-corrections-page .staff-correction-count strong {
+  color: var(--rd-ink, #111420);
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+.staff-corrections-page > section {
+  min-width: 0;
+  margin: 0 0 .9rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--rd-line, #e5e3de);
+  border-radius: .5rem;
+  background: var(--rd-surface, #fff);
+}
+.staff-corrections-page > section > h2 {
+  margin: 0 0 .35rem;
+  color: var(--rd-ink, #111420);
+  font-size: 1.2rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.staff-corrections-page .staff-correction-meta {
+  margin: 0;
+  color: var(--rd-muted, #5b6172);
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.staff-corrections-page .staff-correction-original {
+  margin: .65rem 0 0;
+}
+.staff-corrections-page .staff-correction-body-heading {
+  margin: 1rem 0 .45rem;
+  color: var(--rd-ink-soft, #3e4456);
+  font-size: .95rem;
+}
+.staff-corrections-page .staff-correction-body {
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: 1rem;
+  border: 1px solid var(--rd-line, #e5e3de);
+  border-radius: .35rem;
+  background: var(--rd-fill, #f4f3ef);
+  overflow-wrap: anywhere;
+}
+.staff-corrections-page .staff-correction-review {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rd-line, #e5e3de);
+}
+.staff-corrections-page .staff-correction-reason {
+  display: grid;
+  gap: .4rem;
+}
+.staff-corrections-page .staff-correction-reason > span {
+  color: var(--rd-ink-soft, #3e4456);
+  font-weight: 600;
+}
+.read-page #content .staff-corrections-page form .staff-correction-reason textarea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-height: 7rem;
+  resize: vertical;
+  padding: .65rem .75rem;
+  border: 1px solid var(--rd-line-strong, #cbc8c0);
+  border-radius: .25rem;
+  background: var(--rd-surface, #fff);
+  color: var(--rd-ink, #111420);
+  font: inherit;
+  line-height: 1.6;
+}
+.staff-corrections-page .staff-correction-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+.read-page #content .staff-corrections-page form .staff-correction-actions button {
+  min-width: 7rem;
+  margin: 0;
+}
+.read-page #content .staff-corrections-page form .staff-correction-actions .staff-correction-return {
+  border: 1px solid var(--rd-danger, #a13e2e);
+  background: transparent;
+  color: var(--rd-danger, #a13e2e);
+}
+.staff-corrections-page .staff-correction-empty {
+  margin: 0;
+  padding: 2rem 1rem;
+  border: 1px dashed var(--rd-line-strong, #cbc8c0);
+  border-radius: .5rem;
+  text-align: center;
+}
+html[data-color-scheme="dark"] .staff-corrections-page {
+  --rd-surface: #1c2b36;
+  --rd-ink: #e5eef3;
+  --rd-ink-soft: #d6e1e7;
+  --rd-muted: #b7c7d1;
+  --rd-line: #445d6a;
+  --rd-line-strong: #68808d;
+  --rd-fill: #14232d;
+  --rd-danger: #ffb6aa;
+}
+@media (max-width: 600px) {
+  body.read-page #content .staff-corrections-page {
+    padding: .85rem .75rem 2.5rem;
+  }
+  .staff-corrections-page .staff-corrections-header,
+  .staff-corrections-page > section {
+    padding: 1rem;
+  }
+  .staff-corrections-page .staff-corrections-tools {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: .45rem;
+  }
+  .staff-corrections-page .staff-corrections-queue-heading {
+    align-items: flex-start;
+  }
+  .staff-corrections-page .staff-correction-body {
+    padding: .75rem;
+  }
+  .staff-corrections-page .staff-correction-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .read-page #content .staff-corrections-page form .staff-correction-actions button {
+    width: 100%;
+  }
+}

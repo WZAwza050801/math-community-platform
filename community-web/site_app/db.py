@@ -197,6 +197,27 @@ CREATE TABLE IF NOT EXISTS problems (
   classifications TEXT NOT NULL
 );
 
+-- 题库批次会重建 problems；个人工作区保留逻辑 UID，并在读取时重核发布权限。
+CREATE TABLE IF NOT EXISTS problem_favorites (
+  user_id TEXT NOT NULL,
+  problem_uid TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, problem_uid)
+);
+
+CREATE TABLE IF NOT EXISTS problem_notes (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  problem_uid TEXT NOT NULL,
+  source_version INTEGER NOT NULL CHECK (source_version > 0),
+  body TEXT NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS problem_notes_owner_uid
+  ON problem_notes (user_id, problem_uid, id);
+
 CREATE TABLE IF NOT EXISTS problem_aliases (
   alias TEXT PRIMARY KEY,
   problem_uid TEXT NOT NULL
@@ -515,6 +536,7 @@ def init_db(path: Path) -> None:
     from site_app.followers import FOLLOWERS_SCHEMA
     from site_app.social_schema import SOCIAL_SCHEMA
     from site_app.taxonomy import TAXONOMY_SCHEMA
+    from site_app.contact import CONTACT_SCHEMA
 
     with connect(path) as conn:
         conn.executescript(SCHEMA)
@@ -522,6 +544,17 @@ def init_db(path: Path) -> None:
         conn.executescript(SOCIAL_SCHEMA)
         conn.executescript(FOLLOWERS_SCHEMA)
         conn.executescript(TAXONOMY_SCHEMA)
+        conn.executescript(CONTACT_SCHEMA)
+        from site_app.campus_friends import SCHEMA as friend_schema
+        from site_app.campus_live import SCHEMA as live_schema
+        from site_app.campus_spaces import SCHEMA as room_schema
+        from site_app.campus_sharing import SCHEMA as sharing_schema
+        from site_app.space_realtime import SCHEMA as realtime_schema
+        from site_app.space_files import SCHEMA as files_schema
+        from site_app.space_schedule import SCHEMA as schedule_schema
+        from site_app.space_minutes import SCHEMA as minutes_schema
+        conn.executescript(friend_schema + live_schema + room_schema + sharing_schema + realtime_schema
+                           + files_schema + schedule_schema + minutes_schema)
         _upgrade_attachment_tables(conn)
         if not conn.in_transaction:
             conn.execute('BEGIN IMMEDIATE')
@@ -1106,10 +1139,18 @@ def reindex_topic(conn: sqlite3.Connection, topic_id: int) -> None:
 
 
 def reindex(conn: sqlite3.Connection) -> None:
+    from site_app.trial_editions import current, installed, reindex_edition
+
+    trial = installed(conn)
     conn.execute("DELETE FROM search_doc")
     conn.execute("DELETE FROM search_fts")
     docs: list[tuple] = []
     for row in conn.execute("SELECT problem_uid, title, statement, assumptions FROM problems"):
+        if trial:
+            edition = current(conn, row['problem_uid'])
+            if edition:
+                reindex_edition(conn, row['problem_uid'], edition['title'], edition['markdown'], update_fts=False)
+            continue
         alias_rows = conn.execute(
             "SELECT alias FROM problem_aliases WHERE problem_uid = ?",
             (row["problem_uid"],),
@@ -1144,6 +1185,8 @@ def reindex(conn: sqlite3.Connection) -> None:
         ).fetchone()
         body = visible_post_source(conn, opening["source_markdown"], False, row['id'], 1) if opening else ""
         docs.append(("discussion", str(row["id"]), row["title"], body, row["published_at"] or ""))
+    if trial:
+        conn.execute('INSERT INTO search_fts(doc_key,title,body) SELECT doc_key,normalized_title,body FROM search_doc')
     for kind, entity_id, title, body, published in docs:
         key = f"{kind}:{entity_id}"
         conn.execute(

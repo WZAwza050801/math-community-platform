@@ -1,0 +1,34 @@
+{% extends "base.html" if contactMember else "_contact_guest.html" %}
+{% block title %}提交反馈 · Mathesis{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}<link rel="stylesheet" href="/static/campus-feedback.css?v=1">{% endblock %}
+{% block body %}
+{% if contactMember %}
+  {% set private_label = '提交反馈' %}{% set private_reopen = '/contact' %}
+  {% include "_private_session_status.html" %}
+{% endif %}
+<article class="fb fb-compose" {% if contactMember %}data-private-owner="{{ viewer.handle }}" data-private-label="提交反馈"{% endif %}>
+  <nav aria-label="面包屑"><a href="/">首页</a> / 联系站务</nav>
+  <div class="fb-title"><h1>提交反馈</h1>{% if contactMember %}<a href="/account/contact">我的反馈 →</a>{% endif %}</div>
+  <p class="fb-muted">{% if contactMember %}站务回复后，你会收到站内通知。{% else %}无法登录也可以提交。留下邮箱后，站务可通过邮件回复。{% endif %}反馈不会公开。</p>
+  <form class="fb-card" method="post" action="/contact">
+    <input type="hidden" name="contactCsrf" value="{{ contactCsrf }}">
+    <input type="hidden" name="intent" value="{{ intent }}">
+    <label>反馈类型
+      <select name="category" required>
+        <option value="" disabled {% if selected not in categories %}selected{% endif %}>选择问题或建议的类型</option>
+        {% for key,label in categories.items() %}<option value="{{ key }}" {% if selected==key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>问题或建议
+      <textarea name="body" maxlength="4000" rows="7" required placeholder="你在哪个页面遇到问题？当时做了什么？也欢迎写下希望改进的地方。">{% if problem %}题号 {{ problem }}
+{% endif %}</textarea>
+    </label>
+    <p class="fb-muted">最多 4,000 字。请勿填写密码、验证码或他人隐私。</p>
+    {% if not contactMember %}
+      <label>联系邮箱（选填）<input name="email" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
+      <p class="fb-muted">不留邮箱也能提交，但无法接收回复。登录后提交可在站内查看进度。</p>
+    {% endif %}
+    <button type="submit" class="fb-primary">提交反馈</button>
+  </form>
+</article>
+{% endblock %}

@@ -9,17 +9,17 @@
   {% if ok %}
   <p class="state" role="status">密码已重置，所有设备上的登录已失效。请使用新密码重新登录。</p>
   {% elif not unavailable %}
-  <p>使用已验证的校园邮箱申请恢复代码，再在本页手动输入。代码 15 分钟内有效，重发间隔至少一分钟；重发后旧代码失效。</p>
+  <p>使用已验证的{{ '邮箱' if allowAnyEmail else '校园邮箱' }}申请恢复代码，再在本页手动输入。代码 15 分钟内有效，重发间隔至少一分钟；重发后旧代码失效。</p>
   <form class="stack" method="post" action="/recovery" data-auth-form data-pending="正在申请…">
     <input type="hidden" name="action" value="request">
-    <label>校园邮箱 <input name="email" type="email" maxlength="254" autocomplete="username" value="{{ email | default('') }}" required></label>
+    <label>{{ '邮箱' if allowAnyEmail else '校园邮箱' }} <input name="email" type="email" maxlength="254" autocomplete="username" value="{{ email | default('') }}" required></label>
     <button type="submit">申请恢复代码</button>
     <span role="status" aria-live="polite" data-auth-status></span>
   </form>
   <h2>已有恢复代码</h2>
   <form class="stack" method="post" action="/recovery" data-auth-form data-pending="正在重置…">
     <input type="hidden" name="action" value="reset">
-    <label>校园邮箱 <input name="email" type="email" maxlength="254" autocomplete="username" value="{{ email | default('') }}" required></label>
+    <label>{{ '邮箱' if allowAnyEmail else '校园邮箱' }} <input name="email" type="email" maxlength="254" autocomplete="username" value="{{ email | default('') }}" required></label>
     <label>恢复代码 <input name="token" minlength="10" maxlength="10" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required></label>
     <label>新密码 <input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
     <label>再次输入新密码 <input name="passwordConfirmation" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}用户与权限 · Mathesis{% endblock %}
+{% block head %}
+{% include "_private_session_head.html" %}
+<link rel="stylesheet" href="/static/campus-feedback.css?v=1">
+<link rel="stylesheet" href="/static/campus-users.css?v=1">
+{% endblock %}
+{% macro badges(user) %}
+<span class="ur-tags">
+  {% for key,label in labels.items() if key!='member' and key in user.roles %}
+    <span class="fb-tag" data-role="{{ key }}">{{ label }}</span>
+  {% else %}
+    <span class="fb-muted">{{ '其他角色' if user.roles|length > (1 if 'member' in user.roles else 0) else '普通成员' }}</span>
+  {% endfor %}
+</span>
+{% endmacro %}
+{% block body %}
+{% set private_label = '用户与权限' %}{% set private_reopen = '/staff/users' %}
+{% include "_private_session_status.html" %}
+<article class="fb ur" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}"
+         data-private-session-check="/api/v1/trial-staff-access?role=role_admin">
+  <nav aria-label="面包屑">{% if 'staff' in viewer.roles %}<a href="/staff/workbench">站务工作台</a> / {% endif %}
+    {% if target %}<a href="/staff/users">用户与权限</a> / 账号详情{% else %}用户与权限{% endif %}
+  </nav>
+  {% if not target %}
+  <div class="fb-title"><h1>用户与权限</h1><a href="/staff/audit">查看操作审计 →</a></div>
+  <p class="fb-muted">按用户名或昵称查找成员。请核对唯一的 @用户名，避免给同名成员分错权限。</p>
+  <form class="fb-filter" method="get" action="/staff/users">
+    <input type="search" aria-label="用户名或昵称" placeholder="搜索用户名或昵称" name="q" maxlength="80" value="{{ q }}">
+    <select name="role" aria-label="筛选角色">
+      <option value="">全部角色</option>
+      {% for key in managed %}<option value="{{ key }}" {% if role==key %}selected{% endif %}>{{ labels[key] }}</option>{% endfor %}
+      <option value="{{ manager }}" {% if role==manager %}selected{% endif %}>权限管理员</option>
+    </select>
+    <select name="state" aria-label="筛选验证状态">
+      {% for key,label in states.items() %}<option value="{{ key }}" {% if state==key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button type="submit">筛选</button>
+  </form>
+  <div class="fb-title fb-muted"><span>共 {{ total }} 个账号</span><a href="/staff/users">清除筛选</a></div>
+  <ul class="fb-list" aria-label="用户列表">
+    {% for row in rows %}
+    <li><a class="fb-row" href="{{ row.url }}">
+      <div class="ur-user">
+        <span class="ur-avatar" aria-hidden="true">{{ row.nickname[:1] or row.handle[:1] }}</span>
+        <span class="ur-name"><strong>{{ row.nickname }}</strong>{% if row.forum_user_id==me %}（你）{% endif %}
+          <span class="fb-muted">@{{ row.handle }} · {{ '已验证' if row.email_verified else '未验证' }}</span>
+        </span>
+        {{ badges(row) }}
+        <span class="ur-go" aria-hidden="true">→</span>
+      </div>
+    </a></li>
+    {% else %}<li class="fb-empty">未找到符合条件的账号。</li>{% endfor %}
+  </ul>
+  {% if pages>1 %}<nav class="fb-title" aria-label="用户分页">
+    {% if previous %}<a href="{{ previous }}">← 上一页</a>{% endif %}
+    <span>第 {{ page }} 页 / 共 {{ pages }} 页</span>
+    {% if more %}<a href="{{ more }}">下一页 →</a>{% endif %}
+  </nav>{% endif %}
+  {% else %}
+  <div class="fb-title"><h1>{{ target.nickname }}</h1>{{ badges(target) }}</div>
+  <a href="/staff/audit?actor=id%3A{{ target.forum_user_id|urlencode }}">查看该账号的操作记录 →</a>
+  <p class="fb-muted">@{{ target.handle }} · {{ '邮箱已验证' if target.email_verified else '邮箱未验证' }}</p>
+  {% if success %}<p class="fb-result" role="status">权限已更新。该成员的旧会话已失效，请提醒对方重新登录。</p>{% endif %}
+  {% if target.forum_user_id==me or manager in target.roles %}
+    <p class="fb-card">此账号受保护。后台不能修改本人或其他权限管理员的角色。</p>
+  {% elif not target.email_verified %}
+    <p class="fb-card">请等待该成员验证邮箱后再分配权限。</p>
+  {% else %}
+  <form class="fb-card ur-permissions" method="post" action="{{ target.url }}/roles">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="handle" value="{{ target.handle }}">
+    <input type="hidden" name="revision" value="{{ revision }}">
+    <h2>分配角色</h2>
+    <p class="fb-muted">勾选授予，取消勾选收回。可以同时选择多个角色，其他权限保持不变。</p>
+    <fieldset>
+      <legend>可分配的角色</legend>
+      {% for key,label in managed.items() %}
+      <label class="ur-choice">
+        <input type="checkbox" name="{{ key }}" value="1" {% if key in target.roles %}checked{% endif %}>
+        <span><strong>{{ label }}</strong><span class="fb-muted">{{ descriptions[key] }}</span></span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    <p class="fb-muted">角色不包含授权能力。专家审校仍要求主审、两名复核人和发布员分别使用不同账号。</p>
+    <label>变更原因<textarea rows="2" maxlength="300" name="reason" required placeholder="写明职责或交接安排，请勿填写密码等隐私信息。"></textarea></label>
+    <label>你的管理员密码<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label>
+    <label class="ur-confirm"><input type="checkbox" name="confirm" value="yes" required>
+      <span>我已核对 @{{ target.handle }} 和所选角色。保存后该用户需要重新登录。</span>
+    </label>
+    <div class="fb-title"><button class="fb-primary" type="submit">保存权限</button><a href="/staff/users">返回列表</a></div>
+  </form>
+  {% endif %}
+  <section id="history">
+    <h2>权限变更记录</h2>
+    <ul class="fb-list">
+      {% for event in changes %}
+      <li><div class="fb-row">
+        <div class="fb-title fb-muted">
+          <span>{{ '@' ~ event.handle if event.handle else '已注销的管理员' if event.actor else '服务器本地操作' }}</span>
+          <span>{{ local_time(event.created_at) }}</span>
+        </div>
+        {% if event.granted %}<p>授予　{% for key in event.granted %}<b>{{ labels.get(key,key) }}</b>　{% endfor %}</p>{% endif %}
+        {% if event.revoked %}<p>收回　{% for key in event.revoked %}<b>{{ labels.get(key,key) }}</b>　{% endfor %}</p>{% endif %}
+        <div class="fb-muted">{{ event.reason }}</div>
+      </div></li>
+      {% else %}<li class="fb-empty">暂无权限变更记录。</li>{% endfor %}
+    </ul>
+    {% if page>1 or more %}<nav class="fb-title" aria-label="变更记录分页">
+      {% if page>1 %}<a href="?page={{ page-1 }}#history">← 上一页</a>{% endif %}
+      {% if more %}<a href="?page={{ page+1 }}#history">下一页 →</a>{% endif %}
+    </nav>{% endif %}
+  </section>
+  {% endif %}
+</article>
+{% endblock %}

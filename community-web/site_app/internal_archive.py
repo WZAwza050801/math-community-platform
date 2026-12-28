@@ -2,19 +2,22 @@
 from __future__ import annotations
 
 import os
+import re
 import json
 import secrets
 import sqlite3
 import hashlib
+from dataclasses import replace
 from contextlib import closing
 from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
 
 from fastapi import HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 
 from site_app.config import Settings
-from site_app.main import _conn, _page, create_app
+from site_app.main import _conn, _page, create_app, templates
 
 settings = Settings.from_env()
 access_mode = os.environ.get('PROBLEM_RESEARCH_ACCESS', 'loopback')
@@ -30,6 +33,23 @@ elif access_mode == 'campus':
         raise RuntimeError('Campus research access requires staging, an HTTPS origin and a strong session secret')
 else:
     raise RuntimeError('Unknown research access mode')
+trial_manifest = os.environ.get('PROBLEM_TRIAL_MANIFEST')
+release_selection = os.environ.get('PROBLEM_TRIAL_RELEASE_SELECTION')
+full_catalog = os.environ.get('PROBLEM_TRIAL_FULL_CATALOG') == '1'
+if full_catalog and not release_selection:
+    raise RuntimeError('The member catalog requires explicit trial release editions')
+if release_selection and not trial_manifest:
+    raise RuntimeError('Trial releases require an isolated candidate manifest')
+if trial_manifest:
+    if (access_mode != 'campus' or os.environ.get('PROBLEM_RESEARCH_ROLE_GUARD', '1') != '1'
+            or not os.environ.get('PROBLEM_EDITORIAL_DB') or not os.environ.get('PROBLEM_BODY_AUDIT_DB')
+            or any(os.environ.get(name) for name in ('PROBLEM_METADATA_DB', 'PROBLEM_REVIEW_DB',
+                  'PROBLEM_VARIANT_AUDIT_DB', 'PROBLEM_CARD_AUDIT_DB', 'PROBLEM_NUMERIC_AUDIT_DB', 'PROBLEM_TITLE_AUDIT_DB'))):
+        raise RuntimeError('Campus trial requires isolated candidate stores and enabled role guard')
+    from site_app.campus_trial_access import validate
+    trial_uids = validate(settings.db_path, os.environ['PROBLEM_EDITORIAL_DB'], os.environ['PROBLEM_BODY_AUDIT_DB'],
+                          trial_manifest, full_catalog=full_catalog)
+    settings = replace(settings, allow_any_email=True)
 with closing(sqlite3.connect(settings.db_path.resolve(strict=True).as_uri() + '?mode=ro', uri=True)) as check:
     if not check.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='research_meta'").fetchone():
         raise RuntimeError('Not an internal research index')
@@ -37,6 +57,38 @@ with closing(sqlite3.connect(settings.db_path.resolve(strict=True).as_uri() + '?
 app = create_app(settings)
 app.state.internal_archive = True
 app.state.research_access_mode = access_mode
+app.state.campus_trial_members = bool(trial_manifest)
+app.state.campus_trial_uids = trial_uids if trial_manifest else frozenset()
+app.state.trial_release_selection = release_selection
+app.state.trial_full_catalog = full_catalog
+if trial_archive_path := os.environ.get('PROBLEM_TRIAL_ARCHIVE'):
+    if not (full_catalog and release_selection):
+        raise RuntimeError('Trial paper reading requires an explicitly selected full trial catalog')
+    from site_app.trial_research_archive import TrialResearchArchive, install as install_trial_research_archive
+    install_trial_research_archive(app, TrialResearchArchive(trial_archive_path))
+elif full_catalog and settings.db_path.with_name('paper-index.sqlite').is_file():
+    from site_app.trial_research_archive import TrialResearchArchive, install as install_trial_research_archive
+    install_trial_research_archive(app, TrialResearchArchive(settings.db_path.parent, index_only=True))
+if release_selection:
+    from site_app.trial_corrections import install as install_trial_corrections
+    from site_app.campus_account import install as install_campus_account
+    install_trial_corrections(app)
+    install_campus_account(app)
+    from site_app import academic_views
+    academic_views.install(app)
+    from site_app import campus_friends
+    campus_friends.install(app)
+    from site_app import campus_live
+    campus_live.install(app)
+    from site_app import campus_spaces
+    campus_spaces.install(app)
+    from site_app import campus_sharing
+    campus_sharing.install(app)
+    from site_app import campus_audit_reading
+    campus_audit_reading.install(app)
+if inventory_path := os.environ.get('PROBLEM_INVENTORY_DB'):
+    from site_app.research_inventory import install as install_inventory
+    install_inventory(app, inventory_path)
 
 
 def read_db() -> sqlite3.Connection:
@@ -226,6 +278,10 @@ def discuss_problem(request: Request, uid: str):
     from site_app.research_bootstrap_l188 import COMMUNITY_ID, COMMUNITY_SLUG
     from site_app.writes import _html, _new_intent, _optional_user, _public_community
     with _conn(request) as db:
+        if release_selection:
+            from site_app.trial_editions import current
+            if current(db, uid) is None:
+                raise HTTPException(404, '问题不存在。')
         if not db.execute('SELECT 1 FROM problems p JOIN research_meta m ON m.uid=p.problem_uid WHERE p.problem_uid=?', (uid,)).fetchone():
             raise HTTPException(404, '问题不存在。')
         if not db.execute('SELECT 1 FROM communities WHERE id=? AND slug=? AND visibility=\'public\'', (COMMUNITY_ID, COMMUNITY_SLUG)).fetchone():
@@ -404,8 +460,38 @@ async def submit_editorial_review(request: Request, uid: str):
         return _editorial_detail_page(request, uid, form, '审校记录暂时不可用，请复制意见并稍后重试。', 503)
 
 
+def _campus_user(request):
+    from site_app.writes import _optional_user
+    with closing(read_db()) as db:
+        return _optional_user(db, request)
+
+
+def _busy():
+    return PlainTextResponse('服务暂时繁忙，请稍后重试。', status_code=503,
+                             headers={'Cache-Control': 'private, no-store', 'Retry-After': '2'})
+
+
+@app.exception_handler(sqlite3.OperationalError)
+async def temporary_database_error(request, exc):
+    if access_mode == 'campus' and (getattr(exc, 'sqlite_errorcode', 0) & 255) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+        return _busy()
+    raise exc
+
+
 @app.middleware('http')
 async def protect_research_index(request: Request, call_next):
+    # Bound concurrent HTML work without queuing health, static files or writes.
+    if release_selection and request.method == 'GET':
+        path = request.url.path
+        if path in ('/', '/problems', '/search', '/communities', '/discussions', '/news') or path.startswith(
+                ('/communities/', '/audit-problems/', '/problems/')):
+            async with request.app.state.browse_slots:
+                return await _protected_response(request, call_next)
+    return await _protected_response(request, call_next)
+
+
+async def _protected_response(request, call_next):
+    landing = False
     if access_mode == 'loopback':
         hostname = urlsplit('http://' + request.headers.get('host', '')).hostname
         if not request.client or request.client.host not in {'127.0.0.1', '::1', 'testclient'} or hostname not in {'127.0.0.1', 'localhost', '::1', 'testserver'}:
@@ -422,31 +508,74 @@ async def protect_research_index(request: Request, call_next):
         if request.url.scheme != 'https':
             return PlainTextResponse('HTTPS required.', status_code=403, headers={'Cache-Control': 'no-store'})
         path, method = request.url.path, request.method
+        if method not in ('GET', 'HEAD', 'OPTIONS'):
+            sources = request.headers.getlist('origin')
+            sites = request.headers.getlist('sec-fetch-site')
+            allowed = {settings.public_origin.rstrip('/')}
+            # The campus IP and the QR hostname terminate at the same reverse proxy.
+            alternate = os.environ.get('PROBLEM_TRIAL_ALTERNATE_ORIGIN', '')
+            if release_selection and alternate.startswith('https://'):
+                allowed.add(alternate)
+            if ((sources and (len(sources) != 1 or sources[0] not in allowed))
+                    or (sites and sites != ['same-origin'])):
+                return PlainTextResponse('请在本站页面提交。', status_code=403,
+                                         headers={'Cache-Control': 'private, no-store'})
         public = ((method in {'GET', 'HEAD'} and (path.startswith('/static/') or path == '/health/live'))
-                  or (method in {'GET', 'POST'} and path in {'/login', '/register', '/verify'})
+                  or (method in {'GET', 'POST'} and path in {'/login', '/register', '/verify', '/contact'})
+                  or (release_selection and method in {'GET', 'POST'} and path == '/recovery')
+                  or (method in {'GET', 'HEAD'} and path == '/contact/thanks')
                   or (method == 'POST' and path in {'/api/v1/auth/login', '/api/v1/auth/register',
-                                                     '/api/v1/auth/verify', '/api/v1/auth/resend-verification'}))
+                                                     '/api/v1/auth/verify', '/api/v1/auth/resend-verification',
+                                                     '/api/v1/auth/request-password-reset', '/api/v1/auth/reset-password'}))
         if not public:
-            from site_app.writes import _optional_user
             try:
-                with closing(read_db()) as db:
-                    user = _optional_user(db, request)
+                user = await run_in_threadpool(_campus_user, request)
             except (OSError, sqlite3.Error):
-                return PlainTextResponse('服务暂不可用。', status_code=503, headers={'Cache-Control': 'no-store'})
+                return _busy()
             if not user:
+                if release_selection and method in {'GET','HEAD'} and re.fullmatch('/s/[a-f0-9]{32}',path):
+                    from site_app.share_center import guest
+                    return guest(request,path)
                 if path.startswith('/api/') or method not in {'GET', 'HEAD'}:
                     return JSONResponse({'code': 'unauthenticated', 'message': '请先登录。'}, status_code=401,
                                         headers={'Cache-Control': 'no-store'})
-                return RedirectResponse('/login?' + urlencode({'next': request.url.path}), status_code=303,
-                                        headers={'Cache-Control': 'no-store'})
-            if not user['email_verified'] or not user['campus_eligible'] or user['closed']:
-                return PlainTextResponse('仅已验证的校内试用账号可以访问。', status_code=403,
+                if not (release_selection and path == '/'):
+                    destination = request.url.path
+                    uid = request.query_params.get('uid', '')
+                    if (re.fullmatch(r'/papers/[A-Za-z0-9_-]{1,200}', destination)
+                            and re.fullmatch(r'[A-Za-z0-9_-]{1,80}', uid)):
+                        destination += '?' + urlencode({'uid': uid})
+                    elif (release_selection and re.fullmatch(r'/problems/[A-Za-z0-9_-]{1,200}', destination)
+                          and request.query_params.get('edition') == 'original'):
+                        destination += '?edition=original'
+                    return RedirectResponse('/login?' + urlencode({'next': destination}), status_code=303,
+                                            headers={'Cache-Control': 'no-store'})
+                landing = True
+            elif not user['email_verified'] or (not settings.allow_any_email and not user['campus_eligible']) or user['closed']:
+                if (release_selection and method == 'GET' and path == '/account/news'
+                        and not user['email_verified'] and not user['closed']
+                        and (settings.allow_any_email or user['campus_eligible'])):
+                    # This 403 contains no member navigation, session tokens or submitted data.
+                    return templates.TemplateResponse(request, 'campus_news_submit.html', {'blocked': True},
+                                                      status_code=403, headers={'Cache-Control': 'no-store'})
+                return PlainTextResponse('请使用已验证的试用账号访问。' if settings.allow_any_email else '仅已验证的校内试用账号可以访问。', status_code=403,
                                          headers={'Cache-Control': 'no-store'})
-    response = await call_next(request)
+    if landing:
+        # Never build the member home payload for an anonymous visitor.
+        response = templates.TemplateResponse(request, 'campus_entry.html', {
+            'screen': 'home', 'landing': True, 'allowAnyEmail': settings.allow_any_email,
+        })
+    else:
+        response = await call_next(request)
     response.headers['Cache-Control'] = 'private, no-store'
     if access_mode == 'campus':
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'same-origin'
+        response.headers['Permissions-Policy'] = 'geolocation=(), payment=()'
+        response.headers['Cross-Origin-Resource-Policy'] = 'same-origin'
+        if release_selection:
+            from site_app.trial_traffic import count_page
+            await count_page(request, response)
         response.raw_headers = [(key, value + b'; Secure' if key.lower() == b'set-cookie' and b'; secure' not in value.lower() else value)
                                 for key, value in response.raw_headers]
     return response

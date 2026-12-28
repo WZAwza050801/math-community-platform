@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}最新讨论 · 数学社区{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/discussion-list.css?v=l184-card">{% endblock %}
+{% block head %}
+{% if campusUI %}{% include "_campus_discussion_assets.html" %}
+{% else %}<link rel="stylesheet" href="/static/discussion-list.css?v=l184-card">{% endif %}
+{% endblock %}
+{% block body_class %}{% if not campusUI %}read-page {% endif %}read-discussions{% endblock %}
 {% block body %}
 {% set view = view | default('list') %}
 {% set media = media | default(false) %}
@@ -12,17 +16,49 @@
 {% set activityHref = activityHref | default('/discussions?sort=activity') %}
 {% set listHref = listHref | default('/discussions?view=list') %}
 {% set cardHref = cardHref | default('/discussions?view=card') %}
+{% if campusUI %}
+{% set choices = communities.groups | map(attribute='communities') | sum(start=[]) %}
+{% set destination = community or (choices[0].slug if choices | length == 1 else none) %}
+<div class="ct ct-list">
+  <nav class="ct-crumb" aria-label="面包屑"><a href="/">首页</a> / 最新讨论</nav>
+  <header class="ct-head">
+    <h1>讨论</h1>
+    <p>全站公开讨论。楼层可以引用、赞同和更正。</p>
+    {% if destination %}
+    <a class="ct-primary" href="/communities/{{ destination | urlencode }}/compose">发表主题</a>
+    {% elif choices %}
+    <details class="ct-menu"><summary class="ct-primary">发表主题</summary><div>
+      {% for choice in choices %}<a href="/communities/{{ choice.slug | urlencode }}/compose">{{ choice.name }}</a>{% endfor %}
+    </div></details>
+    {% endif %}
+  </header>
+{% else %}
 <div class="wrap reading">
   <p class="crumb"><a href="/">首页</a> / 最新讨论</p>
-  <h1>讨论</h1>
-  <p class="mode">
+  <header class="read-head">
+    <h1>讨论</h1>
+    <p class="read-intro">浏览各专题的公开讨论，按发表时间或最近活动排序。</p>
+  </header>
+  <div class="read-columns">
+  <div class="read-content">
+  {% endif %}
+  {% if campusUI %}
+  <nav class="focus-picks" aria-label="讨论分组">
+    {% for key,label in [('all','全部讨论'),('unanswered','等待回应'),('proof_attempt','证明尝试'),('new_question','新问题'),('discussion','交流')] %}
+    <a href="{{ channels[key] }}" {% if channel==key %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+  <div class="discussion-controls">
+  <nav class="mode" aria-label="讨论排序">
     <a href="{{ newestHref }}" {% if sort == "new" %}aria-current="page"{% endif %}>最新</a>
     <a href="{{ activityHref }}" {% if sort == "activity" %}aria-current="page"{% endif %}>最近活动</a>
-  </p>
-  <form method="get" action="/discussions">
+  </nav>
+  <form method="get" action="/discussions"{% if campusUI %} id="ct-filter"{% endif %}>
     <input type="hidden" name="sort" value="{{ sort }}">
+    {% if campusUI and channel!='all' %}<input type="hidden" name="channel" value="{{ channel }}">{% endif %}
     <input type="hidden" name="view" value="{{ view }}">
-    <label>专题 <select name="community">
+    <label>{% if campusUI %}<span class="ac-sr">专题</span>{% else %}专题 {% endif %}<select name="community">
       <option value="">全部专题</option>
       {% for group in communities.groups %}<optgroup label="{{ group.name }}">
         {% for item in group.communities %}<option value="{{ item.slug }}" {% if community == item.slug %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
@@ -31,19 +67,34 @@
     <label><input type="checkbox" name="media" value="1" {% if media %}checked{% endif %}>只看图片</label>
     <button type="submit">筛选</button>
   </form>
-  <p class="mode" aria-label="列表视图">
+  <nav class="mode" aria-label="列表视图">
     <a href="{{ listHref }}" {% if view == 'list' %}aria-current="page"{% endif %}>经典</a>
     <a href="{{ cardHref }}" {% if view == 'card' %}aria-current="page"{% endif %}>卡片</a>
-  </p>
+  </nav>
+  </div>
   {% if listing.topicsState == "expired" %}
   <p class="state error">列表已更新，请<a href="{{ refreshHref }}">刷新列表</a>。</p>
   {% elif listing.topicsState != "ok" %}
   <p class="state error">讨论暂时不能核对。<a href="">重试</a></p>
   {% elif not listing["items"] %}
-  <p class="state empty">{% if nextHref %}本段内容已不可见，可以继续查看下一页。{% else %}没有公开讨论。{% endif %}</p>
+  <p class="state empty">{% if nextHref %}本段内容已不可见，可以继续查看下一页。{% elif campusUI and (media or community) %}没有符合筛选条件的讨论。 <a href="/discussions">查看全部讨论</a>{% elif campusUI %}还没有公开讨论。{% if choices %}点击“发表主题”开始第一场讨论。{% endif %}{% else %}没有公开讨论。{% endif %}</p>
   {% else %}
-  <div class="topic-table {% if view == 'card' %}is-card{% endif %}" data-list-content>
+  <div class="{{ 'ct-table' if campusUI else 'topic-table' }} {% if view == 'card' %}is-card{% endif %}" data-list-content>
+    {% if campusUI and view == 'list' %}
+    <div class="ct-row ct-columns" aria-hidden="true"><span>主题</span><span>专题</span><span>楼层</span><span>最近活动</span></div>
+    {% endif %}
     {% for topic in listing["items"] %}
+    {% if campusUI %}
+    <div class="ct-row">
+      <a class="ct-title" href="/discussions/{{ topic.id }}?window=1">{{ topic.title }}</a>
+      <a class="ct-community" href="/communities/{{ topic.communitySlug | urlencode }}">{{ topic.communityName }}</a>
+      <span>{{ topic.floorCount }}<span class="ct-unit"> 楼</span></span>
+      {% set stamp = topic.lastPublicActivityAt or topic.publishedAt %}
+      {% if stamp %}<time datetime="{{ stamp }}" title="{{ stamp }}">{{ stamp[:10] }}</time>{% else %}<span>时间待核对</span>{% endif %}
+      {% if view == 'card' and topic.thumbnail is defined %}<img class="discussion-thumbnail" src="{{ topic.thumbnail.thumbnailPath }}" alt="图片暂不可用" loading="lazy" decoding="async">{% endif %}
+      {% include "_campus_topic_actions.html" %}
+    </div>
+    {% else %}
     <div class="topic-row">
       <div class="discussion-list-title">
         <a class="title-link" href="/discussions/{{ topic.id }}?window=1">{{ topic.title }}</a>
@@ -53,9 +104,21 @@
       {% if view == 'card' and topic.thumbnail is defined %}<img class="discussion-thumbnail" src="{{ topic.thumbnail.thumbnailPath }}" alt="图片暂不可用" loading="lazy" decoding="async">{% endif %}
       <a class="side" href="/communities/{{ topic.communitySlug }}">{{ topic.communityName }}</a>
     </div>
+    {% endif %}
     {% endfor %}
   </div>
   {% endif %}
+  {% if campusUI %}
+  {% include "_campus_topic_pager.html" %}
+  {% else %}
   {% if nextHref %}<p><a href="{{ nextHref }}" data-discussions-next data-list-more>下一页</a> <span role="status" aria-live="polite" data-list-status></span></p><script defer src="/static/list-more.js?v=l184-bd"></script>{% elif listing['items'] %}<p class="meta">没有更多了。</p>{% endif %}
+  </div>
+  <aside class="read-aside">
+    <h2>参与讨论</h2>
+    <p>先选专题，再发表问题或证明尝试。引用已有讨论时，可以直接定位到楼层。</p>
+    <a href="/communities">选择专题</a>
+  </aside>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

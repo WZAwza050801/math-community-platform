@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}站务工作台 · Mathesis{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}
+<link rel="stylesheet" href="/static/trial-traffic.css">
+{% endblock %}
+{% block body %}
+{% set private_label = '站务工作台' %}{% set private_reopen = '/staff/workbench' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading station-desk" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}" data-private-session-check="/api/v1/trial-staff-access?role=staff">
+  <p class="crumb">站务 / 工作台</p>
+  <div class="station-heading"><h1>站务工作台</h1><a class="station-action" href="/staff/notices">管理公告</a></div>
+  <section class="traffic-overview" aria-label="今日访问统计">
+    <div class="traffic-top"><h2>今日概览</h2><a href="/staff/traffic">查看访问统计 →</a></div>
+    {% include "_trial_traffic_today.html" %}
+  </section>
+  {% if request.app.state.expert_index | default(false) and ('archive_editor' in viewer.roles or 'archive_publisher' in viewer.roles) %}<a href="/staff/expert-review">专家审校工作台</a>{% endif %}
+  <section class="traffic-overview" aria-label="权限与题库">
+    <div class="traffic-top"><h2>权限与题库</h2><a href="/problems">查看题库 →</a></div>
+    {% if request.app.state.expert_index | default(false) %}<a class="station-action" href="/staff/question-bank">题库管理与审校进度 →</a>{% endif %}
+    {% if 'role_admin' in viewer.roles %}<a class="station-action" href="/staff/users">管理用户与权限 →</a>
+    <a class="station-action" href="/staff/audit">查看操作审计 →</a>{% endif %}
+    <p>已验证成员 {{ overview.members }} 人</p>
+    <p>{% for label,n in overview.roles %}{{ label }} {{ n }} 人　{% endfor %}</p>
+    {% if overview.total %}<p>试读目录 {{ overview.total }} 题　修订待核 {{ overview.revised }} 题　专家批准 {{ overview.admitted }} 题</p>{% endif %}
+    <p class="meta">角色分别授权。每题需要主审、两位复核人和独立发布员。</p>
+  </section>
+  <h2>待处理事项</h2>
+  <nav aria-label="待处理事项" class="station-tasks">
+    {% for label, href, count in viewer.campusNav.queues %}
+    <a href="{{ href }}{% if label == '申诉' %}?category=申诉{% elif label == '帖子举报' %}?category=举报{% endif %}"><b>{{ label }}</b><span>{{ count }} 项待处理</span><span aria-hidden="true">›</span></a>
+    {% endfor %}
+  </nav>
+  <h2>管理工具</h2>
+  <div class="station-links"><a href="/staff/taxonomy">分类管理</a><a href="/staff/notices">全站公告</a>
+    {% if 'news_editor' in viewer.roles %}<a href="/staff/news">新闻编辑</a>{% endif %}
+    {% if 'archive_editor' in viewer.roles %}<a href="/staff/problems">档案编辑</a>{% endif %}
+  </div>
+</article>
+{% endblock %}

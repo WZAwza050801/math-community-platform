@@ -4,10 +4,16 @@
 {% block body %}
 {% set private_label = '风评与申诉' %}{% set private_reopen = '/account/reputation' %}{% set private_draft_recovery = true %}
 {% include "_private_session_status.html" %}
-<article class="reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
-  <p class="crumb"><a href="/account">我的</a></p>
+<article class="wrap reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <p class="crumb"><a href="/account">我的</a>{% if accountUI %} / 风评与申诉{% endif %}</p>
   <h1 tabindex="-1">风评与申诉</h1>
+  {% if accountUI %}
+  <p class="ac-description">对判定有异议时，可以在对应记录下提交申诉。只有你和有权限的站务能看到理由。</p>
+  <p class="ac-badges"><span class="ac-tag">当前 {{ reputation.netPoints }}</span><span class="ac-tag">{{ reputation.publicTrustLevel }}</span></p>
+  <h2>风评记录</h2>
+  {% else %}
   <p>公开等级是「{{ reputation.publicTrustLevel }}」。净分 {{ reputation.netPoints }}，只有你和有权限的站务能看到理由。</p>
+  {% endif %}
   {% if message %}<p class="state error">{{ message }}</p>{% endif %}
   {% set appeal_labels = {'none': '未提交', 'open': '待复核', 'upheld': '已维持原决定', 'reversed': '已撤销原决定', 'adjusted': '已调整扣分'} %}
   {% for entry in reputation.entries %}

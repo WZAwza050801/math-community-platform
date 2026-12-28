@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ private_label }} · Mathesis{% endblock %}
+{% block head %}
+<meta name="referrer" content="{{ 'same-origin' if private_label == '通知中心' or share_form|default(false) else 'no-referrer' }}">
+<link rel="stylesheet" href="/static/campus-inbox.css?v=1">
+<script defer src="/static/campus-inbox.js?v=3"></script>
+{% include "_private_session_head.html" %}
+{% if private_label == '通知中心' %}<script defer src="/static/notification-push.js?v=l189-w810"></script>{% endif %}
+{% endblock %}
+{% block body_class %}campus-inbox{% endblock %}
+{% macro token(dm=false) %}<input type="hidden" name="{{ 'msgCsrf' if dm else 'csrf' }}" value="{{ msgCsrf if dm else csrf }}">{% endmacro %}
+{% macro question(card, brief=false) %}
+<a class="ib-question" href="{{ card.href }}">
+  <span>{{ '研究题目　' if brief else '' }}{{ card.number }}{% if brief %} ↗{% else %} <small>{{ card.review }}</small>{% endif %}</span>
+  <strong>{{ card.title }}</strong>
+  {% if not brief %}进入题目档案 →{% endif %}
+</a>
+{% endmacro %}
+{% block body %}
+{% include "_private_session_status.html" %}
+<article class="ib" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}"
+         {% if room %}data-private-session-check="{{ private_check|default(url ~ '/check') }}"{% endif %}
+         data-private-initial-anchor="{{ anchor }}"{% if conversation %} data-dm-conversation="{{ conversation.id }}"{% endif %}>
+  <header class="ib-head">
+    <div>
+      <h1 tabindex="-1">{{ private_label }} <em lang="en">{{ english }}</em></h1>
+      <p>{% block description %}{% endblock %}</p>
+    </div>
+    {% block action %}{% endblock %}
+  </header>
+  {% if message %}<p class="ib-error" role="alert">{{ message }}</p>{% endif %}
+  {% block inbox %}{% endblock %}
+</article>
+{% endblock %}

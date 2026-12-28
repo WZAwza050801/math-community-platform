@@ -72,10 +72,34 @@ def public_followers(conn, target_user_id: str, closed: bool) -> dict:
     }
 
 
+def _render(request, context, status=200):
+    campus = bool(getattr(request.app.state, 'trial_release_selection', None))
+    if campus:
+        # A query parameter must never claim a different disclosure state.
+        expected = '已开启公开粉丝名单。' if context['public'] else '已关闭公开粉丝名单。'
+        if status == 200 and context['message'] != expected:
+            context['message'] = ''
+        view = context['view']
+        if view['available']:
+            value = request.query_params.get('page', '1') if status == 200 else '1'
+            if not value.isascii() or not value.isdecimal() or len(value) > 2:
+                raise ApiError(422, 'invalid_field', '粉丝列表页码无效。')
+            page = int(value)
+            pages = max(1, (len(view['items']) + 19) // 20)
+            if not 1 <= page <= pages:
+                raise ApiError(404, 'not_found', '这一页不存在。')
+            context.update(page=page, pages=pages, rows=view['items'][(page - 1) * 20:page * 20])
+    template = 'campus_followers.html' if campus else 'followers.html'
+    response = _html(request, template, context, status=status)
+    response.headers['Cache-Control'] = 'private, no-store' if context['owner'] or campus else 'no-store'
+    return response
+
+
 def install_followers(app: FastAPI) -> None:
     @app.get('/account/followers')
     def followers_page(request: Request, message: str = ''):
         with _db(request) as conn:
+            conn.execute('BEGIN')
             user = _optional_user(conn, request)
             if user is None:
                 return RedirectResponse('/login?next=/account/followers', status_code=303)
@@ -83,9 +107,7 @@ def install_followers(app: FastAPI) -> None:
             view = public_followers(conn, user['forum_user_id'], False) if public else {'available': False}
             context = {'owner': True, 'target': None, 'public': public, 'note': DEFAULT_NOTE,
                        'view': view, 'message': message, 'csrf': user['csrf']}
-        response = _html(request, 'followers.html', context)
-        response.headers['Cache-Control'] = 'private, no-store'
-        return response
+        return _render(request, context)
 
     @app.post('/account/followers')
     async def followers_form(request: Request):
@@ -103,12 +125,10 @@ def install_followers(app: FastAPI) -> None:
                     return RedirectResponse('/login?next=/account/followers', status_code=303)
                 public = is_public(conn, user['forum_user_id'])
                 view = public_followers(conn, user['forum_user_id'], False) if public else {'available': False}
-                response = _html(request, 'followers.html', {
+                return _render(request, {
                     'owner': True, 'target': None, 'public': public, 'note': DEFAULT_NOTE,
                     'view': view, 'message': exc.message, 'csrf': user['csrf'],
                 }, status=exc.status)
-            response.headers['Cache-Control'] = 'private, no-store'
-            return response
         response = RedirectResponse(
             '/account/followers?message=' + ('已开启公开粉丝名单。' if public else '已关闭公开粉丝名单。'),
             status_code=303,
@@ -119,22 +139,19 @@ def install_followers(app: FastAPI) -> None:
     @app.get('/users/{handle}/followers')
     def public_followers_page(handle: str, request: Request):
         with _db(request) as conn:
+            conn.execute('BEGIN')
             target = _user_by_handle(conn, handle)
             if target['closed'] or not is_public(conn, target['forum_user_id']):
                 # 未开启时不给总数、不给名单，也不给「有 N 人」这类间接信息。
-                response = _html(request, 'followers.html', {
+                return _render(request, {
                     'owner': False, 'target': None, 'public': False, 'note': '',
                     'view': {'available': False}, 'message': '这个用户没有公开粉丝名单。', 'csrf': '',
                     'notFound': True,
                 }, status=404)
-                response.headers['Cache-Control'] = 'no-store'
-                return response
             view = public_followers(conn, target['forum_user_id'], False)
             context = {
                 'owner': False,
                 'target': {'handle': target['handle'], 'nickname': target['nickname']},
                 'public': True, 'note': '', 'view': view, 'message': '', 'csrf': '',
             }
-        response = _html(request, 'followers.html', context)
-        response.headers['Cache-Control'] = 'no-store'
-        return response
+        return _render(request, context)

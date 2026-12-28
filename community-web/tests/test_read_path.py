@@ -350,8 +350,23 @@ def test_w02_production_refuses_demo(monkeypatch, tmp_path):
         Settings.from_env().check()
 
 
+def test_read_pages_share_navigation_and_keep_evidence_links(client):
+    for url in (
+        "/discussions?view=card", "/communities", "/communities/number-theory",
+        "/problems", "/problems/Q-A", "/search?q=Q-A", "/news", "/news/news-demo-01",
+        "/sources/source-01?fromProblem=Q-A",
+    ):
+        page = client.get(url)
+        assert page.status_code == 200, url
+        assert 'class="hx-shell read-page ' in page.text, url
+        assert 'redesign.css?v=read-r1' in page.text, url
+        assert '<h1' in page.text and '<main id="content"' in page.text, url
+    assert 'href="/problems/Q-A"' in page.text
+    assert 'href="/communities/number-theory/compose"' in client.get("/communities/number-theory").text
+
+
 def test_w07_public_export_has_no_canonical_ids():
-    path = Path(__file__).resolve().parents[2] / "open_problem_db" / "public_export" / "sample_public_export_v0.jsonl"
+    path = Path(__file__).resolve().parents[1] / "fixtures" / "sample_public_export_v0.jsonl"
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     assert len(rows) == 20
     assert all("canonical_uid" not in row for row in rows)

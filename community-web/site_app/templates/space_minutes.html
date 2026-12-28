@@ -1,0 +1,103 @@
+{% extends "campus_inbox.html" %}
+{% set url = '/account/spaces/' ~ room.id %}
+{% set meeting_url = url ~ '/schedule/' ~ meeting.id %}
+{% set minutes = meeting_url ~ '/minutes' %}
+{% set private_check = meeting_url ~ '/check?panel=minutes' %}
+{% set private_label = '会议纪要' %}
+{% set english = 'Minutes' %}
+{% set private_reopen = minutes %}
+{% set private_draft_recovery = editing %}
+{% set private_draft_kind = '会议纪要' %}
+{% set anchor = 'minutes' %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/campus-spaces.css?v=sync1">
+<link rel="stylesheet" href="/static/space-notebook.css?v=1">
+<link rel="stylesheet" href="/static/space-minutes.css?v=1">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+<script defer src="/static/math-render.js"></script>
+<script defer src="/static/campus-spaces.js?v=minutes1"></script>
+{% endblock %}
+{% block description %}<a href="{{ url }}">{{ room.title }}</a>　/　<a href="{{ meeting_url }}">{{ meeting.title }}</a>{% endblock %}
+{% block action %}
+  {% if editing %}<a class="ac-btn" href="{{ minutes }}">返回纪要</a>
+  {% elif meeting.cancelled %}<a class="ac-btn" href="{{ meeting_url }}">会议详情</a>
+  {% elif selected and selected.revision!=head %}<a class="ac-btn" href="{{ minutes }}">查看最新版</a>
+  {% else %}<a class="ac-btn solid" href="{{ minutes }}?edit=1">{{ '编辑纪要' if head else '撰写纪要' }}</a>{% endif %}
+{% endblock %}
+{% block inbox %}
+<div id="minutes" class="sn mn" data-room="{{ url }}" data-minutes="{{ head }}" data-meeting-version="{{ meeting.revision }}"
+     {% if selected and selected.revision!=head %}data-history{% endif %}>
+  <nav class="rs-jump" aria-label="会议协作">
+    <a href="{{ meeting_url }}">会议详情</a><a href="{{ minutes }}" aria-current="page">会议纪要</a>
+    <a href="{{ meeting_url }}/todos">会议待办</a><a href="{{ url }}/files">文件管理</a><a href="{{ url }}/schedule">日程安排</a>
+  </nav>
+  <p class="rs-warn" data-minutes-change hidden role="status">会议或纪要有更新。<a href="{{ minutes }}" target="_blank" rel="noopener">新窗口查看最新版 ↗</a></p>
+  {% if editing %}
+  <div class="rs-grid sn-editor">
+    <form class="ib-box" data-record-editor method="post" action="{{ minutes }}">
+      {{ token() }}<input type="hidden" name="revision" value="{{ head }}">
+      <div class="rs-between mn-heading"><h2>{{ meeting.title }}</h2><span class="rs-tag">空间成员可见</span></div>
+      <p>{{ meeting.label }} · 北京时间</p>
+      {% if meeting.agenda %}<details><summary>查看会议议程</summary><div data-problem-math>{{ meeting.agenda }}</div></details>{% endif %}
+      {% include "_space_note_tools.html" %}
+      <div class="sn-columns">
+        <section>
+          <div class="rs-between"><h2><label for="minute-body">纪要正文</label></h2><small data-length>Markdown</small></div>
+          <textarea name="body" id="minute-body" rows="13" maxlength="16000" required data-private-draft-field data-mi="markdown"
+            placeholder="记录讨论要点、达成的结论和后续工作，支持 Markdown 和 LaTeX 公式">{{ selected.body if selected else '' }}</textarea>
+        </section>
+        <section>
+          <div class="rs-between"><h2>实时预览</h2><button type="button" data-expand hidden aria-pressed="false">展开预览</button></div>
+          <div class="sc-prose rs-note" data-preview></div><small data-preview-status role="status"></small>
+        </section>
+      </div>
+      <p data-record-error class="rs-warn" role="alert" hidden></p>
+      <div class="rs-between sn-footer">
+        <small>手动保存，变更会生成新版本。{% if head %}<a href="{{ minutes }}" target="_blank" rel="noopener">对照最新版 ↗</a>{% endif %}</small>
+        <button type="submit" class="ac-btn solid">保存纪要</button>
+      </div>
+    </form>
+  </div>
+  {% else %}
+  <div class="rs-grid sn-reader">
+    <aside>
+      <section class="ib-box">
+        <div class="rs-between"><h2>版本记录</h2><small>共 {{ head }} 版</small></div>
+        <nav aria-label="纪要版本">
+          {% for row in history %}
+          <a class="rs-version" href="{{ minutes }}?version={{ row.revision }}#paper" {% if row.revision==selected.revision %}aria-current="true"{% endif %}>
+            <strong>第 {{ row.revision }} 版{% if loop.first %} · 最新{% endif %}</strong>
+            <small>{{ row.editor }} · {{ local_time(row.created) }}</small>
+          </a>
+          {% else %}<p>保存第一版后可查看修订记录。</p>{% endfor %}
+        </nav>
+      </section>
+    </aside>
+    <section class="ib-box sn-paper" id="paper">
+      <div class="rs-between">
+        <span class="rs-tag">{{ '会议已取消 · 只读' if meeting.cancelled else '空间成员可见' }}</span>
+        {% if selected %}<small>第 {{ selected.revision }} 版 · {{ selected.editor }} · {{ local_time(selected.created) }}</small>{% endif %}
+      </div>
+      <h2>{{ meeting.title }}</h2>
+      <p>{{ meeting.label }} · 北京时间</p>
+      <a class="rs-question" href="{{ question_info.href }}">
+        <span>关联题目 {{ question_info.number }}</span><span data-problem-math>{{ question_info.title }}</span>
+      </a>
+      {% if selected %}
+      <div class="sc-prose rs-note">{{ rendered|safe }}</div>
+      {% else %}
+      <div class="ib-empty"><p>本次会议还没有纪要。</p>
+        {% if not meeting.cancelled %}<a class="ib-more" href="{{ minutes }}?edit=1">撰写第一版 →</a>{% endif %}
+      </div>
+      {% endif %}
+      <div class="rs-between sn-footer">
+        <a href="{{ meeting_url }}/todos">查看会议待办 →</a>
+        {% if selected %}<a href="{{ minutes }}/export?version={{ selected.revision }}" download>导出 Markdown</a>{% endif %}
+      </div>
+    </section>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,31 @@
+.er .bank-releases { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px }
+.er .bank-releases a { background:var(--er-paper); border:1px solid var(--er-line); padding:8px 14px; border-radius:9px; color:inherit }
+.er .bank-releases a[aria-current], .er .bank-result { background:var(--er-wash); color:var(--er-accent); border-color:var(--er-accent) }
+.er .bank-releases b { margin-left:6px; font-variant-numeric:tabular-nums }
+.er .bank-bulk, .er .bank-confirm { margin:0; min-width:0 }
+.er .bank-bulk > .er-row:first-of-type { padding:14px; border-radius:8px; background:var(--er-wash) }
+.er .bank-bulk select { flex:1; min-width:130px }
+.er .bank-pick { justify-content:space-between; margin:12px 0 4px; font-size:14px }
+.er .bank-bulk > small { margin-bottom:10px }
+.er .bank-pick label:not([hidden]), .er .bank-box { display:flex; align-items:center; gap:8px; cursor:pointer }
+.er .bank-bulk [hidden] { display:none }
+.er .bank-bulk button:disabled { opacity:.55; cursor:default }
+.er .bank-row { display:flex; border-top:1px solid var(--er-line); gap:4px }
+.er .bank-row .er-item { min-width:0; flex:1; border:0; overflow-wrap:anywhere }
+.er .bank-box { align-self:stretch; padding:0 8px 0 3px }
+.er .bank-row:has(input:checked) { background:var(--er-wash) }
+.er :is(.bank-bulk,.bank-confirm) input[type=checkbox] { width:18px; height:18px; margin:0; accent-color:var(--er-accent) }
+.er .bank-release { color:var(--er-accent) }
+.er .bank-confirm { max-width:850px; margin-inline:auto; overflow-wrap:anywhere }
+.er .bank-confirm label { display:block; margin:14px 0 }
+.er .bank-confirm textarea { display:block; width:100%; margin-top:6px }
+@media(max-width:650px) {
+  .er .bank-releases { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px }
+  .er .bank-releases a { text-align:center; padding:6px 0; font-size:13px }
+  .er .bank-releases b { display:block; margin:0; font-size:17px }
+  .er .bank-bulk button { width:100% }
+  .er .bank-bulk > .er-row:first-of-type { padding:10px }
+  .er .bank-row .er-item div:last-child { flex-wrap:wrap; gap:5px }
+  .er .bank-row .er-item div:last-child small { margin:0 }
+  .er .bank-box { padding-right:3px }
+}

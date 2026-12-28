@@ -1,0 +1,71 @@
+{% extends 'academic_base.html' %}
+{% set staff_page = true %}
+{% block title %}专家资质审核 · Mathesis{% endblock %}
+{% macro decision(key,caption) %}
+<form method="post" action="{{ desk }}" class="ai-decision">{{ meta(key) }}
+ <input type="hidden" name="case" value="{{ case.id }}">
+ <label>{{ caption }}<textarea rows="3" name="reason" required maxlength="600"></textarea></label>
+ <button {% if key in ('return','revoke') %}class="ai-alt"{% endif %}>{{ actions[key] }}</button>
+</form>
+{% endmacro %}
+{% block academic %}
+<header><div><h1>专家资质审核</h1><p>审核平台特邀审校员。审核意见会反馈给申请人，请勿写入非公开身份信息。</p></div>
+ <span class="ai-tag">{% if reviewer %}初审　{% endif %}{% if approver %}批准　{% endif %}{% if admin %}权限管理{% endif %}</span></header>
+{% if case is defined %}
+<div class="ai-grid">
+ <section>
+  <a href="{{ desk }}?state={{ case.state }}">← 返回当前队列</a>
+  <h2>申请 #{{ case.id }} · {{ case.field }}</h2>
+  <p>@{{ case.handle }}　{{ states[case.state] }}</p>
+  {% if case.evidence %}<p>申请人提供的外部链接，请注意核实域名。</p>
+   <a target="_blank" rel="noopener noreferrer nofollow" href="{{ case.evidence }}">{{ case.evidence }}</a>
+   <p class="ai-pre">{{ case.statement }}</p>
+  {% endif %}
+  <h3>处理记录</h3>
+  {% for event in history %}<div class="ai-record"><b>{{ actions[event.action] }} · @{{ event.handle }}</b><small>{{ event.created }}</small>
+   {% if event.reason %}<p>{{ event.reason }}</p>{% endif %}</div>{% endfor %}
+ </section>
+ <section>
+  <h2>审核决定</h2>
+  {% if case.owner==owner %}<p>本人申请须由其他成员处理。</p>
+  {% elif case.state=='pending' and reviewer %}
+    {{ decision('recommend','核对来源、专业方向和依据') }}{{ decision('return','需要补充的材料') }}
+  {% elif case.state=='recommended' and approver %}
+    {% if case.reviewer!=owner %}{{ decision('approve','独立复查依据') }}
+    {% else %}<p>已参与初审，请另一位批准员核对。</p>{% endif %}
+    {{ decision('return','退回说明') }}
+  {% elif case.state=='approved' and approver %}{{ decision('revoke','撤销原因，提交后立即移除公开标识') }}
+  {% else %}<p>当前没有可用操作。</p>{% endif %}
+ </section>
+</div>
+{% elif reviewer or approver %}
+<section>
+ <nav class="ai-tabs">{% for key,label in states.items() %}<a {% if key==state %}aria-current="page"{% endif %} href="{{ desk }}?state={{ key }}">{{ label }} {{ counts.get(key,0) }}</a>{% endfor %}</nav>
+ {% for item in rows %}<a class="ai-case" href="{{ desk }}?case={{ item.id }}"><b>#{{ item.id }}　{{ item.field }}</b><span>@{{ item.handle }}</span><small>{{ item.updated }}</small></a>
+ {% else %}<p>该队列暂无记录。</p>{% endfor %}
+ <nav>{% if page>1 %}<a href="?state={{ state }}&amp;page={{ page-1 }}">上一页</a>{% endif %}
+ {% if page*25 < counts.get(state,0) %}<a href="?state={{ state }}&amp;page={{ page+1 }}">下一页</a>{% endif %}</nav>
+</section>
+{% endif %}
+{% if admin and case is not defined %}
+<div class="ai-grid">
+<section>
+ <h2>资质审核权限</h2><p>仅管理初审与批准权限。不能自授、任命权限管理员或分配题库权限。</p>
+ <form method="post" action="{{ desk }}">{{ meta('') }}
+   <div class="ai-form"><label>用户名<input name="target" required maxlength="64"></label>
+   <label>权限<select name="role">{% for key,label in role_names.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label></div>
+   <label>调整理由<textarea name="reason" rows="2" required maxlength="400"></textarea></label>
+   <button name="action" value="add_role">授予权限</button>
+   <button class="ai-alt" name="action" value="remove_role">收回权限</button>
+ </form>
+ {% for name,role in grants %}<p>@{{ name }} · {{ role_names[role] }}</p>{% endfor %}
+</section>
+<section><h2>最近 100 条操作</h2>
+ {% for event in log %}<div class="ai-record">
+ <b>{{ actions[event.action] }}{% if event.case_id %} · #{{ event.case_id }}{% else %} · {{ role_names[event.role] }}{% endif %}</b>
+ <small>@{{ event.handle }}{% if event.affected %} → @{{ event.affected }}{% endif %}　{{ event.created }}</small>
+ {% if not event.case_id %}<p>{{ event.reason }}</p>{% endif %}</div>{% else %}<p>暂无记录。</p>{% endfor %}
+</section>
+</div>
+{% endif %}
+{% endblock %}

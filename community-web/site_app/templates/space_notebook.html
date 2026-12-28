@@ -1,0 +1,136 @@
+{% extends "campus_inbox.html" %}
+{% set url = '/account/spaces/' ~ room.id %}
+{% set note = url ~ '/note' %}
+{% set private_label = '协作编辑' if editing else '共享笔记' %}
+{% set english = 'Compose' if editing else 'Notebook' %}
+{% set private_reopen = note ~ ('/edit' if editing else '') %}
+{% set private_draft_recovery = editing %}
+{% set private_draft_kind = '笔记草稿' %}
+{% set anchor = 'notebook' %}
+{% set stale = conflict or (privateDraft and privateDraft.base != room.revision) %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/campus-spaces.css?v=sync1">
+<link rel="stylesheet" href="/static/space-notebook.css?v=1">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+<script defer src="/static/math-render.js"></script>
+<script defer src="/static/campus-spaces.js?v=notebook1"></script>
+{% endblock %}
+{% block description %}<a href="{{ url }}">{{ room.title }}</a> · <a href="{{ url }}/members">空间成员</a> · <a href="{{ url }}/document/read">实时文档</a>{% endblock %}
+{% block action %}
+{% if editing %}
+  <div class="sn-actions">
+    <a href="{{ note }}">阅读笔记</a>
+    <button class="ac-btn solid" form="shared-editor" type="submit">保存笔记</button>
+  </div>
+{% else %}<a class="ac-btn solid" href="{{ note }}/edit">协作编辑</a>{% endif %}
+{% endblock %}
+
+{% macro question_link() %}
+  <a class="rs-question" href="/problems/{{ room.uid|urlencode }}">
+    <span>关联题目 {{ room.uid.removeprefix('op-2026-') }}</span>
+    <span data-problem-math>{{ edition.title }}</span>
+  </a>
+{% endmacro %}
+
+{% macro stamp() %}
+  {% if snapshots %}<small>{{ snapshots[0].name or '空间成员' }} · {{ local_time(snapshots[0].created) if snapshots[0].created else '升级前保留' }}</small>{% endif %}
+{% endmacro %}
+
+{% block inbox %}
+<div class="sn" id="notebook" data-room="{{ url }}" data-note-page="{{ 'editor' if editing else 'reader' }}" data-revision="{{ room.revision }}">
+  <small role="status" data-sync-status></small>
+  {% if not editing %}
+  <div class="rs-grid sn-reader" data-note-view>
+    <aside>
+      <section class="ib-box">
+        <div class="rs-between"><h2>版本记录</h2><a href="{{ url }}/history">全部 →</a></div>
+        <nav aria-label="近期版本">
+          {% for item in snapshots %}
+          <a class="rs-version" href="{{ url }}/history?version={{ item.revision }}" {% if loop.first %}aria-current="true"{% endif %}>
+            <strong>第 {{ item.revision }} 版{% if loop.first %} · 当前{% endif %}</strong>
+            <small>{{ item.name or '空间成员' }} · {{ local_time(item.created) if item.created else '升级前保留' }}</small>
+          </a>
+          {% else %}<p>保存第一版后可在这里查阅历史。</p>{% endfor %}
+        </nav>
+        {% if snapshots|length > 1 %}<a class="ac-btn" href="{{ url }}/compare">版本对比</a>{% endif %}
+      </section>
+    </aside>
+    <section class="ib-box sn-paper">
+      <div class="rs-between"><span class="rs-tag">组内可见</span>{{ stamp() }}</div>
+      <h2>{{ room.title }}</h2>
+      {{ question_link() }}
+      {% if room.note %}
+      <div class="sc-prose rs-note">{{ rendered|safe }}</div>
+      {% else %}
+      <div class="ib-empty"><p>还没有共享笔记。先记录研究目标或需要核对的条件。</p>
+        <a class="ib-more" href="{{ note }}/edit">写下第一版 →</a>
+      </div>
+      {% endif %}
+      <div class="rs-between">
+        <a href="{{ url }}/activity">回到空间讨论 →</a>
+        {% if room.note %}<a href="{{ note }}/export" download>导出 Markdown</a>{% endif %}
+      </div>
+    </section>
+  </div>
+  {% else %}
+  <div class="rs-grid sn-editor">
+    <section class="ib-box">
+      <div class="rs-between"><span class="rs-tag">草稿仅自己可见</span>
+        <a target="_blank" rel="noopener" href="{{ url }}/history">版本记录 ↗</a>
+      </div>
+      {{ question_link() }}
+      <p class="rs-warn" data-merge-notice role="alert" {% if not stale %}hidden{% endif %}>请对照最新共享版本，合并后再保存。编辑区保留你的文字。</p>
+      <details class="sn-latest" {% if stale %}open{% endif %}>
+        <summary>查看组内最新版本</summary>
+        <div data-note-view>
+          <div class="rs-between"><strong>第 {{ room.revision }} 版</strong>{{ stamp() }}</div>
+          {% if room.note %}<div class="sc-prose rs-note">{{ rendered|safe }}</div>
+          {% else %}<p>还没有发布的版本。</p>{% endif %}
+        </div>
+      </details>
+      {% if rejected %}
+      <label class="rs-warn">另一窗口已经暂存草稿。以下是本次未保存的内容，请先复制再合并。
+        <textarea readonly rows="5" data-private-draft-field>{{ rejected }}</textarea>
+      </label>
+      {% endif %}
+    </section>
+    <form class="ib-box" id="shared-editor" method="post" action="{{ note }}/edit" data-note-editor
+          data-base="{{ privateDraft.base if privateDraft else room.revision }}">
+      {{ token() }}
+      <input type="hidden" name="action" value="note">
+      <input type="hidden" name="revision" value="{{ room.revision }}">
+      <input type="hidden" name="draftKey" value="{{ privateDraft.token if privateDraft else '' }}">
+      <textarea data-note-source hidden readonly>{{ room.note }}</textarea>
+      {% include "_space_note_tools.html" %}
+      <div class="sn-columns">
+        <section>
+          <div class="rs-between"><h2><label for="note-body">正文</label></h2><small>Markdown</small></div>
+          <textarea required id="note-body" name="body" maxlength="16000" rows="13" data-private-draft-field
+                    placeholder="写下推导过程，支持 Markdown 和 LaTeX 公式" data-mi="markdown">{{ source }}</textarea>
+        </section>
+        <section>
+          <div class="rs-between"><h2>实时预览</h2>
+            <button type="button" data-expand hidden aria-pressed="false">展开预览</button>
+          </div>
+          <div class="sc-prose rs-note" data-preview>{{ initial_preview|safe }}</div>
+          <small role="status" data-preview-status></small>
+          <noscript>启用脚本可实时预览和自动暂存。仍可直接保存笔记。</noscript>
+        </section>
+      </div>
+      <label class="rs-merge" {% if not stale %}hidden{% endif %}><input type="checkbox" data-merge-check {% if stale %}required{% endif %}>已对照最新版本，确认保存合并后的内容</label>
+      <div class="rs-between sn-footer">
+        <small role="status" data-draft-status>{{ '已载入个人草稿 · 仅自己可见' if privateDraft else '保存后全组可见' }}</small>
+        <div class="sn-actions">
+          <button type="button" data-discard-draft hidden>舍弃草稿</button>
+          <button type="button" data-save-draft class="ac-btn" hidden>暂存草稿</button>
+          <button type="submit" class="ac-btn solid">保存笔记</button>
+        </div>
+      </div>
+      <p>保存会发布给全组并生成新版本。</p>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -8,6 +8,28 @@
   <p class="crumb"><a href="/account">我的</a> / 收藏</p>
   <h1 tabindex="-1">我的收藏</h1>
   {% if message %}<p class="state error" role="alert">{{ message }}</p>{% endif %}
+  <section aria-labelledby="problem-favorites-title">
+    <h2 id="problem-favorites-title">已收藏的研究题目</h2>
+    <p class="meta">题目收藏与下方讨论收藏、分组互不影响；题目撤权后不再展示，恢复发布后可重新出现。</p>
+    <form method="post" action="/account/bookmarks/problems/save" class="stack" data-problem-favorite-create>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>题目 UID <input name="problemUid" value="{{ problemUid }}" maxlength="80" required autocomplete="off"></label>
+      <button type="submit" name="action" value="save">收藏题目</button>
+    </form>
+    {% if not problemFavorites %}<p class="state empty">暂无当前可读的收藏题目。</p>{% endif %}
+    {% for item in problemFavorites %}
+    <section data-problem-favorite="{{ item.problemUid }}">
+      <h3><a href="/problems/{{ item.problemUid | urlencode }}">{{ item.title }}</a></h3>
+      <p class="meta">题目 UID：<code>{{ item.problemUid }}</code> · 收藏于 {{ item.createdAt }}</p>
+      <form method="post" action="/account/bookmarks/problems/save">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="problemUid" value="{{ item.problemUid }}">
+        <button type="submit" name="action" value="remove">取消题目收藏</button>
+      </form>
+    </section>
+    {% endfor %}
+    <p><a href="/account/notes">管理我的研究笔记</a></p>
+  </section>
   <h2>收藏分组</h2>
   <p class="meta">最多创建 20 个自建分组；删除分组后，收藏会移到默认分组。</p>
   <form method="post" action="/account/bookmarks/groups" class="stack">

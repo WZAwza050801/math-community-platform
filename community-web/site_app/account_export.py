@@ -134,6 +134,9 @@ def build_export(conn, user, research_review_path: Path | None = None) -> dict:
         'user_follows': ("SELECT f.target_id,f.created_at FROM user_follows f JOIN users u ON u.forum_user_id=f.target_id "
                          "WHERE f.user_id=? AND u.closed=0 ORDER BY f.target_id"),
         'bookmark_groups': "SELECT id,name,created_at FROM bookmark_groups WHERE user_id=? ORDER BY id",
+        'paper_favorites': ("SELECT f.paper_ref,f.problem_uid,f.created_at,COALESCE(g.group_id,'default') AS group_id "
+                            "FROM paper_favorites f LEFT JOIN paper_favorite_groups g USING(user_id,paper_ref) "
+                            "WHERE f.user_id=? ORDER BY f.paper_ref"),
         'bookmarks': ("SELECT b.topic_id,b.group_id,b.created_at FROM topic_bookmarks b JOIN topics t ON t.id=b.topic_id "
                       "JOIN communities c ON c.id=t.community_id WHERE b.user_id=? AND t.state='published' "
                       "AND t.visibility='public' AND c.visibility='public' ORDER BY b.topic_id"),
@@ -146,6 +149,8 @@ def build_export(conn, user, research_review_path: Path | None = None) -> dict:
                             "WHERE m.sender_id=? ORDER BY m.id"),
         'direct_message_reports': ("SELECT id,conversation_id,message_id,rule_code,note,state,created_at "
                                    "FROM dm_reports WHERE reporter_id=? ORDER BY created_at,id"),
+        'contact_cases': ("SELECT id,category,body,state,reply,created_at,replied_at FROM contact_cases "
+                          "WHERE user_id=? ORDER BY created_at,id"),
         'messages_receive_policy': "SELECT receive_policy,updated_at FROM dm_preferences WHERE user_id=?",
         'notifications': ("SELECT n.id,n.body,n.topic_id,n.post_number,n.read_at,n.created_at,n.kind "
                           "FROM notifications n WHERE n.user_id=? AND " + VISIBLE_NOTIFICATION_SQL +
@@ -172,6 +177,20 @@ def build_export(conn, user, research_review_path: Path | None = None) -> dict:
         params = (actor, LEGACY_QUOTE_BODY) if name == 'notifications' else (actor,)
         rows = conn.execute(query, params)
         add_rows(name, checked_news_drafts(rows) if name == 'original_news_drafts' else rows)
+
+    from site_app.problem_workspace import export_workspace
+    workspace = export_workspace(conn, actor)
+    assignments = dict(conn.execute('SELECT problem_uid,group_id FROM problem_favorite_groups WHERE user_id=?', (actor,)))
+    for favorite in workspace['problem_favorites']:
+        favorite['group_id'] = assignments.get(favorite['problem_uid'], 'default')
+    for name, rows in workspace.items():
+        add_rows(name, rows)
+
+    from site_app.trial_editions import installed as trial_editions_installed
+    if trial_editions_installed(conn):
+        add_rows('problem_corrections', conn.execute('''SELECT id,uid,seen_version,published_version,
+            location,body,source,state,reply,created_at,snapshot FROM campus_corrections
+            WHERE user_id=? AND state<>'withdrawn' ORDER BY created_at,id''', (actor,)))
 
     avatar = conn.execute('SELECT content,version FROM user_avatars WHERE user_id=?', (actor,)).fetchone()
     result['avatar'] = None
@@ -203,10 +222,16 @@ def build_export(conn, user, research_review_path: Path | None = None) -> dict:
                          'email_verified': bool(user['email_verified']),
                          'campus_eligible': bool(user['campus_eligible']),
                          'campus_badge_visible': bool(user['campus_badge_visible'])}
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name='identity_profiles'").fetchone():
+        add_rows('academic_profile',conn.execute("""SELECT school,department,major,year,level,visible,domain,
+                 valid_until,orcid,link FROM identity_profiles WHERE owner=?""",(actor,)))
+        add_rows('academic_applications',conn.execute("""SELECT field,evidence,statement,state,decision,updated
+                 FROM identity_cases WHERE owner=? ORDER BY id""",(actor,)))
     if total_chars + len(json.dumps(result['profile'], ensure_ascii=False)) > MAX_TEXT_CHARS:
         raise ExportTooLarge
-    omitted = ['attachment_bytes', 'browser_drafts', 'post_history', 'removed_content', 'news_submissions',
-               'original_avatar_upload', 'account_closure_and_backups', 'external_services', 'credentials_and_sessions']
+    omitted = ['attachment_bytes', 'browser_drafts', 'note_conflict_drafts', 'post_history', 'removed_content',
+               'news_submissions', 'original_avatar_upload', 'account_closure_and_backups', 'external_services',
+               'credentials_and_sessions']
     if research_review_path is None:
         omitted.append('research_review_database')
     return {'format': 'community-personal-data-v1', 'scope': result, 'omitted': omitted}

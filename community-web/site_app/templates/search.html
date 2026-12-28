@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% block title %}搜索 · 数学社区{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/search.css?v=l184">{% endblock %}
+{% block body_class %}read-page read-search{% endblock %}
 {% block body %}
 <div class="wrap reading search-page">
   <p class="crumb"><a href="/">首页</a> / 搜索</p>
-  <h1>搜索</h1>
+  <header class="read-head">
+    <h1>搜索</h1>
   {% set communities = communities | default({'groups': []}) %}
   <form class="search-filters" action="/search" method="get">
     <label>关键词 <input name="q" value="{{ query }}"></label>
@@ -23,7 +25,9 @@
     </select></label>
     <button type="submit">搜索</button>
   </form>
-  <p class="meta">选择专题或主题类型时仅搜索讨论；搜索问题、新闻或专题名称时请选全部专题和全部类型。</p>
+  </header>
+  <div class="read-columns">
+  <div class="read-content">
   {% if message %}
   <p class="state error" id="search-error">{{ message }}</p>
   {% endif %}
@@ -35,7 +39,7 @@
     {% else %}
     <ul class="search-results" data-list-content>
       {% for item in result["items"] %}
-      <li><a href="{{ item.publicUrl }}">{{ item.title }}</a><span class="meta">{{ {'problem': '问题', 'news': '新闻', 'discussion': '讨论', 'community': '专题'}.get(item.kind, '') }}</span></li>
+      <li><a href="{{ item.publicUrl }}">{{ item.title }}</a><span class="meta">{{ {'problem': '问题', 'news': '新闻', 'discussion': '讨论', 'community': '专题'}.get(item.kind, '') }}{% if item.trialEdition is defined %} · {{ '人工已审' if item.trialEdition.review == 'reviewed' else '待核对' }}{% endif %}</span></li>
       {% endfor %}
     </ul>
     {% endif %}
@@ -43,5 +47,11 @@
   {% elif not message %}
   <p>可以搜问题编号、新闻或讨论标题。</p>
   {% endif %}
+  </div>
+  <aside class="read-aside">
+    <h2>搜索范围</h2>
+    <p>选择专题或主题类型时仅搜索讨论；搜索问题、新闻或专题名称时请选全部专题和全部类型。</p>
+  </aside>
+  </div>
 </div>
 {% endblock %}

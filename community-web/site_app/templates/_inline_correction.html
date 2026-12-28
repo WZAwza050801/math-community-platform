@@ -1,0 +1,9 @@
+{% if correctionCsrf %}
+<details class="pc-report" id="problem-correction">
+  <summary>提交纠错 <span>指出题目中的错误或遗漏</span></summary>
+  {% set uid = draft.uid if draft is defined else item.problemUid %}
+  {% set snapshot = request.app.state.expert_snapshot if draft is defined or revised else '' %}
+  {% set csrf = correctionCsrf %}{% set intent = correctionIntent %}
+  {% include "_correction_fields.html" %}
+</details>
+{% endif %}

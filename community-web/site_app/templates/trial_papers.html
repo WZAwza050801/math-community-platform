@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}论文库 · Mathesis{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/static/campus-papers.css?v=1">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+<script defer src="/static/campus-papers.js?v=1"></script>
+{% endblock %}
+{% block body_class %}campus-papers{% endblock %}
+{% block body %}
+<article class="pp">
+  <header>
+    <div>
+      <h1>论文库 <em lang="en">Papers</em></h1>
+      <p>从 {{ papers | length }} 篇主要论文出发，查阅对应的 {{ total }} 道题。</p>
+    </div>
+    {% if papers %}<a class="pp-button" href="{{ export_href }}" title="导出当前结果为 RIS 书目">导出书目</a>{% endif %}
+  </header>
+  <form class="pp-filter" action="/papers" method="get" role="search" aria-label="检索论文">
+    <input type="search" name="q" maxlength="160" value="{{ q }}" aria-label="论文题名、作者、arXiv 编号或 DOI" placeholder="按论文题名、作者、arXiv 编号或 DOI 搜索">
+    <select name="field" aria-label="领域">
+      <option value="">全部领域</option>
+      {% for name in fields %}<option{% if name == field %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    <select name="year" aria-label="年份">
+      <option value="">年份</option>
+      {% for value in years %}<option{% if value == year %} selected{% endif %}>{{ value }}</option>{% endfor %}
+    </select>
+    <button class="pp-button pp-primary" type="submit">搜索</button>
+    {% if q or field or year %}<a href="/papers">清除筛选</a>{% endif %}
+  </form>
+  <div class="pp-grid">
+    {% for paper in papers %}
+    <section class="pp-card">
+      <canvas class="pp-art" width="720" height="270" aria-hidden="true"></canvas>
+      <div>
+        <p class="pp-meta">{{ paper.year }}　 /　 {{ paper.field }}</p>
+        <h2 class="pp-title"><a data-problem-math href="/papers/{{ paper.ref }}">{{ paper.title }}</a></h2>
+        <p class="pp-authors">{{ paper.authors }}</p>
+        <div class="pp-bottom">
+          <a class="pp-badge" href="{{ paper.catalog_href }}" aria-label="当前收录 {{ paper.count }} 道题，在题库检索">{{ paper.count }} 道关联题</a>
+          <a href="/papers/{{ paper.ref }}">查看论文 →</a>
+        </div>
+      </div>
+    </section>
+    {% else %}
+    <section class="pp-empty"><h2>没有找到匹配的论文</h2><p>请检查关键词或放宽筛选条件。 <a href="/papers">全部论文</a></p></section>
+    {% endfor %}
+  </div>
+</article>
+{% endblock %}

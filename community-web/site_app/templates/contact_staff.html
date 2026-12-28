@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}用户反馈 · 站务 · Mathesis{% endblock %}
+{% block head %}
+{% include "_private_session_head.html" %}
+<link rel="stylesheet" href="/static/campus-feedback.css?v=1">
+<script>document.documentElement.classList.add('contact-staff-checking');</script>
+<script defer src="/static/contact-staff.js"></script>
+{% endblock %}
+{% block body %}
+{% set private_label = '用户反馈' %}{% set private_reopen = '/staff/contact' %}
+{% include "_private_session_status.html" %}
+<p class="wrap" data-contact-staff-status role="status">正在核对站务权限…</p>
+<article class="fb" data-contact-staff-private data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}" {% if staffUI %}data-private-session-check="/api/v1/trial-staff-access?role=staff"{% endif %}>
+  <nav aria-label="面包屑"><a href="{{ '/staff/workbench' if staffUI else '/staff/topics' }}">站务工作台</a> / <a href="/staff/contact">用户反馈</a>{% if item %} / 处理详情{% endif %}</nav>
+  {% if item %}
+    {% include "_contact_case.html" %}
+    {% if item.state in ('open','handling') %}
+    <section class="fb-card">
+      <div class="fb-title">
+        <h2>处理反馈</h2>
+        {% if item.state=='open' %}
+        <form method="post" action="/staff/contact/{{ item.id }}/start">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">标记为处理中</button>
+        </form>
+        {% endif %}
+      </div>
+      {% if item.user_id or item.email %}
+        <form method="post" action="/staff/contact/{{ item.id }}/reply">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label>回复内容<textarea name="reply" rows="5" maxlength="4000" required placeholder="说明处理结果，或提供下一步操作建议。"></textarea></label>
+          <p class="fb-muted">{{ '回复会出现在提交人的「我的反馈」中，并发送站内通知。' if item.user_id else '将向上方访客邮箱发送邮件，请先核对内容。' }}发送后无法修改。</p>
+          <button class="fb-primary" type="submit">{{ '发送站内回复' if item.user_id else '发送邮件回复' }}</button>
+        </form>
+      {% else %}
+        <p>访客未留邮箱，无法回复。处理完成后请办结。</p>
+        <form method="post" action="/staff/contact/{{ item.id }}/close"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="fb-primary" type="submit">标记为已处理</button></form>
+      {% endif %}
+    </section>
+    {% endif %}
+    <a href="/staff/contact">← 返回反馈列表</a>
+  {% else %}
+    <div class="fb-title"><h1>用户反馈</h1><a href="/staff/contact?state=pending">待跟进 →</a></div>
+    <p class="fb-muted">打开反馈查看原文、受理或回复。待跟进包含待处理、处理中以及需要确认的邮件。</p>
+    {% include "_contact_list.html" %}
+  {% endif %}
+</article>
+{% endblock %}

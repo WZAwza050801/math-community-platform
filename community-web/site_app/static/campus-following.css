@@ -1,0 +1,77 @@
+/* The following feed and private directory use the campus account palette. */
+body.campus-following {
+  --channel: #38a68c; --accent: #087b65; --tint: #e9f8f4;
+  --fl-link: #1e63cc; --fl-person: #5148be; --fl-lilac: #eeeeff;
+}
+[data-color-scheme=dark] body.campus-following {
+  --accent: #7bdfc1; --tint: #173d37; --fl-link: #9bc5ff;
+  --fl-person: #c0bbff; --fl-lilac: #323054;
+}
+.fl header { flex-wrap: nowrap; }
+.fl header .pp-button { flex: none; font-weight: 600; }
+.fl .pp-columns > section { padding-block: 18px; }
+.fl-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.fl-tabs a { color: var(--muted); font-size: 14px; padding: 13px 0; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.fl-tabs a[aria-current] { color: var(--ink); font-weight: 600; border-color: var(--channel); }
+.fl-filter, #add-follow form { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0; }
+.fl-filter { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.fl-filter :is(input,select), #add-follow input { padding-inline: 10px; height: 36px; }
+.fl-filter input { flex: 1 1 156px; }
+.fl-filter select { max-width: min(190px,100%); }
+.fl-filter small { margin-left: auto; font-size: 13px; }
+.fl .fl-filter a, .fl .fl-link, .fl-empty a, .fl .fl-more a { font-size: 14px; color: var(--fl-link); }
+.fl-rows { padding: 0; margin: 0; list-style: none; }
+.fl-rows li { display: flex; align-items: center; gap: 14px; min-height: 88px; padding: 17px 0; }
+.fl-rows li + li, .fl .fl-more { border-top: 1px solid var(--line); }
+.fl-rows li > div { min-width: 0; flex: 1; }
+.fl-avatar { background: var(--fl-lilac); color: var(--fl-person); border-radius: 50%; font-weight: 600; display: grid; place-items: center; width: 36px; height: 36px; flex: none; }
+.fl-avatar.community { color: var(--accent); background: var(--tint); border-radius: 8px; }
+.fl-rows .fl-title { color: var(--ink); font-size: 15px; font-weight: 600; line-height: 1.6; }
+.fl .fl-title:hover { color: var(--fl-link); }
+.fl-meta { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.fl-meta, .fl-meta a, .fl-rows small { color: var(--muted); font-size: 13px; }
+.fl-meta a:hover { color: var(--accent); }
+.fl-rows small { max-width: 90px; text-align: right; }
+.fl-rows form { margin: 0; }
+.fl-rows .pp-button { font-size: 13px; padding-inline: 12px; }
+.fl .fl-empty { color: var(--muted); text-align: center; padding: 40px 0; font-size: 14px; }
+.fl .fl-more { padding-top: 16px; text-align: center; color: var(--muted); }
+.fl .fl-link { display: inline-block; margin-top: 16px; }
+.fl .fl-counts a, .fl .fl-shortcut { display: flex; align-items: center; color: var(--ink); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.fl .fl-shortcut { font-size: 14px; }
+.fl .fl-counts span { margin-left: auto; color: var(--muted); }
+.fl .fl-shortcut .fl-avatar { width: 28px; height: 28px; font-size: 13px; }
+.fl aside h2 { margin-bottom: 10px; }
+.fl aside p { color: var(--muted); }
+#add-follow form { margin-top: 16px; }
+#add-follow input { flex: 1 1 126px; }
+@media (max-width: 900px) {
+  .fl .pp-columns { grid-template-columns: minmax(0,1fr); }
+  .fl-filter select { max-width: 155px; }
+}
+@media (max-width: 620px) {
+  .fl header { gap: 8px; }
+  .fl h1 { font-size: 23px; }
+  .fl h1 em { font-size: 16px; }
+  .fl header p { font-size: 13px; }
+  .fl-tabs { gap: 6px 14px; justify-content: space-between; }
+  .fl-tabs a { font-size: 13px; }
+  .fl-filter { gap: 8px; }
+  .fl-filter:has(select) { display: grid; grid-template-columns: minmax(0,1fr) auto auto; }
+  .fl .fl-filter select { width: 100%; max-width: none; padding-inline: 7px; font-size: 14px; }
+  .fl-filter:has([name=sort]) select[name=community] { grid-column: 1 / -1; }
+  .fl-filter button.pp-button { padding-inline: 10px; }
+  .fl-rows li { gap: 10px; }
+  .fl-rows li[data-topic] { display: grid; grid-template-columns: 32px minmax(0,1fr); gap: 5px 10px; }
+  .fl-rows li[data-topic] .fl-avatar { align-self: start; }
+  .fl-rows small { grid-column: 2; text-align: left; max-width: none; }
+  .fl .fl-avatar { height: 32px; width: 32px; font-size: 14px; }
+  .fl-rows .fl-title { font-size: 14px; }
+  .fl-meta { gap: 2px 10px; }
+  .fl-rows .pp-button { padding-inline: 8px; }
+}
+@media (max-width: 370px) {
+  .fl h1 em, .fl-filter small { display: none; }
+  .fl-tabs { gap: 4px 6px; }
+  .fl-tabs a { font-size: 12px; }
+}

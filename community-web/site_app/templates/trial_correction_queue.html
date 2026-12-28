@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}题卡纠错队列 · Mathesis{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}<link rel="stylesheet" href="/static/campus-feedback.css?v=1">
+<link rel="stylesheet" href="/static/campus-corrections.css?v=1">{% endblock %}
+{% block body %}
+{% set private_label = '题卡纠错队列' %}{% set private_reopen = '/staff/problem-corrections' %}
+{% include "_private_session_status.html" %}
+<article class="fb pc" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}" data-private-session-check="/api/v1/trial-staff-access?role={{ access_role }}">
+  <nav>{% if 'staff' in viewer.roles %}<a href="/staff/workbench">站务工作台</a> / {% endif %}题目审核</nav>
+  <h1>题卡纠错队列</h1>
+  <p class="fb-muted">{% if not details %}站务仅可查看队列概况。纠错正文由审校员处理。{% elif access_role=='archive_publisher' %}请核对修订差异和公式，确认无误后发布。{% else %}主库修订需送审后发布。采纳试读稿纠错后，请在专家审校中核对修订。{% endif %}</p>
+  {% include "_correction_list.html" %}
+</article>
+{% endblock %}

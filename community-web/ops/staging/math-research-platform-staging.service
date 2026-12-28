@@ -1,11 +1,11 @@
 [Unit]
-Description=Mathematics research platform private staging
+Description=Mathematics research platform real-200 trial staging (mathesis-staging loopback HTTPS)
 
 [Service]
 Type=exec
-WorkingDirectory=%h/Wholeworks/wanganan/math-research-platform/deploy/current/community-web
-EnvironmentFile=%h/Wholeworks/wanganan/math-research-platform/deploy/staging.env
-ExecStart=%h/Wholeworks/wanganan/math-research-platform/deploy/current/community-web/.venv/bin/python -m uvicorn ops.staging.service:application --host 127.0.0.1 --port 18640 --workers 1 --limit-concurrency 256 --timeout-keep-alive 5 --timeout-graceful-shutdown 20 --no-access-log --no-proxy-headers --no-server-header
+WorkingDirectory=%h/math-research-platform/deploy/current/community-web
+EnvironmentFile=%h/math-research-platform/deploy/staging.env
+ExecStart=%h/math-research-platform/deploy/current/community-web/.venv/bin/python -m uvicorn site_app.internal_archive:app --host 127.0.0.1 --port 18640 --ssl-keyfile=%h/math-research-platform/deploy/tls/loopback-key.pem --ssl-certfile=%h/math-research-platform/deploy/tls/loopback-cert.pem --workers 1 --limit-concurrency 256 --timeout-keep-alive 5 --timeout-graceful-shutdown 20 --no-access-log --no-proxy-headers --no-server-header
 Restart=on-failure
 RestartSec=5s
 TimeoutStopSec=30s

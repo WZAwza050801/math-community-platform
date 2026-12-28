@@ -1,0 +1,82 @@
+{% extends "space_history.html" %}
+{% set comparing = true %}
+
+{% macro picker(field, title, row) %}
+  <label>{{ title }}
+    <select name="{{ field }}" id="sh-{{ field }}">
+      {% for item in snapshots %}
+      <option value="{{ item.revision }}" {% if item.revision == row.revision %}selected{% endif %}>第 {{ item.revision }} 版{% if item.revision == room.revision %} · 当前{% endif %}</option>
+      {% endfor %}
+    </select>
+  </label>
+{% endmacro %}
+
+{% macro side(field, title, row, spans) %}
+<section class="sh-side">
+  <div class="rs-between">
+    <small>{{ title }} · 第 {{ row.revision }} 版</small>
+    {{ stamp(row) }}
+  </div>
+  <div class="sh-text">{% for changed, part in spans %}{% if part is number %}<a href="#sh-formula-{{ part }}">共同公式 {{ part }} ↓</a>{% elif not changed %}{{ part }}{% elif field == 'left' %}<del>{{ part }}</del>{% else %}<ins>{{ part }}</ins>{% endif %}{% endfor %}</div>
+  <a href="{{ url }}/history?version={{ row.revision }}">阅读第 {{ row.revision }} 版 →</a>
+</section>
+{% endmacro %}
+
+{% block records %}
+<section class="ib-box">
+  <div class="rs-between">
+    <div class="rs-line">
+      <h2>{{ room.title }}</h2>
+      {% if left %}<span class="rs-tag waiting">第 {{ left.revision }} 版 → 第 {{ right.revision }} 版</span>{% endif %}
+    </div>
+    <a href="{{ url }}/history">版本记录 →</a>
+  </div>
+  {% if left %}
+  <form id="sh-picker" method="get" action="{{ url }}/compare" class="rs-between">
+    <div class="rs-line">{{ picker('left', '原稿', left) }}{{ picker('right', '对照稿', right) }}</div>
+    <div class="rs-line">
+      <a href="{{ url }}/compare?left={{ right.revision }}&amp;right={{ left.revision }}">交换版本</a>
+      <button class="ac-btn solid" type="submit">更新对比</button>
+    </div>
+  </form>
+  <div class="sh-pair">
+    {{ side('left', '原稿', left, old) }}
+    {{ side('right', '对照稿', right, new) }}
+  </div>
+  <div class="rs-between">
+    {% if left.revision == right.revision %}<p role="status">两边选中了同一版，请另选一版。</p>
+    {% elif not removed and not added %}<p role="status">两个版本的内容相同。</p>
+    {% else %}<p><span class="sh-minus">删除 {{ removed }} 字符</span>　<span class="sh-plus">新增 {{ added }} 字符</span></p>{% endif %}
+    <small>按笔记源码统计，包含空格和换行</small>
+  </div>
+  {% if common %}
+  <section class="sh-common">
+    <h3>共同公式</h3>
+    {% for formula in common %}<div class="formula-scroll" id="sh-formula-{{ loop.index }}"><code class="formula-src">{{ formula }}</code></div>{% endfor %}
+  </section>
+  {% endif %}
+  {% else %}
+  <p class="sh-empty">至少需要两个已发布的版本才能对比。</p>
+  <a class="ac-btn solid" href="{{ url }}/note/edit">协作编辑</a>
+  {% endif %}
+</section>
+{% if left %}
+<div class="sh-more">
+  <section class="ib-box">
+    <h2>原稿 · 第 {{ left.revision }} 版</h2>
+    {% if left.revision != room.revision %}
+      <p>当前共享笔记为第 {{ room.revision }} 版。恢复前请核对原稿内容。</p>
+      {{ restore(left.revision) }}
+    {% else %}<p>原稿是当前版本。交换版本后可恢复较早的内容。</p>{% endif %}
+  </section>
+  <section class="ib-box">
+    <h2>继续研究</h2>
+    <nav class="rs-between" aria-label="相关入口">
+      <a href="/problems/{{ room.uid|urlencode }}">关联题目 ↗</a>
+      <a href="{{ url }}">返回空间</a>
+      <a href="{{ url }}/note/edit">协作编辑 →</a>
+    </nav>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

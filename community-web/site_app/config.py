@@ -18,6 +18,7 @@ class Settings:
     demo_fixtures: bool
     session_secret: str
     public_origin: str
+    allow_any_email: bool = False
 
     @classmethod
     def from_env(cls) -> Settings:

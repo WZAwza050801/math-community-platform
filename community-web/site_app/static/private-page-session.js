@@ -10,6 +10,7 @@
   const recoveredItems = status.querySelector('[data-private-draft-items]');
   const identity = document.querySelector('header .account');
   const owner = page.dataset.privateOwner;
+  const accessUrl = page.dataset.privateSessionCheck || '/api/v1/me/notifications/summary';
   const label = page.dataset.privateLabel;
   const draftKind = status.dataset.privateDraftKind || '申诉';
   const hiddenLabel = page.dataset.privateHiddenLabel || label;
@@ -63,13 +64,13 @@
     retry.hidden = true;
     reopen.hidden = true;
     try {
-      const response = await fetch('/api/v1/me/notifications/summary', {
+      const response = await fetch(accessUrl, {
         credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
       });
       if (current !== sequence) return;
-      if (response.status === 401 || response.status === 403) {
+      if (response.status === 401 || response.status === 403 || response.status === 404) {
         changed = true;
-        message.textContent = `登录已失效，请重新打开${label}。`;
+        message.textContent = page.dataset.privateSessionCheck ? `访问权限已变化，请重新打开${label}。` : `登录已失效，请重新打开${label}。`;
         reopen.hidden = false;
         showRecoveryOption();
         return;
@@ -116,7 +117,7 @@
     status.setAttribute('aria-busy', 'true');
     message.textContent = '正在核对原账号…';
     try {
-      const response = await fetch('/api/v1/me/notifications/summary', {
+      const response = await fetch(accessUrl, {
         credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
       });
       if (current !== sequence) return;

@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}{{ paper.title }} · 论文详情 · Mathesis{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/static/campus-papers.css?v=1">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+<script defer src="/static/campus-papers.js?v=1"></script>
+<script defer src="/static/campus-bookmarks.js?v=1"></script>
+{% endblock %}
+{% block body_class %}campus-papers{% endblock %}
+{% block body %}
+{% set uid = question.uid %}
+{% set problem = '/problems/' ~ uid %}
+{% set target -%}
+  {% if primary and primary.page %}PDF 第 {{ primary.page }} 页{% elif primary and primary.line_start %}TeX 第 {{ primary.line_start }}{% if primary.line_end != primary.line_start %}–{{ primary.line_end }}{% endif %} 行{% else %}见定位说明{% endif %}
+{%- endset %}
+<article class="pp">
+  <header>
+    <div>
+      <h1>原文对照 <em lang="en">Paper reader</em></h1>
+      <p><a href="/papers">论文库</a>　/　{{ uid.removeprefix('op-2026-') }}　·　{{ question.field }} / {{ question.topic }}</p>
+    </div>
+    <div class="pp-actions">
+      <a class="pp-button" href="/account/share/paper/{{ paper.ref | urlencode }}">分享论文</a>
+      <button class="pp-button" type="button" data-copy hidden>复制引用</button>
+      {% if favoriteCsrf %}
+      <form method="post" action="/account/bookmarks/papers/save" data-reading-owner="{{ viewer.handle }}">
+        <input type="hidden" name="csrf" value="{{ favoriteCsrf }}">
+        <input type="hidden" name="paperRef" value="{{ paper.ref }}">
+        <input type="hidden" name="problemUid" value="{{ uid }}">
+        <button class="pp-button" name="action" value="{{ 'remove' if favoriteSaved else 'save' }}">{{ '取消收藏' if favoriteSaved else '收藏论文' }}</button>
+      </form>
+      {% endif %}
+      <a class="pp-button pp-primary" href="/account/notes?uid={{ uid | urlencode }}">添加笔记</a>
+    </div>
+  </header>
+  <div class="pp-columns">
+    <div class="pp-body">
+      <section class="pp-reader">
+        <h2 class="pp-mobile-title pp-title" data-problem-math>{{ paper.title }}</h2>
+        <div class="pp-tools">
+          <span>{{ primary.doc_id if primary else paper.paper_id }}</span>
+          <span class="pp-badge">{{ target }}</span>
+          {% if primary and primary.url %}<a href="{{ primary.url }}" target="_blank" rel="noopener noreferrer">arXiv 原文 ↗</a>{% endif %}
+          {% if primary and primary.read_href %}<a href="{{ primary.read_href }}">站内查阅</a>{% endif %}
+        </div>
+        {% if primary and (primary.page or primary.line_start) %}
+        <div class="pp-local" hidden data-kind="{{ primary.kind }}" data-digest="{{ primary.sha256 }}" data-start="{{ primary.page or primary.line_start }}" data-end="{{ primary.line_end or primary.page }}">
+          <button type="button" class="pp-button" data-open>打开本机 {{ primary.kind }}</button>
+          <input type="file" hidden accept="{{ '.pdf' if primary.page else '.tex' }}" aria-label="选择本机原文">
+          <span>仅在本机核对版本和定位，文件不会上传。</span>
+          <span role="status" aria-live="polite"></span>
+          <div class="pp-controls" hidden>
+            <button type="button" data-step="-1">上一页</button>
+            <output></output>
+            <button type="button" data-step="1">下一页</button>
+            <button type="button" data-size aria-label="切换缩放比例">100%</button>
+          </div>
+          <div class="pp-document" hidden tabindex="0" aria-label="本机原文"></div>
+        </div>
+        {% endif %}
+        <div class="pp-page" role="region" aria-label="关联题目试读稿" tabindex="0">
+          <p class="pp-kicker">关联题目 · 第 {{ release.version }} 版试读稿</p>
+          <div class="pp-prose" data-problem-math>{{ release.markdown }}</div>
+        </div>
+      </section>
+      <section id="related">
+        <div class="pp-row"><h2>关联问题 · {{ paper.count }}</h2><a href="{{ paper.catalog_href }}">在题库中检索 →</a></div>
+        <ol class="pp-related">
+          {% for item in paper['items'] %}
+          <li{% if uid == item.uid %} aria-current="true"{% endif %}>
+            <div><span class="pp-badge">{{ item.uid.removeprefix('op-2026-') }}</span> <small>第 {{ item.version }} 版</small></div>
+            <a href="/problems/{{ item.uid | urlencode }}" data-problem-math>{{ item.label or item.title }}</a>
+            {% if uid == item.uid %}<small>当前对照</small>{% else %}<a href="/papers/{{ paper.ref }}?uid={{ item.uid | urlencode }}">切换对照 →</a>{% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+      </section>
+    </div>
+    <aside>
+      <section>
+        <h2>论文定位</h2>
+        <h3 class="pp-title" data-problem-math>{{ paper.title }}</h3>
+        <p class="pp-authors">{{ paper.authors }}</p>
+        <dl>
+          <div><dt>期刊</dt><dd>{{ paper.journal }}</dd></div>
+          <div><dt>年份</dt><dd>{{ paper.year }}</dd></div>
+          <div><dt>arXiv</dt><dd>{{ paper.paper_id }}</dd></div>
+          {% if paper.doi %}<div><dt>DOI</dt><dd>{{ paper.doi }}</dd></div>{% endif %}
+          <div><dt>原文位置</dt><dd>{{ target }}</dd></div>
+        </dl>
+        <details class="pp-citation"><summary>引用格式</summary><p>{{ citation }}</p></details>
+      </section>
+      <section>
+        <h2>本题标记</h2>
+        <p class="pp-mark">{{ question.locator or '暂无定位说明' }}</p>
+        {% for entry in comparisons %}
+        <p>对照文献 · {% if entry.url %}<a href="{{ entry.url }}" target="_blank" rel="noopener noreferrer">{{ entry.label }} ↗</a>{% else %}{{ entry.label }}{% endif %}</p>
+        {% endfor %}
+        <p class="pp-meta">位置据归档记录，结论与后续进展待核对。</p>
+        <div class="pp-bottom"><a href="#related">查看关联题目 →</a></div>
+      </section>
+      <section>
+        <h2>当前题目</h2>
+        <p><span class="pp-badge">{{ uid.removeprefix('op-2026-') }}</span> <span class="pp-state">文献时点 · {{ question.source_status }}</span></p>
+        <p data-problem-math>{{ question.title }}</p>
+        <p><a href="{{ problem }}">进入题目档案 →</a></p>
+        <p><a href="{{ problem }}/progress">研究进展与证据 →</a></p>
+      </section>
+    </aside>
+  </div>
+</article>
+{% endblock %}

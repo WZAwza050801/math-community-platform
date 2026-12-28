@@ -1,0 +1,66 @@
+<section class="ib-box sh-box" id="invite">
+  <div class="sj-head">
+    <h2>邀请二维码</h2>
+    <a href="{{ url }}/invite">直接邀请好友 →</a>
+  </div>
+  {% if invite %}
+  <div class="sj-code">
+    <img data-qr="{{ invite }}" alt="申请加入空间的二维码" width="204" height="204">
+    <div>
+      <span class="sj-badge">邀请中</span>
+      <h3>扫码申请加入</h3>
+      <p>请好友连接校园网，登录后扫码申请。</p>
+      <p>{{ expiry }} 失效</p>
+      <a data-qr-save download="mathesis-invite.png" hidden>下载邀请二维码 ↓</a>
+    </div>
+  </div>
+  {{ copy(invite, '邀请链接') }}
+  <div data-invite-review>
+    {% if pending %}<details>
+      <summary>重新生成或撤销二维码</summary>
+    {% endif %}
+    <form method="post" class="sj-renew">
+      {{ token() }}
+      <input type="hidden" name="code" value="{{ code }}">
+      <input type="hidden" name="previous" value="{{ code }}">
+      <input type="hidden" name="reviewed" value="{{ pending|map(attribute='handle')|join(',') }}">
+      <p>重新生成或撤销会让旧码和邀请链接失效，清除待审申请。已加入的成员不受影响。</p>
+      <div class="sj-buttons">
+        <button class="ac-btn" name="action" value="issue">重新生成</button>
+        <button class="ac-btn danger" name="action" value="revoke">撤销二维码</button>
+      </div>
+    </form>
+    {% if pending %}</details>{% endif %}
+  </div>
+  {% else %}
+  <form method="post" class="sj-start">
+    {{ token() }}<input type="hidden" name="previous" value="">
+    <svg viewBox="0 0 40 40" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6">
+      <path d="M4 4h11v11H4zM25 4h11v11H25zM4 25h11v11H4zM24 24h5v5h7v7h-5M24 32v5M35 22v3M20 4v5M4 20h11M20 16v9"/>
+      <path d="M8 9.5h3M29 9.5h3M8 30.5h3"/>
+    </svg>
+    <h3>邀请好友扫码加入</h3>
+    <p>二维码和邀请链接有效期为 24 小时。好友连接校园网并登录后即可申请，由你审核。</p>
+    <button class="ac-btn solid" name="action" value="issue">生成邀请二维码</button>
+  </form>
+  {% endif %}
+</section>
+<section class="ib-box sh-box" id="requests" aria-live="polite">
+  <div class="sj-head">
+    <h2>加入申请 <small>{{ pending|length }}</small></h2>
+    <a href="{{ url }}/members">成员管理 →</a>
+  </div>
+  {% for person in pending %}
+  <form method="post" class="sj-person">
+    {{ token() }}<input type="hidden" name="code" value="{{ code }}"><input type="hidden" name="handle" value="{{ person.handle }}">
+    <span class="ib-face" aria-hidden="true">{{ person.nickname[:1] }}</span>
+    <div><strong>{{ person.nickname }}</strong><br><a href="/users/{{ person.handle|urlencode }}">@{{ person.handle }}</a></div>
+    <div class="sj-buttons">
+      <button class="ac-btn solid" name="action" value="approve">同意加入</button>
+      <button class="ac-btn" name="action" value="reject">拒绝</button>
+    </div>
+  </form>
+  {% else %}
+  <p>暂无待审核的申请。收到新申请时，你也会在<a href="/account/notifications">通知中心</a>收到提醒。</p>
+  {% endfor %}
+</section>

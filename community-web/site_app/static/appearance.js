@@ -45,16 +45,16 @@
     const select = document.querySelector('[data-appearance-mode]');
     const checkbox = document.querySelector('[data-appearance-privacy]');
     const status = document.querySelector('[data-appearance-status]');
-    if (!select || !checkbox || !status) return;
-    select.disabled = false;
-    checkbox.disabled = false;
+    if (!status) return;
+    if (select) select.disabled = false;
+    if (checkbox) checkbox.disabled = false;
     status.textContent = '';
-    select.addEventListener('change', () => {
+    select?.addEventListener('change', () => {
       mode = validMode(select.value);
       apply();
       status.textContent = persist(modeKey, mode) ? '外观已保存到本浏览器。' : '仅在当前页面生效；浏览器存储不可用。';
     });
-    checkbox.addEventListener('change', () => {
+    checkbox?.addEventListener('change', () => {
       privacy = checkbox.checked;
       apply();
       status.textContent = persist(privacyKey, privacy ? '1' : '0') ? '页头显示设置已保存到本浏览器。' : '仅在当前页面生效；浏览器存储不可用。';

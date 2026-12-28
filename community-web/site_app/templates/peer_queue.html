@@ -1,0 +1,57 @@
+{% extends "expert_base.html" %}
+{% block title %}待复核 · Mathesis{% endblock %}
+{% block review %}
+<header class="er-head rt-head">
+  <div><h1>待复核</h1><p>仅列出你尚未复核的他人送审稿，按送审时间从早到晚排列。</p></div>
+  <a class="rt-find" href="/staff/question-bank?mine=review">批量复核 →</a>
+</header>
+{% if receipt %}
+<section class="pr-receipt" role="status">
+  <strong>{{ '已通过复核' if receipt.action=='agree' else '已退回修订' }}</strong>
+  · {{ receipt.uid }} · 修订 {{ receipt.number }} · {{ local_time(receipt.created) }}
+  <details><summary>查看我的复核意见</summary><p>{{ receipt.reason }}</p>
+    <a href="/staff/expert-review/{{ receipt.uid }}#events">查看审校记录 →</a></details>
+</section>
+{% endif %}
+<form method="get" class="er-row rt-search" role="search">
+  {% if filters.stage %}<input type="hidden" name="stage" value="{{ filters.stage }}">{% endif %}
+  <input name="q" type="search" aria-label="搜索待复核题目" placeholder="题号、题名或 MSC" maxlength="120" value="{{ filters.q }}">
+  <button>搜索</button>{% if filters.q %}<a href="{{ href(q='',page=1) }}">清除</a>{% endif %}
+</form>
+<nav class="rt-tabs pr-tabs" aria-label="按复核进度筛选">
+  {% for key,label in stages.items() %}
+    <a href="{{ href(stage=key,page=1) }}" {% if filters.stage==key %}aria-current="page"{% endif %}>{{ label }} <b>{{ counts[key] }}</b></a>
+  {% endfor %}
+</nav>
+{% if rows %}
+<div class="er-row er-summary"><span>共 {{ total }} 道题</span><span>送审时间 · 北京时间</span></div>
+<ul class="rt-list">
+{% for task,item in rows %}
+<li>
+  <a class="rt-task" href="{{ href(uid=task.uid,draft=task.draft) }}">
+    <div>
+      <div class="er-row"><span class="er-badge">{{ task.votes }} / 2 人通过</span>
+        {% if task.again %}<span class="er-badge er-C">再次送审</span>{% endif %}
+        {% if task.stale %}<span class="er-badge er-returned">主库已更新</span>{% endif %}
+        <small>{{ task.uid }}</small>
+      </div>
+      <h2 data-problem-math>{{ task.title }}</h2>
+      {% if task.reason %}<p class="rt-note">{{ task.reason }}</p>{% endif %}
+      <small>主审 @{{ task.handle or '已关闭账号' }} · 修订 {{ task.draft }}　{{ item.msc|join(' · ') }}</small>
+    </div>
+    <div><time datetime="{{ task.created }}">{{ local_time(task.created) }}</time><strong>对照修订 →</strong></div>
+  </a>
+</li>
+{% endfor %}
+</ul>
+<nav class="er-row er-pages" aria-label="翻页">
+  {% if page>1 %}<a href="{{ href(page=page-1) }}">← 上一页</a>{% endif %}
+  <span>{{ page }} / {{ pages }}</span>{% if page<pages %}<a href="{{ href(page=page+1) }}">下一页 →</a>{% endif %}
+</nav>
+{% elif filters.q or filters.stage %}
+<section class="rt-empty"><h2>没有符合条件的送审稿</h2><a href="{{ root }}">查看全部待复核题目</a></section>
+{% else %}
+<section class="rt-empty"><h2>暂时没有需要你复核的题目</h2><p>你主审的稿件不会进入此队列。</p>
+  <a href="{{ tasks_url }}">查看我的审校 →</a></section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,117 @@
+{% extends "campus_inbox.html" %}
+{% set url = '/account/spaces/' ~ room.id %}
+{% set chat = url ~ '/chat' %}
+{% set history = chat ~ '/history' %}
+{% set private_label = '聊天记录' if archive else '空间群聊' %}
+{% set english = 'Chat History' if archive else 'Group Chat' %}
+{% set private_reopen = '/account/spaces' %}
+{% set anchor = 'workspace' %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/space-chat.css?v=1">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+<script defer src="/static/space-realtime.js?v=1"></script>
+<script defer src="/static/space-chat.js?v=2"></script>
+{% endblock %}
+{% block description %}<a href="{{ url }}">返回空间</a>　/　仅成员可见{% endblock %}
+{% block action %}<a class="ac-btn solid" href="{{ chat if archive else history }}">{{ '返回群聊' if archive else '聊天记录' }}</a>{% endblock %}
+
+{% macro filter_url(who, kind) %}{{ history }}?{{ dict(q=filters.q, sender=who, scope=kind)|urlencode }}#results{% endmacro %}
+{% block inbox %}
+<div id="workspace" class="ib-mail gc" data-base="{{ url }}">
+  {{ token() }}
+  <div class="ib-box ib-threads gc-members">
+    <label hidden data-search-label><span class="ac-sr">查找成员</span><input type="search" placeholder="查找成员" data-search autocomplete="off"></label>
+    <nav aria-label="群聊成员">
+      {% if archive %}<a href="{{ filter_url('', filters.scope) }}" {% if not filters.sender %}aria-current="page"{% endif %}>全部成员</a>{% endif %}
+      {% for handle, person in participants.items() %}
+      {% set mine = handle == viewer.handle %}
+      <a data-peer="{{ handle }}" {% if archive %}
+         href="{{ filter_url(handle, 'all' if filters.scope == 'mine' else filters.scope) }}" {% if filters.sender == handle %}aria-current="page"{% endif %}
+         {% elif mine %}href="{{ url }}/members" aria-current="true"
+         {% else %}href="/users/{{ handle|urlencode }}" data-mention="{{ handle }}" title="在群聊中提及 @{{ handle }}"{% endif %}>
+        <span class="ib-face{{ '' if mine else ' peer' }}" aria-hidden="true">{{ person.nickname[:1] }}</span>
+        <span data-peer-name><strong>{{ person.nickname }}</strong>{% if mine %} · 我{% endif %}
+          <span class="ib-preview">@{{ handle }}</span></span>
+      </a>
+      {% endfor %}
+    </nav>
+    <p data-no-match hidden role="status">没有找到成员。</p>
+    <p class="gc-hint">{{ '选择成员查看其发言。' if archive else '点选其他成员即可 @ 提及。' }}</p>
+    <a class="ib-more" href="{{ url }}/members">空间成员 →</a>
+  </div>
+  <section class="ib-box gc-body" aria-label="{{ private_label }}">
+    <header class="gc-top">
+      <span class="ib-face peer" aria-hidden="true">{{ room.title[:1] }}</span>
+      <div><strong>{{ room.title }}</strong>
+        {% if archive %}<p>按发送时间从新到旧排列</p>{% else %}<p data-sync role="status">正在连接…</p>{% endif %}
+      </div>
+      <details class="ib-options">
+        <summary>更多 ···</summary>
+        <nav class="gc-tools" aria-label="空间工具">
+          <a href="{{ url }}/document/read">实时文档</a><a href="{{ url }}/note">共享笔记</a><a href="{{ url }}/board">数学白板</a><a href="{{ url }}/board/history">白板历史</a><a href="{{ url }}/files">文件管理</a><a href="{{ url }}/schedule">日程安排</a><a href="{{ url }}/activity">讨论与进展</a>
+        </nav>
+      </details>
+    </header>
+    {% if archive %}
+    <form class="gc-find" method="get" action="{{ history }}#results" role="search">
+      <input name="q" type="search" value="{{ filters.q }}" aria-label="搜索聊天记录" maxlength="100" placeholder="搜索消息、昵称或 @用户名" autocomplete="off">
+      <input type="hidden" name="scope" value="{{ filters.scope }}">
+      <input type="hidden" name="sender" value="{{ filters.sender }}">
+      <button class="ac-btn" type="submit">搜索</button>
+    </form>
+    <nav class="ib-tabs" aria-label="消息类型">
+      {% for value,label in [('all','全部'),('mine','我发送的'),('images','图片')] %}
+      <a href="{{ filter_url('' if value == 'mine' else filters.sender, value) }}" {% if filters.scope == value %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+      {% if filters.q or filters.sender or filters.scope != 'all' %}<a href="{{ history }}">重置</a>{% endif %}
+    </nav>
+    <div id="results">
+      {% if filters.sender %}<p>发送人　@{{ filters.sender }}　<a href="{{ filter_url('', filters.scope) }}">取消筛选</a></p>{% endif %}
+      <ol class="gc-records">
+        {% for row in records %}
+        <li>
+          <span class="ib-face{{ '' if row.mine else ' peer' }}" aria-hidden="true">{{ row.name[:1] }}</span>
+          <div>
+            <div class="gc-meta"><strong>{{ row.name }}</strong>{% if row.handle %}<small>@{{ row.handle }}</small>{% endif %}<small>{{ row.when }}</small></div>
+            {% if row.quote %}<blockquote data-problem-math>{{ row.quote }}</blockquote>{% endif %}
+            {% if row.body %}<div class="gc-text" data-problem-math>{{ row.body }}</div>{% endif %}
+            {% if row.image %}{% set photo = chat ~ '/messages/' ~ row.id ~ '/image' %}
+            <a href="{{ photo }}" target="_blank" rel="noopener"><img loading="lazy" src="{{ photo }}" alt="群聊图片"></a>{% endif %}
+            <a class="ib-more" href="{{ chat }}#message-{{ row.id }}">定位到群聊 →</a>
+          </div>
+        </li>
+        {% else %}
+        <li class="ib-empty">{% if filters.q or filters.sender or filters.scope != 'all' or request.query_params.get('before') or request.query_params.get('after') %}没有找到匹配的消息。<a href="{{ history }}">查看全部记录</a>{% else %}还没有聊天记录。<a href="{{ chat }}">去群聊发言</a>{% endif %}</li>
+        {% endfor %}
+      </ol>
+      {% if older or newer %}<nav class="gc-pages" aria-label="记录翻页">
+        {% if newer %}<a class="ac-btn" href="{{ history }}?{{ filters|urlencode }}&amp;after={{ newer }}#results">较新消息</a>{% endif %}
+        {% if older %}<a class="ac-btn" href="{{ history }}?{{ filters|urlencode }}&amp;before={{ older }}#results">更早消息</a>{% endif %}
+      </nav>{% endif %}
+    </div>
+    {% else %}
+    <p class="ib-error" role="alert" data-error hidden></p>
+    <noscript>群聊收发需要开启浏览器脚本。<a href="{{ history }}">查看聊天记录</a></noscript>
+    <div class="gc-log" data-log tabindex="0" aria-label="群聊消息列表">
+      <button type="button" class="ac-btn" data-older hidden>查看更早消息</button>
+      <p class="ib-empty" data-empty hidden>这里还没有消息。发一个公式，邀请组员一起讨论。</p>
+      <ol aria-live="polite" aria-relevant="additions" data-conversation></ol>
+    </div>
+    <button type="button" class="ac-btn" data-bottom hidden>查看新消息 ↓</button>
+    {% if question_info %}{{ question(question_info, true) }}{% endif %}
+    <form data-chat>
+      <div class="gc-row" data-quote hidden><span></span><button class="ac-btn" type="button">取消引用</button></div>
+      <textarea name="body" maxlength="2000" rows="3" aria-label="群聊消息" placeholder="输入消息，支持 $LaTeX$、@成员和图片" data-private-draft-field data-mi="compact"></textarea>
+      <div class="gc-row">
+        <label class="ac-btn">添加图片<input type="file" class="ac-sr" accept="image/png,image/jpeg,image/webp" name="image"></label>
+        <button class="ac-btn" type="button" data-clear hidden>移除图片</button>
+        <small data-image-label>图片最多 2 MB</small>
+        <button class="ac-btn solid" type="submit" title="Ctrl / ⌘ + Enter">发送</button>
+      </div>
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

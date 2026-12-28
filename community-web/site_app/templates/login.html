@@ -19,11 +19,12 @@
     <a href="/register">还没有账号，去注册</a>
     {% if campusTrial %}<a href="/verify">验证邮箱或重发验证码</a>{% endif %}
     <a href="/help">社区使用帮助</a>
+    <a href="/contact">无法登录？联系站务</a>
   </nav>
   <details class="auth-help">
     <summary>忘记密码或无法登录？</summary>
     {% if recoveryAvailable %}
-    <p><a href="/recovery">通过已验证的校园邮箱重置密码</a>。不要向他人提供密码或恢复代码。</p>
+    <p><a href="/recovery">通过已验证的{{ '邮箱' if allowAnyEmail else '校园邮箱' }}重置密码</a>。不要向他人提供密码或恢复代码。</p>
     {% else %}
     <p>当前网页尚未开放自助找回和重置密码。请通过社区已公布的站务渠道核实账号；不要向他人提供密码或验证码。</p>
     {% endif %}

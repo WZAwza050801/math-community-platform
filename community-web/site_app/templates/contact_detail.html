@@ -1,0 +1,11 @@
+{% extends "contact_mine.html" %}
+{% block title %}反馈详情 · Mathesis{% endblock %}
+{% block body %}
+{% set private_label = '反馈详情' %}{% set private_reopen = '/account/contact' %}
+{% include "_private_session_status.html" %}
+<article class="fb fb-compose" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <nav aria-label="面包屑"><a href="/account/contact">我的反馈</a> / 反馈详情</nav>
+  {% include "_contact_case.html" %}
+  <div class="fb-title"><a href="/account/contact">返回我的反馈</a><a href="/contact">提交新反馈 →</a></div>
+</article>
+{% endblock %}

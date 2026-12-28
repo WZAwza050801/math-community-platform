@@ -4,7 +4,7 @@
 {% block body %}
 {% set private_label = '我的举报' %}{% set private_reopen = '/account/reports' %}
 {% include "_private_session_status.html" %}
-<article class="reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+<article class="wrap reading" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
   <h1 tabindex="-1">举报已受理</h1>
   <p>回执编号：{{ receipt.id }}</p>
   <p>已提交给站务处理。受理不代表举报成立，举报本身不会自动改变风评。</p>

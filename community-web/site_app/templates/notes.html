@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}研究笔记 · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/account.css">{% include "_private_session_head.html" %}{% endblock %}
+{% block body %}
+{% set private_label = '研究笔记' %}{% set private_reopen = '/account/notes' %}
+{% include "_private_session_status.html" %}
+<article class="wrap reading private-list" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <p class="crumb"><a href="/account">我的</a> / 研究笔记</p>
+  <h1 tabindex="-1">研究笔记</h1>
+  <p class="meta">笔记仅本人可读，会记录保存时的题目版本。题目撤权后仍可整理本人笔记，但不显示题面或标题。</p>
+  {% if message %}<p class="state error" role="alert">{{ message }}</p>{% endif %}
+  {% if conflict %}
+  <section class="state error" data-note-conflict data-current-revision="{{ conflict.revision }}">
+    <h2>已保存的最新修订：{{ conflict.revision }}</h2>
+    <p>以下是最新已保存正文；你在下方表单中的输入仍保留，尚未覆盖它。</p>
+    <pre class="note-saved-body">{{ conflict.body }}</pre>
+  </section>
+  {% endif %}
+  <section aria-labelledby="note-create-title">
+    <h2 id="note-create-title">新建笔记</h2>
+    <form method="post" action="/account/notes" class="stack" data-note-create>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>题目 UID <input name="problemUid" value="{{ createUid }}" maxlength="80" required autocomplete="off"></label>
+      <label>笔记正文 <textarea name="body" rows="8" maxlength="20000" required data-mi="markdown">{{ createBody }}</textarea></label>
+      <button type="submit">保存研究笔记</button>
+    </form>
+  </section>
+  <h2>本人笔记</h2>
+  {% if not notes %}<p class="state empty">暂无研究笔记。</p>{% endif %}
+  {% for note in notes %}
+  <section id="note-{{ note.noteId }}" data-note-id="{{ note.noteId }}" data-revision="{{ note.revision }}">
+    {% if note.sourceAvailable %}
+    <h2><a href="/problems/{{ note.problemUid | urlencode }}">{{ note.title }}</a></h2>
+    <p class="meta">题目 UID：<code>{{ note.problemUid }}</code></p>
+    {% else %}
+    <h2>题目当前不可读</h2>
+    <p class="meta">题目 UID：<code>{{ note.problemUid }}</code>。不显示已撤权题面或标题。</p>
+    {% endif %}
+    <p class="meta">笔记修订 {{ note.revision }} · 保存时题目版本 {{ note.sourceVersion }} · 更新于 {{ note.updatedAt }}</p>
+    {% if note.sourceChanged %}<p class="state" role="status">题目已有新版本。核对后可显式重绑定，不会自动改写笔记。</p>{% endif %}
+    <form method="post" action="/account/notes/{{ note.noteId | urlencode }}" class="stack">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="expectedRevision" value="{{ note.revision }}">
+      <label>笔记正文 <textarea name="body" rows="8" maxlength="20000" required data-mi="markdown">{% if draftNote == note.noteId %}{{ draftBody }}{% else %}{{ note.body }}{% endif %}</textarea></label>
+      <div>
+        <button type="submit" name="action" value="update">保存修订</button>
+        {% if note.sourceChanged %}<button type="submit" name="action" value="rebase" formnovalidate>重绑定到当前题目版本</button>{% endif %}
+        <button type="submit" name="action" value="delete" formnovalidate>删除笔记</button>
+      </div>
+    </form>
+  </section>
+  {% endfor %}
+</article>
+{% endblock %}

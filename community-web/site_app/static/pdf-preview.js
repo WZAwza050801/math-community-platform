@@ -14,6 +14,7 @@ const filename = root.querySelector('.filename');
 const controls = root.querySelector('.controls');
 const retry = root.querySelector('[data-pdf-retry]');
 const url = root.dataset.pdfUrl;
+const roomFile = /^\/account\/spaces\/[a-f0-9]{24}\/files\/[a-f0-9]{24}\/download$/.test(url);
 let documentPdf = null;
 let currentPage = 1;
 let requestedPage = 1;
@@ -71,13 +72,19 @@ async function renderPage(number) {
     const timeout = setTimeout(() => controller.abort(), 10000);
     let permission;
     try {
-      permission = await fetch(location.pathname, {credentials: 'same-origin', cache: 'no-store', signal: controller.signal});
+      permission = await fetch(roomFile ? location.pathname + '/check' : location.pathname, {credentials: 'same-origin', cache: 'no-store', signal: controller.signal});
     } finally {
       clearTimeout(timeout);
       if (permissionRequest === controller) permissionRequest = null;
     }
     if (current !== generation) return;
     if (!permission.ok) throw new Error([401, 403, 404].includes(permission.status) ? 'permission' : 'network');
+    if (roomFile) {
+      if (permission.redirected || (await permission.json()).handle !== root.closest('[data-private-owner]').dataset.privateOwner) {
+        throw new Error('permission');
+      }
+      if (current !== generation) return;
+    }
     authorized = true;
     page = await documentPdf.getPage(number);
     if (current !== generation) return;
@@ -171,9 +178,11 @@ window.addEventListener('focus', () => { if (pageActive && document.visibilitySt
 retry.addEventListener('click', () => { if (documentPdf) void renderPage(requestedPage); else void start(); });
 
 async function start() {
-  if (!/^\/api\/v1\/(?:attachments|me\/file-drafts)\/[A-Za-z0-9_-]{1,80}\/content$/.test(url) &&
-      !/^\/(?:account|staff)\/(?:replies\/\d+\/\d+|topics\/\d+)\/attachments\/[A-Za-z0-9_-]{1,80}$/.test(url)) {
-    fail('附件地址无效。');
+  status.textContent = '正在加载 PDF…';
+  if (!roomFile && !/^\/api\/v1\/(?:attachments|me\/file-drafts)\/[A-Za-z0-9_-]{1,80}\/content$/.test(url) &&
+      !/^\/(?:account|staff)\/(?:replies\/\d+\/\d+|topics\/\d+)\/attachments\/[A-Za-z0-9_-]{1,80}$/.test(url) &&
+      !/^\/problems\/[A-Za-z0-9_-]{1,80}\/evidence\/[A-Za-z0-9_-]{1,200}\/content$/.test(url)) {
+    fail('资料地址无效。');
     return;
   }
   try {
@@ -186,7 +195,14 @@ async function start() {
       wasmUrl: '/static/vendor/pdfjs/6.5.438/wasm/', canvasMaxAreaInBytes: 16000000,
     });
     documentPdf = await loading.promise;
-    await renderPage(1);
+    const configured = Number(root.dataset.pdfInitialPage || '1');
+    const initialPage = Number.isSafeInteger(configured) && configured >= 1 ? configured : 1;
+    if (initialPage > documentPdf.numPages) {
+      fail('已核目标页不存在；请查看书目信息与定位说明，或下载原文件核对。');
+      retry.hidden = false;
+      return;
+    }
+    await renderPage(initialPage);
   } catch (_) {
     fail('PDF 无法预览，文件可能损坏或浏览器不支持；可以下载原文件。');
     retry.hidden = false;

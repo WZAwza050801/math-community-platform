@@ -1,0 +1,43 @@
+body.campus-inbox:has(.sh) { --channel: #ed895b; }
+.ib:has(.sh) .ib-head a:not(.ac-btn) { color: var(--muted); text-decoration: none; }
+.rs-grid.sh { grid-template-columns: minmax(0,1fr); }
+.sh-index, .sh-pair, .sh-more { display: grid; gap: 16px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.sh-index { grid-template-columns: minmax(230px,30%) minmax(0,1fr); align-items: start; }
+.sh-index .rs-version { margin: 3px 0; }
+.sh-index nav { margin: 16px 0 8px; overflow-y: auto; max-height: 65vh; }
+.sh-index .rs-version[aria-current] { border-left-color: var(--accent); }
+.sh .sh-restore summary { font-size: 15px; }
+.sh .sh-restore form, .sh .sh-empty { margin: 12px 0; }
+.sh-pair { margin: 18px 0 14px; }
+.sh-side { min-width: 0; border: 1px solid var(--line); border-radius: 7px; padding: 16px 18px; display: flex; flex-direction: column; }
+#sh-picker { margin: 16px 0; }
+#sh-picker label { display: flex; gap: 8px; align-items: center; margin: 0; color: var(--muted); }
+#sh-picker select { width: auto; max-width: 100%; min-height: 36px; padding: 4px 8px; margin: 0; font-size: 14px; }
+.sh-text a { padding: 3px 7px; border-radius: 4px; background: var(--ib-faint); text-decoration: none; }
+.sh-side > a { align-self: start; }
+.sh-text { flex: 1; margin: 16px 0; white-space: pre-wrap; font-size: 15px; line-height: 1.85; }
+.sh del, .sh ins, .sh-minus, .sh-plus { border-radius: 3px; box-decoration-break: clone; }
+.sh-minus, .sh-plus { padding: 3px 6px; display: inline-block; }
+.sh del, .sh-minus { color: #ad3528; background: #ffebe7; }
+.sh ins, .sh-plus { color: #07654d; background: #dff6ea; }
+.sh ins { text-decoration: underline; text-underline-offset: 3px; }
+[data-color-scheme=dark] :is(.sh del,.sh-minus) { color: #ffb3a8; background: #4b2929; }
+[data-color-scheme=dark] :is(.sh ins,.sh-plus) { color: #8de7c1; background: #123f35; }
+.sh-common { margin-top: 16px; }
+.sh .ib-box .sh-common h3 { color: var(--muted); font-size: 14px; font-weight: 400; }
+.sh-common .formula-scroll { margin-top: 8px; background: var(--ib-faint); padding: 10px; border-radius: 6px; overflow: auto; }
+.sh-common .katex-display { margin: 8px 0; }
+.sh-more { grid-template-columns: minmax(0,1.45fr) minmax(0,1fr); align-items: start; }
+@media (max-width: 820px) {
+  .sh-index, .sh-pair, .sh-more { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .sh-index nav { max-height: 235px; }
+  .sh-side { padding: 12px; }
+  .sh-text { font-size: 15px; }
+  #sh-picker > div { flex: 1 1 100%; justify-content: space-between; }
+  #sh-picker label { display: block; flex: 1; }
+  #sh-picker select { width: 100%; min-height: 40px; margin-top: 4px; }
+}
+@media (max-width: 370px) {
+  .sh :is(.sh-common,.rs-note) .formula-scroll { padding-inline: 4px; }
+  .sh .formula-scroll .katex-display { font-size: 13px; }
+}

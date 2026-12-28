@@ -5,10 +5,28 @@
 {% set private_label = '通知' %}{% set private_reopen = '/account/notifications' %}
 {% include "_private_session_status.html" %}
 <article class="wrap reading private-list" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  {% if accountUI %}
+  <p class="crumb"><a href="/account">我的</a> / 设置 / 消息</p>
+  <div class="ac-heading">
+    <div><h1 tabindex="-1">消息</h1><p>站内通知与私信分开显示。当前有 {{ viewer.unreadNotifications }} 条未读通知。</p></div>
+    <div class="ac-tools">
+      <a class="ac-btn" href="/account/messages">私信收件箱{% if viewer.unreadMessages %}（{{ viewer.unreadMessages }}）{% endif %}</a>
+      {% if csrf and viewer.unreadNotifications %}
+      <form method="post" action="/account/notifications/read-all" data-notification-read>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="ac-btn">全部标为已读</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
   <p class="crumb"><a href="/account">我的</a></p>
   <h1 tabindex="-1">站内通知</h1>
+  {% endif %}
   {% if message %}<p class="state error">{{ message }}</p>{% endif %}
-  <details class="push-settings" data-push-settings>
+  {% macro preferences() %}
+  {% if accountUI %}<h2>通知偏好</h2>{% endif %}
+  <details class="push-settings" data-push-settings {% if accountUI %}open{% endif %}>
     <summary>提醒方式（逐项授权，只存本浏览器）</summary>
     <p class="meta" data-push-count>当前未读 {{ viewer.unreadNotifications }} 条。</p>
     <label><input type="checkbox" data-push-toggle="title"> 在标签页标题显示未读数（闪标题）</label>
@@ -17,6 +35,8 @@
     <p class="meta">提醒只包含未读条数，不包含主题标题、楼层摘要或任何正文。关闭浏览器标签后不会继续推送；偏好不写账号，换设备需重新授权。</p>
     <p class="meta" data-push-status role="status"></p>
   </details>
+  {% endmacro %}
+  {% if not accountUI %}{{ preferences() }}{% endif %}
   <nav class="notification-filters" aria-label="通知类型">
     {% for value, label in [('all','全部'),('reply','回复'),('mention','提及'),('review','审核'),('system','系统')] %}
     <a href="?kind={{ value }}&amp;unread={{ unread | default('0') }}" {% if kind | default('all') == value %}aria-current="page"{% endif %}>{{ label }}</a>
@@ -42,5 +62,17 @@
   {% if not message %}<p class="empty">{% if unread | default('0') == '1' %}当前筛选条件下没有未读通知。{% elif kind | default('all') != 'all' %}当前筛选条件下没有通知。{% else %}还没有通知。{% endif %}</p>{% endif %}
   {% endfor %}
   {% if nextAfter %}<p><a href="?kind={{ kind }}&amp;unread={{ unread }}&amp;after={{ nextAfter }}">更早的通知</a></p>{% endif %}
+  {% if accountUI %}{{ preferences() }}{% endif %}
+  {% if accountUI and csrf %}
+  <form class="ac-policy" method="post" action="/account/messages/prefs">
+    <input type="hidden" name="msgCsrf" value="{{ csrf }}">
+    <fieldset><legend>私信收件范围</legend>
+      {% for value, label in policies.items() %}
+      <label><input type="radio" name="receivePolicy" value="{{ value }}" {% if policy == value %}checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit">保存并打开私信</button>
+  </form>
+  {% endif %}
 </article>
 {% endblock %}

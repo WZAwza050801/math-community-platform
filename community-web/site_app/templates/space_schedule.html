@@ -1,0 +1,162 @@
+{% extends "campus_inbox.html" %}
+{% set url = '/account/spaces/' ~ room.id %}
+{% set folder = url ~ '/schedule' %}
+{% set current = folder ~ '/' ~ meeting.id if meeting else folder %}
+{% set private_label = '会议详情' if meeting else '日程安排' %}
+{% set english = 'Meeting' if meeting else 'Schedule' %}
+{% set private_reopen = folder %}
+{% set anchor = 'workspace' %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/static/campus-papers.css?v=1">
+<link rel="stylesheet" href="/static/campus-progress.css?v=1">
+<link rel="stylesheet" href="/static/space-schedule.css?v=1">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+<script defer src="/static/space-schedule.js?v=1"></script>
+{% endblock %}
+{% block description %}<a href="{{ url }}">研究空间</a>　/　{{ room.title }}　·　<span class="sc-zone">北京时间</span>{% endblock %}
+{% block action %}
+{% if meeting %}<a class="ac-btn" href="{{ folder }}">返回日程</a>
+{% else %}<a class="ac-btn solid" href="#plan">安排会议</a>{% endif %}
+{% endblock %}
+
+{% macro fields(action) %}
+  {{ token() }}<input type="hidden" name="action" value="{{ action }}">
+  {% if meeting %}<input type="hidden" name="revision" value="{{ meeting.revision }}">{% endif %}
+{% endmacro %}
+{% macro editor() %}
+<section id="plan">
+  <div class="pp-row"><h2>{{ '修改会议' if meeting else '安排会议' }}</h2><a href="#workspace">收起</a></div>
+  <form method="post" action="{{ current }}" class="ev-form">
+    {{ fields('edit' if meeting else 'create') }}
+    <label>会议主题<input required name="title" maxlength="100" value="{{ meeting.title if meeting else '' }}" placeholder="例如，等周问题读书会"></label>
+    <div class="sc-time">
+      <label>开始时间（北京）<input required type="datetime-local" name="starts" value="{{ meeting.starts if meeting else default_start }}"></label>
+      <label>结束时间（北京）<input required type="datetime-local" name="ends" value="{{ meeting.ends if meeting else default_end }}"></label>
+    </div>
+    <label>会议地点<input name="place" maxlength="160" value="{{ meeting.place if meeting else '' }}" placeholder="教室、讨论室或会议号"></label>
+    <label>线上会议链接<input type="url" name="link" maxlength="1000" value="{{ meeting.link if meeting else '' }}" placeholder="https://"></label>
+    <small>地点和链接至少填写一项。仅本空间成员可见。</small>
+    <label>会议议程<textarea name="agenda" maxlength="4000" rows="5" placeholder="列出讨论要点和会前准备，支持 $LaTeX$">{{ meeting.agenda if meeting else '' }}</textarea></label>
+    {% if meeting %}<small>修改时间、地点或链接后，所有成员需要重新确认参会意向。</small>{% endif %}
+    <div><button type="submit" class="pp-button pp-primary">{{ '保存修改' if meeting else '创建会议' }}</button></div>
+  </form>
+</section>
+{% endmacro %}
+{% macro calendar_panel() %}
+<section class="sc-month" id="calendar">
+  <div class="pp-row">
+    {% if previous >= '2000-01' %}<a aria-label="上个月" href="{{ folder }}?scope=month&month={{ previous }}#calendar">‹</a>{% endif %}
+    <h2><a href="{{ folder }}?scope=month&month={{ month }}#list">{{ first.year }} 年 {{ first.month }} 月</a></h2>
+    {% if following < '2100-01' %}<a aria-label="下个月" href="{{ folder }}?scope=month&month={{ following }}#calendar">›</a>{% endif %}
+  </div>
+  <div class="sc-grid">
+    {% for w in '一二三四五六日' %}<span>{{ w }}</span>{% endfor %}
+    {% for week in weeks %}{% for d in week %}
+      {% if d %}<a href="{{ folder }}?scope=month&month={{ month }}&day={{ d }}#list"
+        class="{{ 'marked' if d in marked }} {{ 'today' if d==today }}"
+        aria-label="{{ first.month }}月{{ d }}日{{ '，有会议' if d in marked }}"{% if d==day %} aria-current="date"{% endif %}>{{ d }}</a>
+      {% else %}<span></span>{% endif %}
+    {% endfor %}{% endfor %}
+  </div>
+  <div class="pp-bottom"><small>蓝点标记会议日</small><a href="{{ folder }}?scope=month#calendar">回到本月</a></div>
+</section>
+{% endmacro %}
+{% macro page_link(n) %}{{ folder }}?scope={{ scope }}&month={{ month }}&day={{ day }}&page={{ n }}#list{% endmacro %}
+{% macro status(row) %}
+<span class="{{ 'pp-state' if row.state=='进行中' else 'pp-badge' }}{% if not row.active %} sc-muted{% endif %}">{{ row.state }}</span>
+{% endmacro %}
+{% macro timeline() %}
+<section id="list" class="ev-main">
+  <nav aria-label="日程范围">
+    {% for key,label in tabs.items() %}<a href="{{ folder }}?scope={{ key }}#list" {% if scope==key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+    <a href="{{ folder }}?scope=month&month={{ month }}#list" {% if scope=='month' %}aria-current="page"{% endif %}>按月</a>
+  </nav>
+  {% if scope=='month' %}<div class="pp-row sc-focus">
+    <strong>{{ first.year }} 年 {{ first.month }} 月{% if day %} {{ day }} 日{% endif %} · {{ count }} 场</strong>
+    <a href="#calendar">选择日期 ↓</a></div>{% endif %}
+  <ol class="ev-line">
+  {% for row in meetings %}
+    <li>
+      <div class="pp-row"><h2><a href="{{ folder }}/{{ row.id }}">{{ row.title }}</a></h2>{{ status(row) }}</div>
+      <p class="ev-date">{{ row.label }}</p>
+      <p>{{ row.place or '线上会议' }}　·　{{ row.organizer }} 发起</p>
+      <div class="ev-links"><a href="{{ folder }}/{{ row.id }}">会议详情 →</a>
+        {% if row.active %}<span>{{ ('我：' ~ replies[row.reply]) if row.reply else '待回复' }}</span>{% endif %}
+      </div>
+    </li>
+  {% endfor %}
+  </ol>
+  {% if not meetings %}<div class="sc-empty">
+    <h2>{{ '还没有安排会议' if scope=='upcoming' else '没有符合条件的会议' }}</h2>
+    <p><a href="#plan">安排会议 →</a></p></div>{% endif %}
+  {% if pages>1 %}<div class="pp-bottom">
+    {% if page>1 %}<a href="{{ page_link(page-1) }}">上一页</a>{% endif %}
+    <span>第 {{ page }} / {{ pages }} 页</span>
+    {% if page<pages %}<a href="{{ page_link(page+1) }}">下一页</a>{% endif %}
+  </div>{% endif %}
+</section>
+{% endmacro %}
+{% macro details() %}
+<section class="ev-detail">
+  <div class="pp-row">{{ status(meeting) }}<span>{{ meeting.organizer }} 发起</span></div>
+  <h2 class="sc-title">{{ meeting.title }}</h2>
+  <p class="sc-date">{{ meeting.label }}</p>
+  <p>{{ meeting.place or '线上会议' }}</p>
+  {% if meeting.active and meeting.link %}<p><a rel="noopener noreferrer" target="_blank" href="{{ meeting.link }}">进入线上会议 ↗</a></p>{% endif %}
+  <h3>会议议程</h3>
+  <p class="sc-agenda" data-problem-math>{{ meeting.agenda or '暂未填写议程。' }}</p>
+  {% if meeting.active %}
+  <h3>我的参会意向</h3>
+  <form class="sc-reply" method="post" action="{{ current }}">
+    {{ fields('reply') }}
+    {% for key,label in replies.items() %}
+      <button type="submit" name="answer" value="{{ key }}" class="pp-button{% if key==meeting.reply %} pp-primary{% endif %}"
+        aria-pressed="{{ 'true' if key==meeting.reply else 'false' }}">{{ label }}</button>
+    {% endfor %}
+  </form>
+  {% else %}<p class="pp-mark">会议{{ meeting.state }}，不再接受参会回复。</p>{% endif %}
+  <div class="ev-links"><a href="{{ current }}/minutes">会议纪要 →</a><a href="{{ current }}/todos">会议待办 →</a>
+    <a href="{{ url }}/files">会议资料 →</a><a href="{{ url }}/document/read">实时文档 →</a><a href="{{ url }}/chat">空间群聊 →</a></div>
+</section>
+{% if manage and meeting.active %}
+<section class="sc-manage">
+  <a href="#plan">修改会议</a>
+  <details><summary>取消会议</summary>
+    <form method="post" action="{{ current }}">
+      {{ fields('cancel') }}
+      <label><input type="checkbox" name="confirm" required value="yes"> 确认取消，保留历史记录</label>
+      <button type="submit" class="pp-button">确认取消</button>
+    </form>
+  </details>
+</section>
+{% endif %}
+{% endmacro %}
+{% block inbox %}
+<div id="workspace" class="pp ev sc" data-check="{{ current if meeting else url }}/check"
+     {% if meeting %}data-revision="{{ meeting.revision }}" data-state="{{ meeting.state }}"{% endif %}>
+  <p role="alert" class="ib-error" hidden data-error></p>
+  {% if not meeting or (manage and meeting.active) %}{{ editor() }}{% endif %}
+  <div class="pp-columns">
+    <div class="pp-body">
+      {% if meeting %}{{ details() }}{% else %}{{ timeline() }}{% endif %}
+    </div>
+    <aside>
+      {% if meeting %}<section>
+        <div class="pp-row"><h2>参会情况</h2><a href="{{ current }}" aria-label="刷新参会情况">刷新</a><span class="pp-badge">{{ attending }} 人参加</span></div>
+        <dl>{% for person,answer in guests %}<div><dt>{{ person.nickname }} <small>@{{ person.handle }}</small></dt>
+          <dd>{{ replies.get(answer,'未回复') }}</dd></div>{% endfor %}</dl>
+      </section>{% else %}{{ calendar_panel() }}{% endif %}
+      <section>
+        <h2>关联问题</h2><span class="pp-badge">{{ question_info.number }}</span>
+        <p data-problem-math>{{ question_info.title }}</p>
+        <p><a href="{{ question_info.href }}">进入题目档案 →</a></p>
+      </section>
+    </aside>
+  </div>
+  <nav class="ev-links" aria-label="空间工具"><a href="{{ url }}">返回空间</a>
+    <a href="{{ url }}/tasks">任务列表</a><a href="{{ url }}/note">共享笔记</a>
+    <a href="{{ url }}/board">数学白板</a><a href="{{ url }}/files">文件管理</a></nav>
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}报告题目错误 · Mathesis{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}<link rel="stylesheet" href="/static/campus-feedback.css?v=1">
+<link rel="stylesheet" href="/static/campus-corrections.css?v=1">{% endblock %}
+{% block body %}
+{% set private_label = '报告题目错误' %}{% set private_reopen = '/account/problem-corrections' %}
+{% include "_private_session_status.html" %}
+<article class="fb fb-compose pc" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}">
+  <nav><a href="/problems/{{ uid | urlencode }}?edition=original">{{ edition.title }}</a> / 报告题目错误</nav>
+  <h1>报告题目错误</h1>
+  <section class="fb-card">{% include "_correction_fields.html" %}</section>
+</article>
+{% endblock %}

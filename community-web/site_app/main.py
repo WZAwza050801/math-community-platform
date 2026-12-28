@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import secrets
 import re
 import json
 import hashlib
 import os
 import sqlite3
-from contextlib import asynccontextmanager, closing, contextmanager
+from contextlib import asynccontextmanager, closing, contextmanager, nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlencode
@@ -102,7 +103,32 @@ def _discussion_needs_guard(item, user):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings: Settings = app.state.settings
+    from site_app.trial_editions import initialize as initialize_trial_editions, installed as trial_editions_installed
+    selection = getattr(app.state, 'trial_release_selection', None)
+    if settings.db_path.is_file() and not selection:
+        with closing(connect(settings.db_path)) as conn:
+            if trial_editions_installed(conn):
+                raise RuntimeError('A versioned trial index requires trial release mode')
     init_db(settings.db_path)
+    if selection:
+        with closing(connect(settings.db_path)) as conn, conn:
+            from site_app import expert_store
+            index = getattr(app.state, 'expert_index', None)
+            extra = expert_store.admitted(conn) - app.state.campus_trial_uids if index else set()
+            initialize_trial_editions(conn, app.state.campus_trial_uids, selection,
+                                      os.environ['PROBLEM_EDITORIAL_DB'], extra=extra)
+            if index:
+                expert_store.initialize(conn, index, app.state.expert_snapshot)
+            from site_app.trial_traffic import PageCounter, initialize as initialize_traffic
+            from site_app import reading_corrections
+            reading_corrections.initialize(conn)
+            initialize_traffic(conn)
+            from site_app.academic_identity import SCHEMA as identity_schema
+            conn.executescript(identity_schema)
+            from site_app import audit_store
+            audit_store.initialize(conn)
+            app.state.page_counter = PageCounter(settings.db_path)
+            app.state.browse_slots = asyncio.Semaphore(6)
     if settings.demo_fixtures:
         with connect(settings.db_path) as conn:
             seed_demo(conn)
@@ -111,7 +137,19 @@ async def lifespan(app: FastAPI):
         from site_app.public_catalog_links_l184 import initialize
         with connect(settings.db_path) as conn:
             initialize(conn)
-    yield
+    if selection and settings.env == 'staging' and not settings.demo_fixtures:
+        from site_app.welcome_mail import delivery_worker
+        # Keep one idle connection open so the last request never has to rebuild
+        # the shared WAL files. All real transactions still use their own connection.
+        # Offline trial archives require a sidecar-free store after shutdown.
+        online = getattr(app.state, 'campus_library', None) is not None
+        with closing(connect(settings.db_path)) if online else nullcontext() as keeper:
+            if online and keeper.execute('PRAGMA journal_mode=WAL').fetchone()[0] != 'wal':
+                raise RuntimeError('Campus catalog requires SQLite WAL')
+            async with delivery_worker(app):
+                yield
+    else:
+        yield
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -132,7 +170,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if research_guard_enabled(request) and (path == '/internal' or path.startswith('/internal/')):
             try:
                 with _conn(request) as conn:
-                    allowed = may_read_candidates(conn, request)
+                    from site_app.research_access_l184 import may_review_candidates
+                    is_trial_discussion = (getattr(app.state, 'campus_trial_members', False)
+                                           and request.method == 'GET'
+                                           and path.startswith('/internal/problems/') and path.endswith('/discuss')
+                                           and path.count('/') == 4)
+                    allowed = (may_read_candidates(conn, request) if is_trial_discussion
+                               else may_review_candidates(conn, request))
             except (OSError, sqlite3.Error):
                 return HTMLResponse('服务暂不可用。', status_code=503, headers={'Cache-Control': 'no-store'})
             if not allowed:
@@ -150,6 +194,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 response.headers['Cache-Control'] = 'no-cache' if _offline_cacheable_path(path) else 'no-store'
         return response
 
+    @app.get('/api/v1/campus-trial-access')
+    def campus_trial_access(request: Request):
+        headers = {'Cache-Control': 'private, no-store'}
+        if not research_guard_enabled(request) or not getattr(app.state, 'campus_trial_members', False):
+            return Response(status_code=404, headers=headers)
+        try:
+            with _conn(request) as conn:
+                allowed = may_read_candidates(conn, request)
+        except (OSError, sqlite3.Error):
+            return Response(status_code=503, headers=headers)
+        return Response(status_code=204 if allowed else 404, headers=headers)
+
     @app.get('/api/v1/research-page-access')
     def research_page_access(request: Request, kind: str = '', uid: str = ''):
         """Narrow recheck for already-rendered experimental internal pages."""
@@ -159,7 +215,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return Response(status_code=404, headers=headers)
         try:
             with _conn(request) as conn:
-                if not may_read_candidates(conn, request):
+                from site_app.research_access_l184 import may_review_candidates
+                if not may_review_candidates(conn, request):
                     return Response(status_code=404, headers=headers)
                 if kind in {'cards', 'card'}:
                     found = conn.execute('SELECT 1 FROM research_cards WHERE id=?', (uid,)).fetchone() if uid else conn.execute(
@@ -453,21 +510,49 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             now = _content_now()
             notices = public_notices(conn, now)
             features = public_features(conn, now) if _forum_ok(request) else []
-            stats = public_statistics(conn, _forum_ok(request), include_research=may_read_candidates(conn, request))
+            visible = may_read_candidates(conn, request)
+            stats = public_statistics(conn, _forum_ok(request), include_research=visible)
+            library = getattr(request.app.state, 'campus_library', None)
+            reading = library.highlights(conn) if library and visible else None
         selected = request.query_params.get('featured', '0')
         index = int(selected) % len(features) if features and re.fullmatch(r'[0-9]{1,6}', selected) else 0
-        return _page(request, "home.html", {"home": home, 'notices': notices, 'features': features, 'featureIndex': index, 'siteStats': stats})
+        return _page(request, "home.html", {"home": home, 'notices': notices, 'features': features, 'featureIndex': index, 'siteStats': stats, 'reading': reading})
 
     @app.get("/help", response_class=HTMLResponse)
     def page_help(request: Request):
         return _page(request, "help.html", {})
-    @app.get("/mathlib-graph", response_class=HTMLResponse)
+    @app.get('/mathlib-graph', response_class=HTMLResponse)
+    @app.get('/mathlib-graph/{uid}', response_class=HTMLResponse)
+    @app.get('/mathlib-graph/{uid}/nodes/{node_id}', response_class=HTMLResponse)
     def page_mathlib_graph(request: Request):
-        return _page(request, "mathlib_graph.html", {})
+        from site_app.campus_graph import context
+
+        if not getattr(request.app.state, 'trial_release_selection', None):
+            if request.path_params:
+                raise ApiError(404, 'not_found', '图谱暂不可用。')
+            return _page(request, "mathlib_graph.html", {})
+        response = _page(request, 'campus_graph.html', context(request, **request.path_params))
+        response.headers['Cache-Control'] = 'private, no-store'
+        return response
 
     @app.get("/news", response_class=HTMLResponse)
     def page_news(request: Request, period: str = "all", cursor: str | None = None,
                   date: str | None = None, kind: str = "all"):
+        if getattr(request.app.state, 'trial_release_selection', None):
+            from site_app.campus_news import archive_links
+
+            period = request.query_params.get('period', 'latest')
+            field = request.query_params.get('field', '')
+            with _conn(request) as conn:
+                listing = news_list(conn, _origin(request), cursor=cursor, limit=6,
+                                    period='all' if period == 'latest' else period,
+                                    latest=period == 'latest' and not date, selected_date=date, kind=kind,
+                                    field=field, include_problems=may_read_candidates(conn, request))
+            return _page(request, 'campus_news_list.html', {
+                'listing': listing, 'period': period, 'selected_date': date, 'kind': kind,
+                'today': datetime.now(NEWS_TIMEZONE).date().isoformat(),
+                **archive_links(period, date, kind, field, cursor, listing['nextCursor']),
+            })
         with _conn(request) as conn:
             listing = news_list(conn, _origin(request), cursor=cursor, limit=20, period=period,
                                 selected_date=date, kind=kind)
@@ -486,6 +571,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def page_news_detail(slug: str, request: Request):
         with _conn(request) as conn:
             item = news_detail(conn, _origin(request), slug, include_research=may_read_candidates(conn, request))
+        if getattr(request.app.state, 'trial_release_selection', None):
+            from site_app.campus_news import article_context
+
+            return _page(request, 'campus_news_detail.html', article_context(item, request.query_params))
         return _page(request, "news_detail.html", {"item": item})
 
     @app.get("/communities", response_class=HTMLResponse)
@@ -495,6 +584,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         q = q.strip()
         with _conn(request) as conn:
             index = community_index(conn)
+            from site_app.campus_fields import public_areas
+            library = getattr(request.app.state, 'campus_library', None)
+            members = library.area_members(conn, public_areas(conn)) if library else {}
+            counts = {slug: len(uids) for slug, uids in members.items()}
         normalized = normalize_query(q)
         if normalized:
             groups = []
@@ -504,13 +597,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 if matches:
                     groups.append({'name': group['name'], 'communities': matches})
             index = {'groups': groups}
-        return _page(request, "communities.html", {"index": index, 'directoryQuery': q})
+        template = 'campus_communities.html' if getattr(request.app.state, 'trial_release_selection', None) else 'communities.html'
+        return _page(request, template, {"index": index, 'directoryQuery': q, 'areaCounts':counts})
 
     @app.get("/communities/{slug}", response_class=HTMLResponse)
     def page_community(slug: str, request: Request, sort: str = "activity", kind: str = 'all', cursor: str | None = None,
                        researchContributionKind: str = 'all'):
         from site_app.research_contributions import RESEARCH_CONTRIBUTIONS
         from site_app.writes import _optional_user
+
+        if getattr(request.app.state, 'trial_release_selection', None):
+            from site_app.campus_communities import community_context
+
+            def listing(conn):
+                context = community_context(conn, _optional_user(conn, request), slug,
+                                            sort=sort, kind=kind, contribution=researchContributionKind,
+                                            cursor=cursor, status=request.query_params.get('status', 'all'),
+                                            size=request.query_params.get('size', '10'))
+                from site_app.campus_fields import AREAS
+                library = getattr(request.app.state, 'campus_library', None)
+                if library and slug in AREAS:
+                    from site_app.trial_catalog import search as catalog_search
+                    picks = catalog_search(conn, field=slug, library=library)
+                    context.update(study=picks['items'][:3],studyCount=picks['total'],area=slug)
+                return context
+
+            context = _campus_listing(request, listing)
+            response = _page(request, 'campus_community.html', context)
+            if context['expired']:
+                response.status_code = 409
+            return response
 
         selected_kind = None if kind == 'all' else kind
         expired = False
@@ -558,8 +674,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/discussions", response_class=HTMLResponse)
     def page_discussions(request: Request, sort: str = "new", community: str | None = None, cursor: str | None = None,
-                         view: str = 'list', media: int = 0):
-        if view not in {'list', 'card'} or media not in (0, 1):
+                         view: str = 'list', media: int = 0, size: int | None = None):
+        campus = bool(getattr(request.app.state, 'trial_release_selection', None))
+        channel = request.query_params.get('channel','all') if campus else 'all'
+        limit = (10 if size is None else size) if campus else 20
+        page_links = {}
+        if view not in {'list', 'card'} or media not in (0, 1) or limit not in (10, 20, 50):
             raise ApiError(422, 'invalid_field', '讨论列表视图或筛选无效。')
         community = community or None
         expired = False
@@ -568,17 +688,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 # The cursor may be saved in this transaction, so reserve the writer before reading.
                 conn.execute('BEGIN IMMEDIATE')
             try:
-                listing = discussion_list(conn, _origin(request), sort=sort, community=community, cursor=cursor, limit=20,
-                                          forum_ok=_forum_ok(request), media_only=bool(media), include_thumbnails=view == 'card')
+                listing = discussion_list(conn, _origin(request), sort=sort, community=community, cursor=cursor, limit=limit,
+                                          forum_ok=_forum_ok(request), media_only=bool(media), include_thumbnails=view == 'card',
+                                          page_links=page_links if campus else None, channel=channel)
             except ApiError as exc:
                 if exc.code != 'snapshot_expired':
                     raise
                 expired = True
                 listing = {'items': [], 'nextCursor': None, 'topicsState': 'expired'}
             communities = community_index(conn)
+            if campus:
+                totals = _floor_totals(conn, [topic['id'] for topic in listing['items']])
+                for topic in listing['items']:
+                    topic['floorCount'] = totals.get(topic['id'], 0)
         params = {'sort': sort, **({'community': community} if community else {}),
                   **({'media': '1'} if media else {}), 'view': view}
-        next_href = '/discussions?' + urlencode({**params, 'cursor': listing['nextCursor']}) if listing['nextCursor'] else None
+        if campus and limit != 10:
+            params['size'] = limit
+        if channel != 'all':
+            params['channel'] = channel
+        channels = {k:'/discussions?'+urlencode({**params, 'channel':k}) for k in
+                    ('all','proof_attempt','new_question','discussion','unanswered')}
+
+        def page_href(token):
+            return '/discussions?' + urlencode({**params, 'cursor': token}) if token else None
+
+        next_href = page_href(listing['nextCursor'])
+        if page_links:
+            page_links['previous'] = page_href(page_links['previous'])
+            page_links['pages'] = [(number, page_href(token)) for number, token in page_links['pages']]
         refresh_href = '/discussions?' + urlencode(params)
         view_params = {**params, **({'cursor': cursor} if cursor else {})}
         list_href = '/discussions?' + urlencode({**view_params, 'view': 'list'})
@@ -586,7 +724,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         newest_href = '/discussions?' + urlencode({**params, 'sort': 'new'})
         activity_href = '/discussions?' + urlencode({**params, 'sort': 'activity'})
         response = _page(request, "discussions.html", {"listing": listing, "sort": sort, 'community': community,
-                                                        'communities': communities, 'nextHref': next_href,
+                                                        'communities': communities, 'nextHref': next_href, 'channel':channel, 'channels':channels,
+                                                        'pageLinks': page_links, 'pageSize': limit,
                                                         'refreshHref': refresh_href, 'view': view, 'media': bool(media),
                                                         'listHref': list_href, 'cardHref': card_href,
                                                         'newestHref': newest_href, 'activityHref': activity_href})
@@ -617,18 +756,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             conn.execute('BEGIN')
             user = _optional_user(conn, request)
             include_research = may_read_candidates(conn, request)
+            campus = bool(getattr(request.app.state, 'trial_release_selection', None))
+            view_check = request.headers.get('X-Discussion-View-Check') == '1'
+            floor_pages = []
             if window or postNumber is not None or after is not None or before is not None or order != 'oldest' or author != 'all':
                 item = discussion_window(conn, _origin(request), topic_id, post_number=postNumber, after=after,
                                          before=before, order=order, author=author, forum_ok=_forum_ok(request), viewer=user,
-                                         include_research=include_research)
+                                         include_research=include_research,
+                                         page_links=floor_pages if campus and not view_check else None)
             else:
                 item = discussion_detail(conn, _origin(request), topic_id, post_number=None, forum_ok=_forum_ok(request),
                                          viewer=user, include_research=include_research)
-            if request.headers.get('X-Discussion-View-Check') == '1':
+            if view_check:
                 active_user = user if user is not None and not user['closed'] else None
                 return JSONResponse({'signature': _discussion_view_signature(item, user),
                                      'viewer': active_user['handle'] if active_user else None},
                                     headers={'Cache-Control': 'private, no-store', 'Vary': 'X-Discussion-View-Check'})
+            floor_count = _floor_totals(conn, [topic_id]).get(topic_id, 0) if campus else None
             guard_required = (_discussion_needs_guard(item, user) or
                               (research_guard_enabled(request) and bool(item.get('problemUids')) and user is not None))
             guard_signature = _discussion_view_signature(item, user) if guard_required else ''
@@ -699,22 +843,42 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                                         'bookmarkAvailable': True, 'bookmarkState': bookmark_state, 'replyLocked': reply_locked,
                                                         'recommendations': recommendations, 'nextRecommendHref': next_recommend_href,
                                                         'hotReplies': hotReplies,
-                                                        'guardSignature': guard_signature,
+                                                        'guardSignature': guard_signature, 'floorCount': floor_count,
+                                                        'floorPages': floor_pages,
                                                         'guardViewer': user['handle'] if guard_signature else '',
                                                         'moderationVersion': current_topic['version'],
                                                         'moderationCsrf': user['csrf'] if user is not None else '',
                                                         'bookmarkReturnTo': request.url.path + ('?' + request.url.query if request.url.query else ''),
                                                         'topicPoll': topic_poll, 'topicPollOwner': poll_owner,
                                                         'topicTags': topic_tags_view, 'openingAnonymous': opening_anonymous})
-        # W8-09：匿名公开讨论允许离线缓存；带登录身份时页面含个人状态，必须 private, no-store。
-        response.headers["Cache-Control"] = ("private, no-store" if user is not None
-                                             or request.cookies.get('session') or request.headers.get('authorization')
-                                             else "no-cache")
+        # 附件可被单独撤下，离线页不能保留旧名称和入口。
+        if user is not None or request.cookies.get('session') or request.headers.get('authorization'):
+            response.headers["Cache-Control"] = "private, no-store"
+        elif any(post.get("attachments") for post in item["posts"]):
+            response.headers["Cache-Control"] = "no-store"
+        else:
+            response.headers["Cache-Control"] = "no-cache"
         return response
 
     @app.get("/problems", response_class=HTMLResponse)
-    def page_problems(request: Request):
+    def page_problems(request: Request, q: str = '', paper: str = '', direction: str = '',
+                      year_from: str = '', year_to: str = '', offset: int = 0,
+                      field: str = '', subfield: str = '', status: str = '', size: int = 30):
         with _conn(request) as conn:
+            if getattr(request.app.state, 'trial_full_catalog', False):
+                if not may_read_candidates(conn, request):
+                    raise ApiError(404, 'not_found', '问题档案暂不可访问。')
+                from site_app.trial_catalog import search as search_catalog
+                conn.execute('BEGIN')
+                catalog = search_catalog(conn, q=q, paper=paper, direction=direction,
+                                         library=getattr(request.app.state, 'campus_library', None),
+                                         group=request.query_params.get('group', ''),
+                                         year_from=year_from, year_to=year_to, offset=offset,
+                                         field=field, subfield=subfield, status=status, size=size)
+                from site_app.campus_fields import public_areas
+                active = field if field and field in public_areas(conn) else ''
+                return _page(request, 'problems.html', {'catalog': catalog, 'activeArea':active,
+                                                        'currentPage':offset//size+1})
             listing = problem_list(conn, _origin(request), cursor=None, limit=20,
                                    include_research=may_read_candidates(conn, request))
         return _page(request, "problems.html", {"listing": listing})
@@ -724,6 +888,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with _conn(request) as conn:
             item = problem_detail(conn, _origin(request), uid, include_research=may_read_candidates(conn, request))
             origin_floor = _origin_floor(conn, item, request)
+            catalog_info = None
+            has_graph = False
+            if getattr(request.app.state, 'trial_full_catalog', False) and 'trialEdition' in item and not item['aliasUsed']:
+                from site_app.trial_catalog import reading_info
+                from site_app.campus_graph import available
+                catalog_info = reading_info(conn, item['problemUid'], item['trialEdition']['version'])
+                has_graph = available(conn, request, item['problemUid'])
+                library = getattr(request.app.state, 'campus_library', None)
+                if library and uid in library.active(conn):
+                    catalog_info['revision'] = library.index[uid]
         if item["aliasUsed"]:
             suffix = f"?{urlencode(origin_floor)}" if origin_floor else ""
             return RedirectResponse(f"/problems/{item['problemUid']}{suffix}", status_code=302)
@@ -731,11 +905,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             source["pageHref"] = _source_page_href(source["safeHref"], item["problemUid"], origin_floor)
         for event in item["events"]:
             event["pageSourceHref"] = _source_page_href(event["safeSourceHref"], item["problemUid"], origin_floor)
-        return _page(request, "problem.html", {"item": item, "originFloor": origin_floor})
+        archive_lookup = getattr(request.app.state, 'lookup_trial_archive_problem', None)
+        trial_archive = archive_lookup(request, item['problemUid']) if archive_lookup else None
+        return _page(request, "problem.html", {"item": item, "originFloor": origin_floor,
+                                               "trialArchive": trial_archive, "catalogInfo": catalog_info,
+                                               "hasReadingGraph": has_graph})
 
     @app.get("/search", response_class=HTMLResponse)
     def page_search(request: Request, q: str = "", scope: str = "all", community: str | None = None,
                     kind: str | None = None, cursor: str | None = None):
+        if getattr(request.app.state, 'trial_release_selection', None):
+            from site_app.campus_search import page_context
+
+            def listing(conn):
+                return page_context(conn, _origin(request), request.query_params,
+                                    library=getattr(request.app.state, 'campus_library', None),
+                                    include_research=may_read_candidates(conn, request),
+                                    communities=community_index(conn))
+
+            context = _campus_listing(request, listing)
+            response = _page(request, 'campus_search.html', context)
+            if context['expired']:
+                response.status_code = 409
+            return response
+
         message = "请输入关键词。" if not q.strip() and "q" in request.query_params else ""
         expired = False
         result = None
@@ -795,6 +988,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_follows(app)
     from site_app.bookmarks import install_bookmarks
     install_bookmarks(app)
+    from site_app.problem_workspace_web import install_problem_notes
+    install_problem_notes(app)
     from site_app.following import install_following
     install_following(app)
     from site_app.messages import install as install_messages
@@ -803,7 +998,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_followers(app)
     from site_app.taxonomy import install_taxonomy
     install_taxonomy(app)
+    from site_app.contact import install as install_contact
+    install_contact(app)
     return app
+
+
+def _floor_totals(conn, topic_ids):
+    if not topic_ids:
+        return {}
+    placeholders = ','.join('?' for _ in topic_ids)
+    return dict(conn.execute(f"""SELECT p.topic_id, count(*) FROM posts p
+        JOIN users u ON u.forum_user_id=p.author_id
+        WHERE p.state='published' AND p.topic_id IN ({placeholders}) GROUP BY p.topic_id""", topic_ids))
 
 
 def _visible_floor(conn, topic_id: int, post_number: int) -> bool:
@@ -848,6 +1054,22 @@ def _conn(request: Request):
         conn.close()
 
 
+def _campus_listing(request, build):
+    # Most lists reuse an existing cursor and need only a read transaction.
+    # If another commit prevents a snapshot insert, rebuild once from a fresh
+    # transaction with the writer reserved, including all visibility checks.
+    try:
+        with _conn(request) as conn:
+            conn.execute('BEGIN')
+            return build(conn)
+    except sqlite3.OperationalError as exc:
+        if (getattr(exc, 'sqlite_errorcode', 0) & 255) != sqlite3.SQLITE_BUSY:
+            raise
+    with _conn(request) as conn:
+        conn.execute('BEGIN IMMEDIATE')
+        return build(conn)
+
+
 def _origin(request: Request) -> str:
     return request.app.state.settings.public_origin
 
@@ -868,6 +1090,26 @@ def _page(request: Request, name: str, context: dict):
     context.setdefault('followNavSupported', getattr(request.app.state, 'following_enabled', False))
     with _conn(request) as conn:
         context["viewer"] = viewer_context(conn, request)
+        if name in ('problem.html','audit_reading_detail.html') and getattr(request.app.state,'campus_library',None):
+            from site_app.campus_fields import AREAS, public_areas, related
+            from site_app.writes import _new_intent
+            if context['viewer']:
+                context['correctionCsrf'] = _optional_user(conn, request)['csrf']
+                context['correctionIntent'] = _new_intent()
+            record = context.get('draft') or request.app.state.campus_library.index.get(context['item']['problemUid'])
+            if record:
+                available = public_areas(conn)
+                context['studyAreas'] = [(key,AREAS[key][0]) for key in related(record['msc']) if key in available]
+        if name in ('problem.html', 'trial_paper.html') and context['viewer'] and getattr(request.app.state, 'trial_release_selection', None):
+            user = _optional_user(conn, request)
+            context['favoriteCsrf'] = user['csrf']
+            if name == 'trial_paper.html':
+                saved = conn.execute('SELECT 1 FROM paper_favorites WHERE user_id=? AND paper_ref=?',
+                                     (user['forum_user_id'], context['paper']['ref']))
+            else:
+                saved = conn.execute('SELECT 1 FROM problem_favorites WHERE user_id=? AND problem_uid=?',
+                                     (user['forum_user_id'], context['item']['problemUid']))
+            context['favoriteSaved'] = bool(saved.fetchone())
         if name == 'discussion.html':
             user = _optional_user(conn, request)
             context['likeCsrf'] = user['csrf'] if user is not None else ''

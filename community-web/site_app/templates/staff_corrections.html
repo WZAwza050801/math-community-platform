@@ -1,23 +1,46 @@
 {% extends "base.html" %}
 {% block title %}审核楼层更正 · 数学社区{% endblock %}
-{% block head %}{% include "math_assets.html" %}{% endblock %}
+{% block head %}
+{% include "math_assets.html" %}
+<link rel="stylesheet" href="/static/staff-corrections.css?v=p32-r1">
+{% endblock %}
 {% block body %}
-<article class="reading">
-  <h1>审核楼层更正</h1>
+<article class="wrap reading staff-corrections-page">
+  <nav class="crumb staff-corrections-breadcrumb" aria-label="面包屑"><a href="{{ '/staff/workbench' if staffUI else '/staff/topics' }}">站务</a><span aria-hidden="true"> / </span><span aria-current="page">楼层更正</span></nav>
+  <header class="staff-corrections-header">
+    <h1>{{ '楼层更正' if staffUI else '审核楼层更正' }}</h1>
+    {% if staffUI %}<span class="ac-tag station-count">待审 {{ campusUI.counts['/staff/corrections'] }}</span>{% endif %}
+    <p>作者对自己楼层提交的更正。通过后楼层内容更新并保留更正记录。</p>
+  </header>
+  <nav class="staff-corrections-tools" aria-label="其他站务队列">
+    <a href="/staff/topics">返回主题审核</a>
+    {% if request.app.state.trial_release_selection %}<a href="/staff/problem-corrections">题卡纠错（独立队列）</a>{% endif %}
+    <a href="/staff/replies">审核待公开回复</a>
+  </nav>
+  {% if queue %}{% include "_campus_queue.html" %}{% else %}
+  <div class="staff-corrections-queue-heading">
+    <h2>待审队列</h2>
+    <p class="staff-correction-count"><strong>{{ items | length }}</strong> 条待审更正</p>
+  </div>
+  {% endif %}
   {% for item in items %}
   <section>
     <h2>讨论 {{ item.topicId }} · 第 {{ item.postNumber }} 楼</h2>
-    <p>更正基于原楼版本 {{ item.expectedVersion }}；提交人说明：{{ item.reason }}</p>
-    <p><a href="/discussions/{{ item.topicId }}?postNumber={{ item.postNumber }}#post-{{ item.postNumber }}">查看当前原楼</a></p>
-    <div class="floor-body">{{ item.bodyHtml | safe }}</div>
-    <form class="stack" method="post" action="/staff/corrections/{{ item.correctionId }}/decision">
+    <p class="staff-correction-meta">更正基于原楼版本 {{ item.expectedVersion }}；提交人说明：{{ item.reason }}</p>
+    <p class="staff-correction-original"><a href="/discussions/{{ item.topicId }}?postNumber={{ item.postNumber }}#post-{{ item.postNumber }}">查看当前原楼</a></p>
+    {% if queue and queue.selected.original %}<h3>原内容</h3><pre class="own-reply-source">{{ queue.selected.original }}</pre>{% endif %}
+    <h3 class="staff-correction-body-heading">更正后正文</h3>
+    <div class="floor-body staff-correction-body">{{ item.bodyHtml | safe }}</div>
+    <form class="stack staff-correction-review" method="post" action="/staff/corrections/{{ item.correctionId }}/decision">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="intentId" value="{{ item.intentId }}">
-      <label>审核说明（退回时必填） <textarea name="reason" maxlength="500"></textarea></label>
-      <button type="submit" name="action" value="approve">通过更正</button>
-      <button type="submit" name="action" value="return">退回修改</button>
+      <label class="staff-correction-reason"><span>审核说明（退回时必填）</span><textarea name="reason" rows="4" maxlength="500" placeholder="退回时写明需要修改的地方"></textarea></label>
+      <div class="staff-correction-actions">
+        <button type="submit" name="action" value="approve">通过更正</button>
+        <button class="staff-correction-return" type="submit" name="action" value="return">退回修改</button>
+      </div>
     </form>
   </section>
-  {% else %}<p class="empty">没有待审核的楼层更正。</p>{% endfor %}
+  {% else %}{% if not queue %}<p class="empty staff-correction-empty">没有待审核的楼层更正。</p>{% endif %}{% endfor %}
 </article>
 {% endblock %}

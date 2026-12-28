@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}研究笔记 · Mathesis{% endblock %}
+{% block head %}
+{% include "_private_session_head.html" %}
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/static/campus-papers.css?v=1">
+<link rel="stylesheet" href="/static/campus-notes.css?v=1">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/math-render.js"></script>
+<script defer src="/static/campus-notes.js?v=1"></script>
+{% endblock %}
+{% block body_class %}campus-notes{% endblock %}
+{% block body %}
+{% set private_label = '研究笔记' %}
+{% set private_reopen = '/account/notes' %}
+{% set private_draft_recovery = true %}
+{% set private_draft_kind = '笔记' %}
+{% include "_private_session_status.html" %}
+{% set target = '/account/notes/' ~ selected.noteId if selected else '/account/notes' %}
+{% macro fields() %}
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if selected %}<input type="hidden" name="expectedRevision" value="{{ selected.revision }}">{% endif %}
+{% endmacro %}
+<article class="pp nb" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}" data-private-initial-anchor="notebook">
+  <header>
+    <div>
+      <h1 tabindex="-1">研究笔记 <em lang="en">Notebook</em></h1>
+      <p>笔记仅自己可见。</p>
+    </div>
+    <a class="pp-button pp-primary" href="/account/notes/new#notebook">＋ 新建笔记</a>
+  </header>
+  <div class="nb-layout">
+    <section class="nb-list" id="notelist" aria-label="个人笔记列表">
+      <input type="search" placeholder="搜索笔记" aria-label="按标题或题号搜索笔记" autocomplete="off" hidden>
+      <nav aria-label="笔记列表">
+        {% for row in notes %}
+        <a href="/account/notes/{{ row.noteId }}#notebook" data-uid="{{ row.problemUid }}"{% if selected and row.noteId == selected.noteId %} aria-current="page"{% endif %}>
+          <strong>{{ row.heading }}</strong>
+          <span>{{ row.day }}　·　{{ row.problemUid.removeprefix('op-2026-') }}</span>
+        </a>
+        {% else %}<p>暂无研究笔记。选择关联题目，写下第一条笔记。</p>{% endfor %}
+      </nav>
+      <p role="status" hidden>没有匹配的笔记。试试标题或题号。</p>
+    </section>
+    <section id="notebook" class="nb-sheet" tabindex="-1" aria-label="笔记详情" {% if selected %}data-note-id="{{ selected.noteId }}" data-revision="{{ selected.revision }}"{% endif %}>
+      <div class="pp-row">
+        <span class="nb-privacy">仅自己可见</span>
+        <div class="nb-controls"><span class="nb-status" role="status">{{ '待核对' if message else '已保存' if selected else '新建笔记' }}</span>{% if selected %}<button type="button" data-edit hidden>编辑</button>{% endif %}</div>
+      </div>
+      {% if message %}<p role="alert">{{ message }}</p>{% endif %}
+      <div class="nb-conflict" {% if not conflict %}hidden{% else %}data-current-revision="{{ conflict.revision }}"{% endif %} role="alert">
+        <strong>另一处已更新，自动保存已暂停。</strong>
+        <p>下方是已保存的最新正文。请与编辑框中的草稿核对，再手动保存。</p>
+        <pre>{{ conflict.body if conflict else '' }}</pre>
+      </div>
+      {% if selected %}
+      <h2 data-heading>{{ selected.heading }}</h2>
+      <a class="nb-link" href="/account/share/note/{{ selected.noteId }}">分享已保存的版本 ↗</a>
+      {% if source %}
+      <a class="nb-link" href="/problems/{{ selected.problemUid | urlencode }}">关联题目　{{ selected.problemUid.removeprefix('op-2026-') }}　·　{{ source.title }} →</a>
+      {% else %}<p>题目当前不可读。仍可整理自己的笔记。</p>{% endif %}
+      {% if selected.sourceChanged %}<p role="status">题面已更新。请先核对内容，再重绑定笔记。</p>{% endif %}
+      {% endif %}
+      <form method="post" action="{{ target }}" data-notebook-form {% if not selected %}data-note-create{% elif editing %}data-editing{% endif %}>
+        {{ fields() }}
+        {% if not selected %}
+        <label>关联题目
+          <select name="problemUid" required>
+            <option value="">选择题号或题目</option>
+            {% for uid, title in choices %}<option value="{{ uid }}"{% if uid == createUid %} selected{% endif %}>{{ uid.removeprefix('op-2026-') }} · {{ title }}</option>{% endfor %}
+          </select>
+        </label>
+        {% else %}<input type="hidden" name="action" value="update">{% endif %}
+        <label class="nb-subject">笔记标题
+          <input type="text" name="subject" value="{{ subject }}" maxlength="160" autocomplete="off" placeholder="可留空，默认用正文首行" data-private-draft-field>
+        </label>
+        <div class="nb-tools" role="group" aria-label="Markdown 格式" hidden>
+          {% for key, label, title in [('bold','B','粗体'),('italic','I','斜体'),('heading','H₂','二级标题'),('formula','Σ　公式','数学公式'),('task','☐','待办清单'),('code','代码','代码'),('quote','引用','引用'),('image','图片','插入图片链接'),('link','链接','插入链接')] %}
+          <button type="button" data-format="{{ key }}" aria-label="{{ title }}" title="{{ title }}">{{ label }}</button>
+          {% endfor %}
+        </div>
+        {% if selected %}<div class="nb-preview">{{ rendered | safe }}</div>{% endif %}
+        <div class="nb-edit">
+          <label><span class="ac-sr">笔记正文</span><textarea name="body" rows="12" maxlength="20000" required placeholder="写下推导、公式或下次阅读计划…" data-private-draft-field data-mi="markdown">{{ content }}</textarea></label>
+          <p>支持 Markdown 和 LaTeX。标题与正文合计最多 20,000 字。{% if not selected %}首次保存后，编辑时可自动保存。{% endif %}</p>
+          <div class="pp-actions">
+            <button class="pp-button pp-primary" type="submit">{{ '保存修订' if selected else '保存研究笔记' }}</button>
+            <a href="{{ target if selected else '/account/notes' }}">返回笔记</a>
+          </div>
+        </div>
+      </form>
+      {% if selected %}
+      <div class="nb-foot">
+        <span>最近编辑　<time datetime="{{ selected.updatedAt }}">{{ selected.time }}</time></span>
+        <a href="{{ target }}/export" download>导出 Markdown</a>
+      </div>
+      <details class="nb-settings">
+        <summary>修订 {{ selected.revision }} · 题面第 {{ selected.sourceVersion }} 版</summary>
+        <form method="post" action="{{ target }}">
+          {{ fields() }}
+          {% if selected.sourceChanged %}<button class="pp-button" name="action" value="rebase">重绑定到当前题目版本</button>{% endif %}
+          <details><summary>删除笔记</summary>
+            <p>删除后无法恢复。</p>
+            <button class="pp-button" name="action" value="delete">确认删除</button>
+          </details>
+        </form>
+      </details>
+      {% endif %}
+      <a class="nb-back" href="#notelist">↑ 返回笔记列表</a>
+    </section>
+  </div>
+</article>
+{% endblock %}

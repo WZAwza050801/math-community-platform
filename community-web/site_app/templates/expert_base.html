@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}专家审校 · Mathesis{% endblock %}
+{% block head %}
+  {% include "_private_session_head.html" %}
+  <link rel="stylesheet" href="/static/expert-review.css?v=1">
+  <link rel="stylesheet" href="/static/campus-bank.css?v=1">
+  <link rel="stylesheet" href="/static/campus-reviewer.css?v=1">
+  {% if record is defined %}<script defer src="/static/campus-reviewer.js?v=1"></script>{% endif %}
+  {% if peer or publication %}<link rel="stylesheet" href="/static/campus-peer.css?v=1">{% endif %}
+  {% if publication %}<link rel="stylesheet" href="/static/campus-publication.css?v=1">{% endif %}
+  {% if record is defined or selection is defined or personal is defined or peer or publication %}
+    <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+    <script defer src="/static/vendor/katex/katex.min.js"></script>
+    <script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+  {% else %}
+    <script defer src="/static/campus-bank.js?v=1"></script>
+  {% endif %}
+{% endblock %}
+{% block body %}
+{% set private_label = '我的审校' if personal is defined else '专家审校' %}{% set private_reopen = root %}
+{% if publication %}
+  {% set private_label = '发布审核' %}
+  {% if task is defined %}{% set private_draft_kind = '发布意见' %}{% set private_draft_recovery = true %}{% endif %}
+{% elif peer %}
+  {% set private_label = '独立复核' %}
+  {% if opinion %}{% set private_draft_kind = '复核意见' %}{% set private_draft_recovery = true %}{% endif %}
+{% elif record is defined %}
+  {% set private_draft_kind = '审校修订' %}{% set private_draft_recovery = true %}
+  {% set private_reopen = root ~ '/' ~ record.uid %}
+{% endif %}
+{% include "_private_session_status.html" %}
+<article class="wrap er" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}"
+  data-private-session-check="/api/v1/trial-staff-access?role={{ staff_role }}">
+  <nav class="er-row er-crumb" aria-label="审校导航">
+    {% if editor and personal is not defined %}<a href="{{ tasks_url }}">我的审校</a>{% endif %}
+    {% if editor and (not peer or task is defined) %}<a href="{{ back if peer else '/staff/peer-review' }}">待复核</a>{% endif %}
+    {% if publisher and (not publication or task is defined) %}<a href="{{ back if publication else '/staff/publication' }}">待发布</a>{% endif %}
+    {% if peer or personal is defined or publication %}<a href="/staff/question-bank">题库管理</a>
+    {% elif record is defined or selection is defined %}<a href="/staff/question-bank">题库管理</a><span>/</span>
+    <span>{{ '审校详情' if record is defined else '批量核对' }}</span>{% else %}<span>专家审校工作台</span>{% endif %}
+    <a href="/audit-problems/">审校试读 ↗</a>{% if editor or publisher or staff_role=='staff' %}<a href="/staff/problem-corrections">读者纠错 ↗</a>{% endif %}
+  </nav>
+  {% block review %}{% endblock %}
+</article>
+{% endblock %}

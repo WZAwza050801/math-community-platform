@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% macro math_text(text) -%}
+  {%- if '$' in text -%}<span data-problem-math>{{ text }}</span>{%- else -%}{{ text }}{%- endif -%}
+{%- endmacro %}
+{% block title %}{{ selected.label ~ ' · 节点详情' if detail else '前置知识图谱' }} · Mathesis{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+<link rel="stylesheet" href="/static/campus-graph.css?v=1">
+{% if question and not detail %}<script defer src="/static/campus-graph.js?v=1"></script>{% endif %}
+{% endblock %}
+{% block body_class %}campus-graph{% endblock %}
+{% block body %}
+<article class="kg">
+{% if not question %}
+  <section><h1>前置知识图谱</h1><p>暂时没有与当前试读版匹配的阅读建议。<a href="/problems">浏览开放问题</a></p></section>
+{% else %}
+  {% set base = '/mathlib-graph/' ~ uid %}
+  {% set problem = '/problems/' ~ uid %}
+  <header>
+    <div>
+      <h1>{{ '节点详情' if detail else '前置知识图谱' }} <em lang="en">{{ 'Node' if detail else 'Prerequisites' }}</em></h1>
+      <p class="kg-sub">{{ uid.removeprefix('op-2026-') }}　·　{{ question.field }} / {{ question.topic }}</p>
+    </div>
+    <div class="kg-actions">
+      {% if detail %}
+      <a class="kg-button" href="{{ base }}#{{ selected.key }}">返回图谱</a>
+      {% else %}
+      <details class="kg-switch">
+        <summary class="kg-button">切换题目</summary>
+        <div>
+          <label hidden>搜索题目<input type="search" placeholder="输入编号、题名或方向"></label>
+          <p role="status">共 {{ choices | length }} 道题</p>
+          <ul>
+            {% for code, q in choices.items() %}
+            <li data-title="{{ q.title }}"><a href="/mathlib-graph/{{ code }}"{% if code == uid %} aria-current="page"{% endif %}>
+              <small>{{ code }} · {{ q.field }} / {{ q.topic }}</small>{{ math_text(q.title) }}
+            </a></li>
+            {% endfor %}
+          </ul>
+        </div>
+      </details>
+      {% endif %}
+      <a class="kg-button" href="{{ problem }}">返回题目</a>
+    </div>
+  </header>
+  {% if detail %}
+  <section class="kg-reading" data-graph-detail="{{ selected.key }}">
+    <span class="kg-chip kg-{{ selected.layer }}">{{ layers[selected.layer] }}</span>
+    <h2>{{ math_text(selected.label) }}</h2>
+    {% if skill and skill.mastery %}
+    <h3>学习目标</h3><p>{{ skill.mastery }}</p>
+    <h3>在本题中的用法</h3><p>{{ skill.use }}</p>
+    {% if skill.supplement %}<h3>还需核对</h3><p>{{ skill.supplement }}</p>{% endif %}
+    {% else %}<p>{{ selected.text }}</p>{% endif %}
+    <h3>相邻节点</h3>
+    <nav class="kg-neighbors" aria-label="相邻节点">
+      {% for node in neighbors %}<a class="kg-node kg-{{ node.layer }}" href="{{ node.href }}">{{ math_text(node.label) }}</a>{% endfor %}
+    </nav>
+  </section>
+  <section>
+    <h2>阅读材料</h2>
+    <p><a href="{{ problem }}">{{ math_text(question.title) }}</a> · 第 {{ question.version }} 版</p>
+    {% if question.locator %}<p>{{ question.locator }}</p>{% endif %}
+    <p><a href="{{ problem }}#problem-sources">查看题目来源 →</a></p>
+  </section>
+  {% if related %}
+  <section>
+    <h2>用到这个知识点的其他题目</h2>
+    <ul class="kg-related">
+      {% for code, title in related %}<li><a href="/mathlib-graph/{{ code }}/nodes/{{ selected.key }}">{{ code.removeprefix('op-2026-') }}　{{ math_text(title) }}</a></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% else %}
+  <section class="kg-board" aria-label="知识图谱">
+    <div class="kg-bar">
+      <div class="kg-legend">
+        {% for key,label in layers.items() if key != 'problem' %}<span class="kg-chip kg-{{ key }}">{{ label }}</span>{% endfor %}
+      </div>
+      <div class="kg-controls" hidden>
+        <button type="button" data-zoom="-1" aria-label="缩小">−</button>
+        <output aria-label="缩放比例">100%</output>
+        <button type="button" data-zoom="1" aria-label="放大">+</button>
+        <button type="button" data-zoom="0">适应画布</button>
+      </div>
+    </div>
+    <div class="kg-window" role="region" aria-label="阅读关系图，选择节点查看说明" tabindex="0">
+      <div class="kg-stage">
+        <div class="kg-map">
+          <svg aria-hidden="true" width="100%" height="100%">
+            {% for start,end in edges %}<path data-start="{{ start }}" data-end="{{ end }}"></path>{% endfor %}
+          </svg>
+          {% for key,label in layers.items() %}
+          <div class="kg-col kg-col-{{ key }}" role="group" aria-label="{{ label }}">
+            {% for node in nodes if node.layer == key %}
+            <a class="kg-node kg-{{ key }}" id="{{ node.key }}" href="{{ node.href }}" data-note="{{ node.text }}">{{ math_text(node.label) }}</a>
+            {% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="kg-note" aria-live="polite">
+    <div>
+      <h2><a href="{{ selected.href }}">{{ math_text(selected.label) }}</a></h2>
+      <a class="kg-more" href="{{ selected.href }}">查看节点详情 →</a>
+    </div>
+    <p>{{ selected.text }}</p>
+  </section>
+  <details class="kg-list">
+    <summary>文字版阅读路径 · {{ question.skills | length }} 个知识点</summary>
+    <ul>
+      {% for node in nodes if node.layer == 'skill' %}
+      <li><a href="{{ node.href }}">{{ math_text(node.label) }}</a><p>{{ node.text }}</p></li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+  <p class="kg-foot">连线表示题目归档中的阅读关联，先修关系尚待审校。 <a href="{{ problem }}#problem-sources">查看阅读材料 →</a></p>
+{% endif %}
+</article>
+{% endblock %}

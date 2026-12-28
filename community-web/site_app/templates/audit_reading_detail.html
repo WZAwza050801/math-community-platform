@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ draft.title }} · 审校试读 · Mathesis{% endblock %}
+{% block head %}
+{% include "_library_assets.html" %}
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/static/campus-problems.css?v=1">
+<link rel="stylesheet" href="/static/audit-reading.css?v=1">
+<link rel="stylesheet" href="/static/campus-corrections.css?v=1">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+{% endblock %}
+{% block body_class %}read-problem{% endblock %}
+{% block body %}
+<article class="op op-detail aud">
+  <nav class="op-crumb" aria-label="面包屑"><a href="/problems">开放问题</a> / <a href="{{ back }}">审校试读</a> / {{ draft.uid }}</nav>
+  <header class="op-hero">
+    <div class="aud-status">
+      <span class="op-badge aud-{{ draft.grade }}">{{ draft.grade }} · {{ grades[draft.grade] }}</span>
+      <strong>{% if admitted %}原始试读稿 · 专家审定版已入库{% else %}AI 初审 · 待专家审定{% endif %}</strong>
+      <span>{{ kinds[draft.kind] }} · 第 {{ draft.batch }} 批 · {{ draft.checked }}</span>
+    </div>
+    <h1 data-problem-math>{{ draft.title }}</h1>
+    <a class="pp-button" href="/account/share/audit/{{ draft.uid | urlencode }}">分享试读题</a>
+    <p class="op-meta">待核项　{{ draft.pending | join('、') or '本轮各项已核，尚未完成专家审定' }}</p>
+    {% if admitted %}<p><a href="/problems/{{ draft.uid }}">阅读主库审定版与讨论 →</a></p>{% elif draft.kind == 'existing' %}<p class="op-meta"><a href="/problems/{{ draft.uid }}?edition=original">查看原内测版本与讨论 →</a></p>{% endif %}
+  </header>
+  {% include "_inline_correction.html" %}
+  {% include "_reading_tools.html" %}
+  <div class="op-layout">
+    <div class="problem-main">
+      <section class="problem-section" aria-label="试读正文">
+        <h2 id="problem-statement" class="aud-sr">问题陈述</h2>
+        <div class="problem-prose" data-problem-math data-problem-statement-source>{{ draft.markdown }}</div>
+        <p class="problem-math-warning" data-math-warning hidden>部分公式显示异常，已保留源码，请对照原文。</p>
+      </section>
+      <p class="aud-back"><a href="{{ back }}">← 返回试读列表</a></p>
+    </div>
+    <aside class="op-aside">
+      <section>
+        <h2>本稿信息</h2>
+        <p>题号　{{ draft.key }}</p>
+        <p>MSC　{{ draft.msc | join(' · ') }}</p>
+        <p>{{ draft.uid }}</p>
+      </section>
+      <section>
+        <h2>继续阅读</h2>
+        {% for ref in request.app.state.campus_library.sources[draft.uid] %}
+        <p><a href="https://arxiv.org/abs/{{ ref }}" rel="noreferrer">arXiv · {{ ref }} ↗</a></p>
+        {% endfor %}
+        {% for code in draft.msc[:3] %}<p><a href="/problems?direction={{ code|urlencode }}">同方向 · {{ code }} →</a></p>{% endfor %}
+        <p><a href="/problems?q={{ draft.uid|urlencode }}">在题库中定位</a></p>
+        {% if admitted or draft.kind=='existing' %}<p><a href="/problems/{{ draft.uid }}#problem-discussions">关联讨论 →</a></p>{% endif %}
+      </section>
+      <section>
+        <h2>审阅说明</h2>
+        <p><a href="/contact?problem={{ draft.uid | urlencode }}">反馈这道题的问题</a>，已自动附上题号。</p>
+        <p>仅供校内核对。研究状态和数学结论以原文及专家复核为准。</p>
+        {% if draft.kind == 'candidate' %}
+        <p>外部候选题{% if not admitted %}，尚未并入正式题库{% endif %}。</p>
+        <p>据 {{ draft.origin }} 整理并改写。</p>
+        {% if draft.credit == 'CC BY 4.0' %}<p><a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a></p>{% endif %}
+        {% endif %}
+      </section>
+    </aside>
+  </div>
+</article>
+{% endblock %}

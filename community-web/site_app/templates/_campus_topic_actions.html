@@ -1,0 +1,17 @@
+<div class="ct-tools">
+  <button type="button" data-ct-copy aria-label="复制讨论链接" title="复制讨论链接" hidden>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13 11V4H4v9h7"/><rect x="11" y="11" width="9" height="9"/></svg>
+  </button>
+  <span role="status"></span>
+  <details class="ct-menu"><summary aria-label="讨论操作">···</summary>
+    <div>
+      <a href="/discussions/{{ topic.id }}?window=1&amp;order=newest">查看最新楼层</a>
+      <a href="/discussions/{{ topic.id }}">阅读全文</a>
+      {% if communityPage | default(false) %}
+      {% if topic.hasAuthor %}<a href="/discussions/{{ topic.id }}?postNumber=1#safety-1">{{ '举报首楼' if topic.anonymous else '举报或屏蔽' }}</a>{% endif %}
+      {% else %}
+      <a href="/discussions?sort={{ sort }}&amp;community={{ topic.communitySlug | urlencode }}&amp;view={{ view }}&amp;size={{ pageSize }}{% if media %}&amp;media=1{% endif %}">同专题讨论</a>
+      {% endif %}
+    </div>
+  </details>
+</div>

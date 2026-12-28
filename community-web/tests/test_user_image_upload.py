@@ -101,7 +101,11 @@ def test_pending_topic_image_is_private_then_published_and_sanitized(client):
     assert approved.status_code == 200, approved.text
     detail = client.get(f'/api/v1/discussions/{topic_id}').json()
     assert [item['id'] for item in detail['posts'][0]['attachments']] == [image_id]
-    download = client.get(f'/api/v1/attachments/{image_id}/content')
+    url = f'/api/v1/attachments/{image_id}/content'
+    signed_in = client.get(url)
+    assert signed_in.status_code == 200 and signed_in.headers['cache-control'] == 'private, no-store'
+    client.cookies.clear()
+    download = client.get(url)
     assert download.status_code == 200 and download.headers['content-type'] == 'image/png'
     assert download.headers['cache-control'] == 'no-store'
     assert b'should-not-be-published' not in download.content

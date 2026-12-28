@@ -49,6 +49,17 @@ html:not([data-color-scheme="dark"]) .editor-page {
 .editor-workspace { min-width: 0; }
 .editor-workspace [hidden] { display: none !important; }
 .editor-workspace [data-editor-source] > label:not([hidden]) { display: grid; gap: .35rem; }
+.editor-workspace .cm-editor {
+  min-height: 16rem;
+  max-height: 60vh;
+  border: 1px solid var(--line);
+  border-radius: .25rem;
+  background: var(--panel);
+  color: inherit;
+}
+.editor-workspace .cm-editor.cm-focused { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.editor-workspace .cm-scroller { font-family: inherit; line-height: 1.7; }
+.editor-workspace .cm-content { padding: .75rem .5rem; caret-color: currentColor; }
 .editor-workspace [data-editor-visual] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -108,7 +119,7 @@ html:not([data-color-scheme="dark"]) .editor-page {
   .editor-workspace[data-editor-layout="split"] > .content-preview {
     height: clamp(22rem, 50vh, 32rem);
   }
-  .editor-workspace[data-editor-layout="split"] textarea {
+  .editor-workspace[data-editor-layout="split"] :is(textarea, .cm-editor) {
     height: clamp(20rem, 46vh, 30rem);
     min-height: 16rem;
   }

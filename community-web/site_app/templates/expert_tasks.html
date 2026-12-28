@@ -1,0 +1,56 @@
+{% extends "expert_base.html" %}
+{% block title %}我的审校 · Mathesis{% endblock %}
+{% block review %}
+<header class="er-head rt-head">
+  <div>
+    <h1>我的审校</h1>
+    <p>这里列出分配给你和你主动认领的题目，退回的稿件排在最前。</p>
+  </div>
+  <a class="rt-find" href="/staff/question-bank?state=open">去认领题目 →</a>
+</header>
+<form method="get" class="er-row rt-search" role="search">
+  {% if filters.state %}<input type="hidden" name="state" value="{{ filters.state }}">{% endif %}
+  <input name="q" type="search" maxlength="120" aria-label="搜索我的审校任务" placeholder="题号、题名或 MSC" value="{{ filters.q }}">
+  <button>搜索</button>{% if filters.q %}<a href="{{ href(q='',page=1) }}">清除</a>{% endif %}
+</form>
+<nav class="rt-tabs" aria-label="任务进度">
+  {% for key,label in task_states.items() %}
+  <a href="{{ href(state=key,page=1) }}" {% if filters.state==key %}aria-current="page"{% endif %}>{{ label }} <b>{{ counts[key] }}</b></a>
+  {% endfor %}
+</nav>
+{% if rows %}
+<div class="er-row er-summary"><span>共 {{ total }} 道题</span><span>更新时间 · 北京时间</span></div>
+<ul class="rt-list">
+{% for task,item in rows %}
+  {% set editable = task.state in ('editing','returned') %}
+  <li>
+    <a class="rt-task" href="{{ href(task.uid) }}">
+      <div>
+        <div class="er-row"><span class="er-badge er-{{ task.state }}">{{ states[task.state] }}</span>
+          <small>{{ task.uid }}</small>
+        </div>
+        <h2 data-problem-math>{{ task.title or item.title }}</h2>
+        {% if editable and task.note %}<p class="rt-note">{{ task.note }}</p>{% endif %}
+        <small>{% if item.msc %}{{ item.msc|join(' · ') }}　{% endif %}{{ releases[task.release] }} · {{ '修订 ' ~ task.draft if task.draft else '尚未改稿' }}
+          {% if task.state in ('review','ready') %} · {{ task.votes }} / 2 人通过{% endif %}
+          {% if editable and task.draft and task.base!=(task.version or 0) %} · 主库有更新{% endif %}
+        </small>
+      </div>
+      <div><time datetime="{{ task.updated }}">{{ local_time(task.updated) }}</time>
+        <strong>{{ '按意见修订' if task.state=='returned' else ('继续修订' if task.draft else '开始审校') if editable else '查看详情' }} →</strong>
+      </div>
+    </a>
+  </li>
+{% endfor %}
+</ul>
+<nav class="er-row er-pages" aria-label="翻页">
+  {% if page>1 %}<a href="{{ href(page=page-1) }}">← 上一页</a>{% endif %}
+  <span>{{ page }} / {{ pages }}</span>{% if page<pages %}<a href="{{ href(page=page+1) }}">下一页 →</a>{% endif %}
+</nav>
+{% elif filters.state or filters.q %}
+<div class="rt-empty"><h2>没有符合条件的任务</h2><a href="{{ root }}">查看我的全部任务</a></div>
+{% else %}
+<div class="rt-empty"><h2>还没有分配给你的题目</h2><p>发布员分配任务后，你会在这里看到题目和分配说明。</p>
+  <a href="/staff/question-bank?state=open">浏览可认领的题目 →</a></div>
+{% endif %}
+{% endblock %}

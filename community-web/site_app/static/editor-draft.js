@@ -27,7 +27,11 @@
       return snapshotPrefix + pageId;
     }
     const snapshotKey = newSnapshotKey();
-    const names = ['title', 'topicKind', 'problemUid', 'excerpt', 'sourceMarkdown', 'intentId', 'attachmentId', 'attachmentIdsJson', 'pendingAttachmentJson', 'mathScratch'];
+    // Campus quote text is always reloaded from the currently visible floor.
+    const names = ['title', 'topicKind', 'problemUid', 'excerpt', 'sourceMarkdown', 'intentId', 'attachmentId', 'attachmentIdsJson', 'pendingAttachmentJson', 'mathScratch']
+      .filter(name => name !== 'excerpt' || !form.dataset.freshQuote);
+    if (form.hasAttribute('data-campus-draft')) names.push('researchContributionKind');
+    const anonymous = form.hasAttribute('data-campus-draft') && form.elements.anonymous;
     let working = null;
     let unconfirmed = [];
     let storageAvailable = true;
@@ -137,6 +141,7 @@
     function currentFields() {
       const fields = {};
       names.forEach(name => { if (form.elements[name]) fields[name] = form.elements[name].value; });
+      if (anonymous) fields.anonymous = anonymous.checked;
       return fields;
     }
     const initialFields = currentFields();
@@ -326,6 +331,7 @@
           else if (name === 'pendingAttachmentJson') form.elements[name].value = '[]';
           else if (name === 'mathScratch') form.elements[name].value = '';
         });
+        if (anonymous && typeof fields.anonymous === 'boolean') anonymous.checked = fields.anonymous;
         if (form.elements.attachmentId) form.elements.attachmentId.dispatchEvent(new Event('change', { bubbles: true }));
         if (form.elements.attachmentIdsJson) form.elements.attachmentIdsJson.dispatchEvent(new Event('change', { bubbles: true }));
         if (form.elements.pendingAttachmentJson) form.elements.pendingAttachmentJson.dispatchEvent(new Event('change', { bubbles: true }));

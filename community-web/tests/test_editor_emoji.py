@@ -62,6 +62,14 @@ def test_many_urls_inside_inline_code_do_not_break_a_following_url():
     assert not any('emojiId' in item for item in items)
 
 
+def test_only_standalone_stickers_use_large_layout():
+    marker = ':emoji[compass-cat-wave]:'
+    for message in (marker, marker+' '+marker):
+        assert 'class="emoji-line"' in render_blocks(parse_blocks(message))
+    for message in ('你好 '+marker, marker+' 你好', marker+' `code`', '普通段落'):
+        assert 'emoji-line' not in render_blocks(parse_blocks(message))
+
+
 def test_eighteen_assets_have_transparency_and_clear_margin():
     assert len(EMOJI) == 18
     directory = Path(__file__).resolve().parents[1] / 'site_app' / 'static' / 'emoji'

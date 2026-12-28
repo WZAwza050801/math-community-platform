@@ -1,0 +1,33 @@
+<nav class="fb-tabs" aria-label="处理状态">
+  {% for label,count,href,active in tabs %}<a href="{{ href }}" {% if active %}aria-current="page"{% endif %}>{{ label }} <b>{{ count }}</b></a>{% endfor %}
+</nav>
+<form class="fb-filter" method="get" action="{{ path }}">
+  <input type="hidden" name="state" value="{{ state }}">
+  <select name="category" aria-label="反馈类型">
+    <option value="">全部类型</option>
+    {% for key,label in categories.items() %}<option value="{{ key }}" {% if category==key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <input name="number" aria-label="反馈编号" type="search" value="{{ number }}" maxlength="27" placeholder="反馈编号或开头几位">
+  <button type="submit">筛选</button>
+  {% if state or category or number %}<a href="{{ path }}">清除筛选</a>{% endif %}
+</form>
+<div class="fb-title fb-muted"><span>找到 {{ total }} 条反馈</span><span>{{ '待处理优先' if staff else '最近提交优先' }}</span></div>
+<ul class="fb-list">
+  {% for r in items %}
+  <li><a class="fb-row" href="{{ path }}/{{ r.id }}">
+    <div class="fb-title"><span><strong>{{ categories.get(r.category,'其他') }}</strong>{% if staff %} · {{ '站内用户' if r.user_id else '访客邮箱' if r.has_email else '访客未留邮箱' }}{% endif %}</span>
+      <span class="fb-tag" data-state="{{ r.state }}">{{ states.get(r.state, r.state) }}</span>
+    </div>
+    <p>{{ r.body }}</p>
+    {% if staff and r.state in ('sending','delivery_unknown') %}<p>投递状态不确定，请核对回复内容。{{ r.unsent }}</p>{% endif %}
+    <div class="fb-title fb-muted"><time>{{ local_time(r.created_at) }}</time><code>{{ r.id }}</code></div>
+  </a></li>
+  {% else %}<li class="fb-empty">{{ '没有符合筛选条件的反馈。' if state or category or number or previous else '暂无反馈。' if staff else '还没有反馈。' }}</li>{% endfor %}
+</ul>
+{% if more or previous %}
+<nav class="fb-title" aria-label="分页">
+  {% if previous %}<a href="{{ previous }}">← 上一页</a>{% endif %}
+  <span class="fb-muted">第 {{ page }} 页 / 共 {{ pages }} 页</span>
+  {% if more %}<a href="{{ more }}">下一页 →</a>{% endif %}
+</nav>
+{% endif %}

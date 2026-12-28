@@ -1,0 +1,48 @@
+/* Campus reading and composition. Leave code, mathematics and user size preferences alone. */
+body.campus-account {
+  --reading-face: "Iowan Old Style", "Charter", Georgia, "Songti SC", "Noto Serif CJK SC",
+    "Source Han Serif SC", "STSong", "SimSun", serif;
+  --interface-face: "Avenir Next", "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei UI", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-family: var(--interface-face);
+  font-kerning: normal;
+}
+.campus-account #content :is(article, .ct, .ce) h1 {
+  font-family: var(--reading-face);
+  text-wrap: pretty;
+  letter-spacing: .015em;
+  line-height: 1.42;
+}
+.campus-account #content :is(.floor-prose, .er-prose, .problem-paragraph) {
+  line-height: 1.9;
+  line-break: strict;
+}
+.campus-account #content .floor-prose p + p { margin-block-start: .95em; }
+.campus-account #content img.community-emoji {
+  display: inline-block; vertical-align: middle; width: 2em; height: 2em;
+  object-fit: contain; margin-inline: .1em; border: 0; background: transparent;
+}
+.campus-account #content .emoji-line img.community-emoji {
+  width: clamp(3rem, 14vw, 4.5rem); height: auto; aspect-ratio: 1;
+}
+.campus-account .editor-math .emoji-panel {
+  border-radius: 12px; padding: 12px; box-sizing: border-box; width: min(23rem,100%);
+  box-shadow: 0 10px 28px #161c291a; color: var(--ink); background: var(--panel);
+}
+.campus-account .emoji-panel .emoji-groups { gap: 6px; flex-wrap: wrap; }
+.campus-account .emoji-groups button[role=tab] {
+  flex: auto; border: 0; border-radius: 7px; background: var(--soft); color: var(--ink);
+  padding: 6px; font: 600 13px/1.5 var(--interface-face);
+}
+.campus-account .emoji-groups button[aria-selected=true] { background: var(--ink); color: var(--panel); }
+.campus-account .emoji-panel .emoji-grid { gap: 4px; grid-template-columns: repeat(4,minmax(0,1fr)); max-height: none; }
+.campus-account .editor-math button.emoji-item {
+  display: grid; place-items: center; min-width: 0; padding: 5px 2px;
+  background: transparent; border: 1px solid transparent; border-radius: 8px;
+}
+.campus-account .editor-math button.emoji-item:is(:hover,:focus-visible) {
+  border-color: var(--field); background: var(--soft); outline-offset: -2px;
+}
+.campus-account .emoji-item img { max-width: 52px; aspect-ratio: 1; object-fit: contain; }
+.emoji-caption { display: block; color: var(--ink); font-size: 12px; line-height: 1.6; }
+.campus-account .emoji-panel p { font-size: 12px; line-height: 1.55; color: var(--muted); }

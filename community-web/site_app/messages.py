@@ -89,6 +89,7 @@ CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 POLICIES = {
     "all": "所有登录用户",
     "verified": "仅邮箱已验证用户",
+    "friends": "仅好友",
     "none": "不接收新的私信",
 }
 RULE_CODES = {
@@ -208,6 +209,11 @@ def _display_name(row) -> str:
     return "已注销用户" if row["closed"] else row["nickname"]
 
 
+def friends_only(conn, user_id, peer_id):
+    from site_app.campus_friends import friends
+    return receive_policy(conn, peer_id) == 'friends' and not friends(conn, user_id, peer_id)
+
+
 def start_conversation(conn: sqlite3.Connection, user, handle: str) -> str:
     target = _user_by_handle(conn, handle)
     if target["closed"]:
@@ -217,6 +223,8 @@ def start_conversation(conn: sqlite3.Connection, user, handle: str) -> str:
     if _blocked(conn, user["forum_user_id"], target["forum_user_id"]):
         raise ApiError(403, "forbidden", "你们之间存在屏蔽关系，暂时无法发起私信。")
     policy = receive_policy(conn, target["forum_user_id"])
+    if friends_only(conn, user["forum_user_id"], target["forum_user_id"]):
+        raise ApiError(403, "dm_refused", "对方仅接收好友私信。")
     if policy == "none":
         raise ApiError(403, "dm_refused", "对方暂不接收新的私信。")
     if policy == "verified" and not user["email_verified"]:
@@ -259,6 +267,8 @@ def send_message(conn: sqlite3.Connection, user, conversation_id: str, body) -> 
     other = _other_participant(conn, conversation_id, user["forum_user_id"])
     if _blocked(conn, user["forum_user_id"], other["forum_user_id"]):
         raise ApiError(403, "forbidden", "你们之间存在屏蔽关系，暂时无法发送私信。")
+    if other["closed"] or friends_only(conn, user["forum_user_id"], other["forum_user_id"]):
+        raise ApiError(403, "dm_refused", "对方暂不接收你的私信。")
     text = _clean_body(body)
     stamp = _now()
     cursor = conn.execute(
@@ -424,6 +434,7 @@ def conversation_view(conn: sqlite3.Connection, user, conversation_id: str, mark
     } for row in rows]
     blocked = _blocked(conn, user["forum_user_id"], other["forum_user_id"])
     state = membership["conversation_state"]
+    restricted = friends_only(conn, user["forum_user_id"], other["forum_user_id"])
     if state == "expired":
         messages = []
     return {
@@ -435,7 +446,8 @@ def conversation_view(conn: sqlite3.Connection, user, conversation_id: str, mark
         "stateLabel": STATE_LABELS.get(state, state),
         "blocked": blocked,
         "messages": messages,
-        "canSend": state == "open" and not blocked and not other["closed"],
+        "friendsOnly": restricted,
+        "canSend": state == "open" and not blocked and not other["closed"] and not restricted,
         "retentionDays": int(membership["retention_days"]),
         "expires": _expiry_date(membership["updated_at"], membership["retention_days"]),
         "updatedAt": _stamp(membership["updated_at"]),
@@ -498,7 +510,8 @@ def install(app: FastAPI) -> None:
             "message": message,
             "msgCsrf": user["csrf"],
             "policy": policy,
-            "policies": POLICIES,
+            "policies": {k: v for k, v in POLICIES.items()
+                         if k != "friends" or getattr(request.app.state, "trial_release_selection", None)},
             "retentionDays": RETENTION_DAYS,
         })
         response.headers["Cache-Control"] = "private, no-store"
@@ -511,7 +524,10 @@ def install(app: FastAPI) -> None:
             with _db(request) as conn:
                 user = _require_user(conn, request)
                 _check_staff_csrf(user, {"csrf": payload.get("msgCsrf")}, "会话已变更，请核对当前账号后再次操作。")
-                _run(conn, lambda: set_receive_policy(conn, user, str(payload.get("receivePolicy", ""))))
+                policy = str(payload.get("receivePolicy", ""))
+                if policy == "friends" and not getattr(request.app.state, "trial_release_selection", None):
+                    raise ApiError(422, "invalid_field", "当前站点未开放好友功能。")
+                _run(conn, lambda: set_receive_policy(conn, user, policy))
         except ApiError as exc:
             return _private_error(request, exc)
         return RedirectResponse("/account/messages", status_code=303, headers={"Cache-Control": "private, no-store"})
@@ -550,7 +566,17 @@ def install(app: FastAPI) -> None:
             with _db(request) as conn:
                 user = _require_user(conn, request)
                 _check_staff_csrf(user, {"csrf": payload.get("msgCsrf")}, "会话已变更，请核对当前账号后再次操作。")
-                _run(conn, lambda: send_message(conn, user, conversation_id, body))
+                image = None
+                if payload.get("image") and getattr(request.app.state, "trial_release_selection", None):
+                    from site_app.campus_live import read_image
+                    _membership(conn, user, conversation_id)
+                    image = await read_image(payload["image"])
+
+                def save():
+                    mid = send_message(conn, user, conversation_id, body or ("[图片]" if image else ""))
+                    if image:
+                        conn.execute("INSERT INTO dm_images VALUES(?,?)", (mid, image))
+                _run(conn, save)
         except ApiError as exc:
             # 发送失败时把原因显示在会话页上，并提示刚才的内容没有发出。
             try:

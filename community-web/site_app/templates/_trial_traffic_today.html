@@ -1,0 +1,11 @@
+<dl class="traffic-cards">
+  {% for label, value, note, extra in [
+      ('今日访客', today.visitors, '浏览量', today.views),
+      ('新注册', today.registrations, '完成邮箱验证', today.verified),
+      ('登录人数', today.logins, '成功登录次数', today.successes)] %}
+  <div>
+    <dt>{{ label }}</dt>
+    <dd><strong>{{ value }}</strong><span>{{ note }} <b>{{ extra }}</b></span></dd>
+  </div>
+  {% endfor %}
+</dl>

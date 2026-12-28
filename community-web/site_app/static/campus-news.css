@@ -1,0 +1,92 @@
+/* P07 / P08 use the shared campus shell and news channel palette. */
+.cn { padding: 24px; border-radius: 8px; background: var(--panel); color: var(--ink); overflow-wrap: anywhere; }
+.cn :is(p,h1,h2,h3,h4,h5,h6,form,ul,ol) { margin: 0; padding: 0; }
+.cn a { color: inherit; text-decoration: none; }
+.cn a:hover, .cn .cn-body a, .cn .cn-empty a, .cn .cn-active a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.cn :is(.cn-crumb,.cn-tabs,.cn-status,.cn-active,.cn-back,.cn-row,.cn-columns,.cn-archive,.cn-dates) { font-size: 13px; color: var(--muted); }
+.cn .cn-crumb { margin-bottom: 12px; }
+.cn header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
+.cn header div { min-width: 0; }
+.cn h1 { font-size: 31px; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; max-width: 22em; }
+.cn header p { color: var(--muted); margin-top: 8px; font-size: 15px; }
+.cn :is(.cn-button, input, select) {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 32px; max-width: 100%;
+  color: var(--ink); font: inherit; font-size: 13px; line-height: 1.5; border: 1px solid var(--field);
+  padding: 4px 10px; border-radius: 4px; background: transparent; cursor: pointer;
+}
+.cn .cn-button { padding: 6px 14px; min-height: 36px; font: inherit; font-weight: 600; font-size: 15px; line-height: 1.45; }
+.cn .cn-button:hover { color: var(--ink); background: var(--page); text-decoration: none; }
+.cn .cn-primary { flex: none; background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.cn .cn-primary:hover { color: var(--panel); background: var(--ink); opacity: .85; }
+.cn .cn-toolbar, .cn .cn-tabs, .cn .cn-field, .cn .cn-actions { display: flex; align-items: center; flex-wrap: wrap; }
+.cn .cn-toolbar { position: relative; gap: 8px; margin-bottom: 16px; }
+.cn .cn-tabs { gap: 4px; }
+.cn .cn-tabs a { padding: 3px 9px; min-height: 27px; border-radius: 4px; font-size: 12px; }
+.cn .cn-tabs a[aria-current] { background: var(--page); color: var(--ink); font-weight: 600; }
+.cn .cn-field { gap: 12px; margin-left: auto; }
+.cn .cn-field select { width: 90px; padding: 4px 7px; }
+.cn .cn-field select:has(option:checked:not([value=""])) { width: 146px; }
+.cn select option { color: var(--ink); background: var(--panel); }
+.cn form .cn-button { min-height: 30px; font-size: 13px; padding: 4px 10px; }
+.cn .cn-archive summary { display: grid; place-items: center; width: 32px; height: 32px; cursor: pointer; border-radius: 4px; list-style: none; }
+.cn .cn-archive summary::-webkit-details-marker { display: none; }
+.cn .cn-archive[open] summary, .cn .cn-archive summary:hover { color: var(--accent); background: var(--tint); }
+.cn .cn-archive form { position: absolute; z-index: 4; margin-top: 6px; left: 0; width: min(306px,100%); padding: 16px; display: grid; gap: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); box-shadow: 0 8px 24px #10132614; }
+.cn .cn-archive label { display: grid; gap: 4px; }
+.cn .cn-active { margin: 0 0 10px; }
+.cn :is(.cn-row,.cn-columns) { display: grid; grid-template-columns: minmax(0,1fr) 110px 110px 140px; align-items: center; gap: 20px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+.cn .cn-columns { min-height: 44px; font-weight: 500; }
+.cn .cn-row { min-height: 56px; padding-block: 10px; position: relative; }
+.cn .cn-row:last-child { border-bottom: 0; }
+.cn .cn-row:hover, .cn .cn-row:focus-within { background: color-mix(in srgb, var(--tint) 52%, transparent); }
+.cn .cn-title { color: var(--ink); font-size: 15px; font-weight: 500; line-height: 1.45; }
+.cn .cn-title::after { content: ''; position: absolute; inset: 0; }
+.cn .cn-row a:not(.cn-title) { position: relative; }
+.cn .cn-refs { display: grid; gap: 3px; }
+.cn .cn-empty { text-align: center; padding: 40px 0; color: var(--muted); }
+.cn .cn-more { margin: 16px 8px 0 0; }
+.cn .cn-more[aria-busy=true] { opacity: .65; cursor: progress; }
+.cn .cn-badge { display: inline-block; border-radius: 4px; padding: 1px 7px; color: var(--ink); background: color-mix(in srgb,var(--ink) 13%,transparent); font-size: 12px; line-height: 1.55; }
+.cn header .cn-dates { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; font-size: 13px; }
+.cn .cn-body { max-width: 680px; font-size: 15px; line-height: 1.75; }
+.cn .cn-body :is(p,ul,ol,blockquote,pre,table) { margin: 0 0 12px; }
+.cn .cn-body :is(h1,h2,h3,h4,h5,h6) { margin: 28px 0 10px; font-size: 20px; font-weight: 600; }
+.cn .cn-body :is(h3,h4,h5,h6) { font-size: 16px; margin: 20px 0 6px; }
+.cn .cn-body :is(ul,ol) { padding-left: 20px; }
+.cn .cn-body li { margin: 0 0 6px; }
+.cn .cn-body blockquote { padding-inline-start: 14px; border-left: 2px solid var(--field); color: var(--muted); }
+.cn .cn-body img { max-width: 100%; height: auto; }
+.cn .cn-body :is(pre,table,.formula-scroll) { max-width: 100%; overflow-x: auto; }
+.cn .cn-body table { display: block; }
+.cn .cn-body .formula-scroll { background: transparent; border: 0; border-radius: 0; padding-inline: 0; color: inherit; }
+.cn .cn-body .formula-inline { display: inline-block; vertical-align: middle; margin: 0; padding: 0; }
+.cn .cn-body .formula-inline :is(.formula-source-toggle,.meta) { display: none; }
+.cn .cn-body .formula-source-toggle { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 12px; }
+.cn .cn-actions { gap: 10px; margin-top: 28px; }
+.cn .cn-back { margin-left: auto; }
+@media (min-width: 901px) and (max-width: 1100px) {
+  .cn :is(.cn-columns,.cn-row) { grid-template-columns: minmax(0,1fr) 90px 84px 120px; gap: 12px; padding-inline: 10px; }
+}
+@media (max-width: 900px) {
+  .cn { background: transparent; border-radius: 0; padding: 32px 16px; }
+  .cn .cn-button:not(.cn-primary):hover { background: var(--panel); }
+}
+@media (max-width: 720px) {
+  .cn header { flex-direction: column; gap: 12px; }
+  .cn h1 { font-size: 30px; }
+  .cn .cn-columns { display: none; }
+  .cn .cn-row { grid-template-columns: minmax(0,1fr); padding: 14px 16px; gap: 5px; }
+  .cn .cn-toolbar { gap: 4px; }
+  .cn .cn-tabs { gap: 2px; }
+  .cn .cn-tabs a { padding-inline: 7px; }
+  .cn .cn-field { gap: 8px; }
+  .cn .cn-active { margin-top: 8px; }
+  .cn .cn-archive form { top: 32px; }
+  .cn .cn-actions .cn-button { padding-inline: 12px; }
+}
+@media (max-width: 359px) {
+  .cn .cn-field select { width: 84px; padding-inline: 4px; }
+  .cn .cn-tabs a { padding-inline: 5px; }
+  .cn .cn-actions { gap: 8px; }
+  .cn .cn-actions .cn-button { font-size: 13px; padding: 6px 9px; }
+}

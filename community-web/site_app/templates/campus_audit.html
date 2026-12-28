@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}操作审计 · Mathesis{% endblock %}
+{% block head %}
+{% include "_private_session_head.html" %}
+<link rel="stylesheet" href="/static/campus-feedback.css?v=1">
+<link rel="stylesheet" href="/static/campus-audit.css?v=1">
+{% endblock %}
+{% block body %}
+{% set private_label = '操作审计' %}{% set private_reopen = '/staff/audit' %}
+{% include "_private_session_status.html" %}
+<article class="fb audit" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}"
+         data-private-session-check="/api/v1/trial-staff-access?role=role_admin">
+  <nav aria-label="面包屑">{% if 'staff' in viewer.roles %}<a href="/staff/workbench">站务工作台</a> / {% endif %}
+    <a href="/staff/users">用户与权限</a> / 操作审计
+  </nav>
+  <div class="fb-title"><h1>操作审计</h1><span class="fb-muted">仅权限管理员可见 · 北京时间</span></div>
+  <p class="fb-muted">按操作所需岗位归类。专家退回记录在审校和发布两栏均可查。历史记录仅回填有时间和来源的操作。</p>
+  <form class="fb-card audit-filter" method="get" action="/staff/audit">
+    <label>操作人<input type="search" name="actor" placeholder="@用户名或账号 ID" value="{{ actor }}" maxlength="128"></label>
+    <label>岗位<select name="role">
+      <option value="">全部岗位</option>
+      {% for key,label in roles.items() %}<option value="{{ key }}"{% if key==role %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <label>操作类型<select name="event">
+      <option value="">全部操作</option>
+      {% for area,(label,choices) in actions.items() %}{% for key,name in choices.items() %}
+      {% set code = area ~ '.' ~ key %}<option value="{{ code }}"{% if code==event %} selected{% endif %}>{{ label }} · {{ name }}</option>
+      {% endfor %}{% endfor %}
+    </select></label>
+    <label>操作对象<input type="search" name="target" placeholder="题号、单号或对象 ID" value="{{ target }}" maxlength="128"></label>
+    <label>开始日期<input type="date" name="start" value="{{ start }}"></label>
+    <label>结束日期<input type="date" name="end" value="{{ end }}"></label>
+    <div class="fb-title"><a href="/staff/audit">清除筛选</a><button class="fb-primary" type="submit">查询记录</button></div>
+  </form>
+  <div class="fb-title"><h2>操作记录 <span class="fb-muted">共 {{ total }} 条</span></h2>
+    <span class="fb-muted">最新在前 · 展开查看编号</span></div>
+  <ol class="fb-list">
+    {% for item in rows %}
+    <li><details class="audit-entry">
+      <summary>
+        <span class="fb-title">
+          <strong>{{ item.title }} · {{ item.result }}</strong>
+          <time class="fb-muted" datetime="{{ item.occurred_at }}">{{ item.time }}</time>
+        </span>
+        <span class="audit-line">
+          <span class="fb-tag" data-role="{{ item.role }}">{{ roles[item.role] }}</span>
+          <b>{{ '@' ~ item.handle if item.handle else '已注销账号' if item.actor else '服务器本地操作' }}</b>
+          <span>{{ item.object_label }}　{% if item.target_handle %}@{{ item.target_handle }}{% else %}<code>{{ item.object_id }}</code>{% endif %}</span>
+          {% if item.related %}<span>{{ item.related_label }}　<code>{{ item.related }}</code></span>{% endif %}
+          {% if item.version is not none %}<span>版本 {{ item.version }}</span>{% endif %}
+        </span>
+        {% if item.grants %}<span class="audit-change">授予　{{ item.grants|join('、') }}</span>{% endif %}
+        {% if item.revokes %}<span class="audit-change">收回　{{ item.revokes|join('、') }}</span>{% endif %}
+      </summary>
+      <div class="audit-detail fb-muted">
+        <div>审计编号　#{{ item.id }} · {{ '历史回填' if item.historical else '实时记录' }}</div>
+        {% if item.actor %}<div>操作人 ID　<code>{{ item.actor }}</code>
+          {% if item.handle %}<a href="/staff/users/{{ item.actor|urlencode }}">查看账号</a>{% endif %}</div>{% endif %}
+        <div>对象 ID　<code>{{ item.object_id }}</code>
+          {% if item.target_handle %}<a href="/staff/users/{{ item.object_id|urlencode }}#history">权限变更记录</a>{% endif %}</div>
+        {% if item.source_key %}<div>来源编号　<code>{{ item.area }} / {{ item.source_key }}</code></div>{% endif %}
+      </div>
+    </details></li>
+    {% else %}<li class="fb-empty">暂无符合条件的操作记录。</li>{% endfor %}
+  </ol>
+  {% if pages>1 %}<nav class="fb-title" aria-label="审计分页">
+    {% if previous %}<a href="{{ previous }}">← 上一页</a>{% endif %}
+    <span>第 {{ page }} 页 / 共 {{ pages }} 页</span>
+    {% if more %}<a href="{{ more }}">下一页 →</a>{% endif %}
+  </nav>{% endif %}
+</article>
+{% endblock %}

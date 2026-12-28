@@ -1,0 +1,24 @@
+<div class="fb-title">
+  <h1>{{ categories.get(item.category, '其他') }}</h1>
+  <span class="fb-tag" data-state="{{ item.state }}">{{ states.get(item.state,item.state) }}</span>
+</div>
+<p class="fb-muted">反馈编号 <code>{{ item.id }}</code></p>
+<section class="fb-card">
+  <div class="fb-title"><h2>{{ '反馈内容' if staff else '我的反馈' }}</h2><time class="fb-muted">{{ local_time(item.created_at) }}</time></div>
+  {% if staff %}<p class="fb-muted">{% if item.user_id %}站内用户 @{{ handles.get(item.user_id, '已注销') }} · 通过站内通知回复{% elif item.email %}访客邮箱 · {{ item.email }}{% else %}访客未留联系方式{% endif %}</p>{% endif %}
+  <p class="fb-text">{{ item.body }}</p>
+  {% if item.started_at %}<p class="fb-muted">站务已受理{% if staff %} · @{{ handles.get(item.started_by, '已注销') }}{% endif %} · {{ local_time(item.started_at) }}</p>{% endif %}
+  {% if item.category=='content' and request.app.state.trial_release_selection | default(false) %}
+    {% if staff %}<a href="/staff/contact/{{ item.id }}/trial-transfer">{{ '查看审校进度' if correction else '转给题卡审校' }} →</a>
+    {% elif correction %}<p>已转交审校 · <a href="/account/problem-corrections/{{ correction.id }}">查看题卡纠错进度</a></p>{% endif %}
+  {% endif %}
+</section>
+{% if item.reply %}
+<section class="fb-card fb-result">
+  <div class="fb-title"><h2>站务回复{% if staff %} · @{{ handles.get(item.replied_by, '已注销') }}{% endif %}</h2><time class="fb-muted">{{ local_time(item.replied_at) }}</time></div>
+  <p class="fb-text">{{ item.reply }}</p>
+  {% if item.state in ('delivery_unknown','sending') %}<p role="status">邮件投递状态不确定，请核实后处理。系统不会自动重发。</p>
+  {% elif item.state=='mail_submitted' %}<p class="fb-muted">邮件已交给发送服务，实际收取情况需另行确认。</p>{% endif %}
+</section>
+{% elif item.state=='closed' %}<p>已处理 · {{ local_time(item.replied_at) }}</p>
+{% elif not staff %}<p class="fb-result">反馈已提交。{{ '站务正在处理。' if item.state=='handling' else '等待站务受理。' }}有回复时会通知你。</p>{% endif %}

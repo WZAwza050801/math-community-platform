@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}{{ '收藏夹详情' if folder else '我的收藏' }} · Mathesis{% endblock %}
+{% block head %}
+{% include "_private_session_head.html" %}
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/static/campus-papers.css?v=1">
+<link rel="stylesheet" href="/static/campus-bookmarks.css?v=1">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+<script defer src="/static/campus-bookmarks.js?v=1"></script>
+<script defer src="/static/recent-reading.js"></script>
+{% endblock %}
+{% block body_class %}campus-bookmarks{% endblock %}
+{% block body %}
+{% set home = '/account/bookmarks' %}
+{% set private_label = '收藏' %}
+{% set private_reopen = home %}
+{% include "_private_session_status.html" %}
+{% macro token() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
+<article class="pp bm" data-private-owner="{{ viewer.handle }}" data-private-label="收藏" data-private-initial-anchor="new-folder">
+  <header>
+    <div>
+      {% if folder %}
+      <a class="bm-return" href="{{ home }}">← 我的收藏</a>
+      <h1 tabindex="-1">{{ folder.name }} <em lang="en">Folder</em></h1>
+      <p>收藏夹详情　·　{{ folder.count }} 条收藏</p>
+      {% else %}
+      <h1 tabindex="-1">我的收藏 <em lang="en">Bookmarks</em></h1>
+      <p>集中整理题目、文献和讨论。</p>
+      {% endif %}
+    </div>
+    <a class="pp-button" href="{{ root }}?create=1#new-folder">新建分组</a>
+  </header>
+  {% if message %}<p role="alert">{{ message }}</p>{% endif %}
+  {% if create or manage or draft %}
+  <section id="new-folder">
+    <h2>新建分组</h2>
+    <form class="bm-form" method="post" action="{{ home }}/groups">
+      {{ token() }}
+      <input name="name" value="{{ draft }}" placeholder="分组名称" aria-label="新分组名称" maxlength="32" required>
+      <button type="submit" class="pp-button pp-primary" name="action" value="create">创建分组</button>
+      <a href="{{ root }}">取消</a>
+    </form>
+    <p>最多创建 20 个自建分组。删除分组后，收藏会移回默认分组。</p>
+  </section>
+  {% endif %}
+  <div class="bm-layout">
+    <section class="bm-main" aria-label="收藏内容">
+      <nav class="bm-tabs" aria-label="按类型浏览">
+        {% for value, label, count, link in tabs %}
+        <a href="{{ link }}" {% if value == tab %}aria-current="page"{% endif %}>{{ label }} {{ count }}</a>
+        {% endfor %}
+      </nav>
+      {% if manage or search or sort != 'saved' %}
+      <form class="bm-form" method="get" action="{{ root }}" role="search" aria-label="筛选收藏">
+        <input type="hidden" name="kind" value="{{ tab }}">
+        <input type="hidden" name="manage" value="1">
+        <input type="search" name="q" maxlength="100" placeholder="标题、题号或关键词" aria-label="搜索收藏" value="{{ search }}">
+        <select name="sort" aria-label="讨论排序">
+          {% for key, label in [('saved','收藏时间'),('new','讨论发表时间'),('activity','讨论最近活动')] %}
+          <option value="{{ key }}" {% if key == sort %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button class="pp-button">筛选</button>
+        <a href="{{ root }}">完成</a>
+      </form>
+      {% endif %}
+      {% if expired %}
+      <p role="alert">列表已更新。<a href="{{ refreshHref }}">重新查询</a></p>
+      {% endif %}
+      <ul class="bm-rows">
+        {% for row in rows %}
+        <li data-kind="{{ row.kind }}" {% if row.kind == 'problem' %}data-problem-favorite="{{ row.key }}"{% endif %}>
+          <a class="bm-entry" href="{{ row.href }}">
+            {% if row.kind == 'problem' %}<code>{{ row.key.removeprefix('op-2026-') }}</code>{% endif %}
+            <span class="bm-text">
+              <strong data-problem-math>{{ row.title }}</strong>
+              <span>{{ row.meta }}</span>
+            </span>
+            <span class="bm-badge">{{ row.badge }}</span>
+            {% if row.msc %}<span class="bm-msc">{{ row.msc }}</span>{% endif %}
+          </a>
+          {% if manage %}
+          {% set action = 'topics/' ~ row.key if row.kind == 'topic' else row.kind ~ 's/save' %}
+          <form class="bm-form bm-actions" action="{{ home }}/{{ action }}" method="post">
+            {{ token() }}
+            {% if row.kind == 'paper' %}<input type="hidden" name="paperRef" value="{{ row.key }}">
+            {% elif row.kind == 'problem' %}<input type="hidden" name="problemUid" value="{{ row.key }}">{% endif %}
+            <select name="groupId" aria-label="收藏分组">
+              {% for g in folders %}<option value="{{ g.id }}" {% if g.id == row.group %}selected{% endif %}>{{ g.name }}</option>{% endfor %}
+            </select>
+            <button class="pp-button" type="submit" name="action" value="move">移动</button>
+            <button class="bm-remove" type="submit" name="action" value="remove">取消收藏</button>
+          </form>
+          {% endif %}
+        </li>
+        {% else %}
+          {% if not expired %}
+          <li class="bm-empty">
+            <h2>{{ '没有匹配的收藏' if search else '这个分组还没有收藏' if folder else '暂无可显示的收藏' }}</h2>
+            {% if search %}<p><a href="{{ root }}?manage=1">清空筛选</a></p>
+            {% elif folder %}<p><a href="{{ home }}?manage=1">从全部收藏移入 →</a></p>
+            {% else %}<p>可以从<a href="/problems">研究题目</a>、<a href="/papers">论文</a>或<a href="/discussions">讨论</a>的详情页添加收藏。</p>{% endif %}
+          </li>
+          {% endif %}
+        {% endfor %}
+      </ul>
+      {% if nextHref %}<a href="{{ nextHref }}" data-bookmarks-next>下一页 →</a>{% endif %}
+      {% if not manage %}<div class="bm-organize"><a href="{{ root }}?manage=1&amp;kind={{ tab }}">筛选与整理收藏</a></div>{% endif %}
+    </section>
+    <aside>
+      <section>
+        <h2>收藏分组</h2>
+        <nav class="bm-folders" aria-label="收藏分组">
+          <a href="{{ home }}" {% if not folder %}aria-current="page"{% endif %}>全部收藏 <span>{{ total }}</span></a>
+          {% for g in folders %}
+          <a href="{{ g.href }}" {% if folder and g.id == folder.id %}aria-current="page"{% endif %}>{{ g.name }} <span>{{ g.count }}</span></a>
+          {% if manage and g.id != 'default' %}
+          <details>
+            <summary>管理「{{ g.name }}」</summary>
+            <form class="bm-form" method="post" action="{{ home }}/groups">
+              {{ token() }}
+              <input type="hidden" name="groupId" value="{{ g.id }}">
+              <input name="name" maxlength="32" aria-label="新名称" value="{{ g.name }}" required>
+              <button name="action" class="pp-button" value="rename">改名</button>
+              <details><summary>删除分组</summary>
+                <p>收藏将移回默认分组。</p>
+                <button name="action" value="delete" class="bm-remove" formnovalidate>确认删除分组</button>
+              </details>
+            </form>
+          </details>
+          {% endif %}
+          {% endfor %}
+        </nav>
+        <a class="bm-manage" href="{{ root }}{% if not manage %}?manage=1{% endif %}">{{ '完成管理' if manage else '管理分组 →' }}</a>
+      </section>
+      <section>
+        <h2>最近阅读</h2>
+        <div data-resume-paper hidden><p></p><a>继续阅读 →</a></div>
+        <div data-recent-reading data-owner="{{ viewer.handle }}">
+          <p data-recent-status tabindex="-1" role="status">启用脚本后可查看本标签页的阅读记录。</p>
+          <ul data-recent-list></ul>
+          <button class="pp-button" type="button" data-recent-retry hidden>重试</button>
+          <button class="pp-button" type="button" data-recent-clear hidden>清空讨论记录</button>
+        </div>
+      </section>
+      {% if manage %}
+      <section>
+        <h2>按题号收藏</h2>
+        <form class="bm-form" method="post" action="{{ home }}/problems/save" data-problem-favorite-create>
+          {{ token() }}
+          <input name="problemUid" aria-label="题目 UID" maxlength="80" value="{{ problemUid }}" placeholder="op-2026-000146" required>
+          <button class="pp-button" name="action" value="save">收藏题目</button>
+        </form>
+      </section>
+      {% endif %}
+    </aside>
+  </div>
+</article>
+{% endblock %}

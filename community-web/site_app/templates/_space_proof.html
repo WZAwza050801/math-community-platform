@@ -1,0 +1,176 @@
+{% set proof = url ~ '/proof' %}
+
+{% macro author(person) -%}
+  {{ '已注销用户' if person.closed else person.nickname }}
+{%- endmacro %}
+
+{% macro phase(row) %}
+  <span class="rs-tag">{{ states[row.state] }}</span>
+{% endmacro %}
+
+{% macro discussion(row, history) %}
+<form method="post" class="pf-comment">{{ fields(row) }}
+  <textarea name="body" required rows="2" maxlength="2000" placeholder="写下意见，可用 @用户名 提醒成员" aria-label="补充讨论" data-private-draft-field data-mi="compact"></textarea>
+  <button class="ac-btn" name="action" value="comment">提交讨论</button>
+</form>
+<ol>
+  {% for change in history %}
+  <li>
+    <div class="rs-between">
+      <strong>{{ author(change) }} · {{ event[change.action] }}</strong>
+      <small>{% if change.action in ('approve','revise') %}复核第 {{ change.version - 1 }} 版{% else %}第 {{ change.version }} 版{% endif %} · {{ local_time(change.created) }}</small>
+    </div>
+    {% if change.body %}<div data-problem-math>{{ change.body }}</div>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+{% macro version(title, parts, old=false) %}
+<section class="pf-version">
+  <div class="rs-between"><small>{{ title }}</small><span class="rs-tag {{ 'waiting' if old else '' }}">{{ '删除' if old else '新增' }} {{ comparison.removed if old else comparison.added }} 字符</span></div>
+  <div class="pf-text">{% for changed, part in parts %}{% if part is number %}<a href="#pf-formula-{{ part }}">共同公式 {{ part }} ↓</a>{% elif not changed %}{{ part }}{% elif old %}<del>{{ part }}</del>{% else %}<ins>{{ part }}</ins>{% endif %}{% endfor %}</div>
+</section>
+{% endmacro %}
+
+<div class="pf" data-items>
+  {% if not detail %}
+  <div class="rs-grid">
+    <section class="ib-box pf-steps">
+      <nav class="ib-tabs" aria-label="筛选证明步骤">
+        <a href="{{ proof }}" {% if scope == 'all' %}aria-current="page"{% endif %}>全部 {{ total }}</a>
+        {% for key,label in states.items() %}
+        <a href="{{ proof }}?scope={{ key }}" {% if scope == key %}aria-current="page"{% endif %}>{{ label }} {{ counts[key] }}</a>
+        {% endfor %}
+      </nav>
+      <ol class="pf-line">
+        {% for index, row in steps %}
+        <li class="wk-item" id="item-{{ row.id }}" data-state="{{ row.state }}">
+          {% set review = proof ~ '/' ~ row.id ~ '/review' %}
+          <div class="rs-between">
+            <h2><a href="{{ review }}">步骤 {{ index }}</a></h2>
+            {{ phase(row) }}
+          </div>
+          <small>{{ '已注销用户' if row.closed else row.creator }}　·　第 {{ row.version }} 版　·　{{ local_time(row.updated) }}</small>
+          <p class="wk-body" data-problem-math>{{ row.body }}</p>
+          {% if row.state == 'revise' %}
+            {% for opinion in logs[row.id] if opinion.action == 'revise' and opinion.version == row.version %}
+            <blockquote class="pf-opinion"><small>{{ author(opinion) }} · 建议修改</small><p data-problem-math>{{ opinion.body }}</p></blockquote>
+            {% endfor %}
+          {% endif %}
+          <a class="pf-go" href="{{ review }}">{% if row.state == 'pending' and actor != row.author %}复核这一步{% else %}查看复核{% endif %}</a>
+          {% if actor == row.author %}
+          <details><summary>修订这一步</summary>{{ entry(row) }}</details>
+          {% endif %}
+          <details class="wk-log">
+            <summary>讨论与记录 · {{ logs[row.id]|length }}</summary>
+            {{ discussion(row, logs[row.id]) }}
+          </details>
+        </li>
+        {% else %}
+        <li class="pf-empty">
+          {% if total %}当前状态下暂无步骤。<a href="{{ proof }}">查看全部步骤 →</a>
+          {% else %}还没有证明步骤。<a href="#create-work">写下第一步 →</a>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+    <aside>
+      <section class="ib-box wk-stats">
+        <div class="rs-between"><h2>复核进度</h2><small>已复核 {{ counts.approved }} / {{ total }}</small></div>
+        <progress max="{{ [total,1]|max }}" value="{{ counts.approved }}" aria-label="复核进度"></progress>
+        <p>每一步由另一位成员复核。作者修订后，需要重新复核。</p>
+        <a class="ib-more" href="{{ url }}/members">空间成员 →</a>
+      </section>
+      <section class="ib-box" id="create-work">
+        <h2>添加步骤</h2>
+        {{ entry() }}
+      </section>
+      <section class="ib-box pf-links">
+        <h2>关联研究</h2>
+        <a href="/problems/{{ room.uid|urlencode }}">题目 {{ room.uid.removeprefix('op-2026-') }} ↗</a>
+        <a href="{{ url }}/note">查看共享笔记 →</a>
+        <p>组内复核不代表正式审定。</p>
+      </section>
+    </aside>
+  </div>
+  {% else %}
+  <div class="rs-grid pf-review">
+    <section class="ib-box wk-item pf-paper" id="item-{{ detail.id }}" data-state="{{ detail.state }}">
+      <div class="rs-between">
+        <h2>步骤 {{ number }}</h2>
+        <div class="rs-line">{{ phase(detail) }}<small>第 {{ detail.version }} 版</small></div>
+      </div>
+      <small>{{ '已注销用户' if detail.closed else detail.creator }} 提交 · {{ local_time(detail.updated) }} 更新</small>
+      {% if comparison and (comparison.removed or comparison.added) %}
+      <div class="pf-pair">
+        {{ version('上次提交', comparison.old, true) }}
+        {{ version('当前稿', comparison.new) }}
+      </div>
+      {% if comparison.common %}
+        <small>共同公式</small>
+        {% for formula in comparison.common %}
+        <div class="pf-formula" id="pf-formula-{{ loop.index }}" data-problem-math>$${{ formula }}$$</div>
+        {% endfor %}
+      {% endif %}
+      <details><summary>阅读当前稿全文</summary><p class="wk-body" data-problem-math>{{ detail.body }}</p></details>
+      {% else %}
+      <p class="wk-body" data-problem-math>{{ detail.body }}</p>
+      {% if comparison %}<small>本次修订与上次提交的正文相同。</small>{% endif %}
+      {% endif %}
+      <div class="rs-between pf-foot">
+        <a href="{{ proof }}#item-{{ detail.id }}">回到证明上下文 →</a>
+        <small>组内复核不代表正式审定</small>
+      </div>
+    </section>
+    <div class="pf-columns">
+      <div class="rs-main">
+        <section class="ib-box pf-decision">
+          {% if detail.state == 'pending' %}
+            {% if actor == detail.author %}
+            <h2>等待复核</h2>
+            <p>请由另一位空间成员复核这一步。</p>
+            {% else %}
+            <h2>复核这一步</h2>
+            <form method="post">{{ fields(detail) }}
+              <textarea name="body" rows="4" maxlength="2000" aria-label="复核意见" placeholder="核对前提、推导与适用范围。建议修改时请写明理由。" data-private-draft-field required data-mi="compact"></textarea>
+              <div class="rs-between">
+                <small>意见将绑定第 {{ detail.version }} 版</small>
+                <div class="rs-line">
+                  <button class="ac-btn" name="action" value="revise">建议修改</button>
+                  <button class="ac-btn solid" name="action" value="approve" formnovalidate>复核通过</button>
+                </div>
+              </div>
+            </form>
+            {% endif %}
+          {% else %}
+          <h2>复核结论 · {{ states[detail.state] }}</h2>
+          {% endif %}
+          {% if verdict and (detail.state == 'pending' or verdict.version == detail.version) %}
+          <blockquote class="pf-opinion">
+            <small>{{ '上次复核' if detail.state == 'pending' else '本次复核' }} · {{ author(verdict) }} · {{ event[verdict.action] }} · 第 {{ verdict.version - 1 }} 版</small>
+            {% if verdict.body %}<p data-problem-math>{{ verdict.body }}</p>{% endif %}
+          </blockquote>
+          {% endif %}
+          {% if actor == detail.author %}
+          <details><summary>修订这一步</summary>{{ entry(detail) }}</details>
+          {% endif %}
+        </section>
+        <section class="ib-box wk-log">
+          <div class="rs-between"><h2>讨论与记录</h2><small>共 {{ events|length }} 条</small></div>
+          {{ discussion(detail, events) }}
+        </section>
+      </div>
+      <aside>
+        <section class="ib-box pf-links">
+          <h2>复核依据</h2>
+          <a href="/problems/{{ room.uid|urlencode }}">关联题目 {{ room.uid.removeprefix('op-2026-') }} ↗</a>
+          <a href="{{ url }}/note">共享笔记 →</a>
+          <a href="{{ url }}/board">数学白板 →</a>
+          <p>先核对前一步的结论是否满足本步前提，再检查推导和等号条件。</p>
+        </section>
+      </aside>
+    </div>
+  </div>
+  {% endif %}
+</div>

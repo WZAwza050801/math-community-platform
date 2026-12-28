@@ -7,7 +7,7 @@
 {% else %}{% set heading = "操作未完成" %}{% endif %}
 {% block title %}{{ heading }} · 数学社区{% endblock %}
 {% block body %}
-<article class="reading">
+<article class="wrap reading">
   <h1>{{ heading }}</h1>
   <p class="state error">{{ message }}</p>
   {% if error_status == 401 %}<p><a href="/login">前往登录</a></p>{% endif %}

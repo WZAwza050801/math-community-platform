@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}提交新证据 · Mathesis{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/static/campus-papers.css?v=1">
+<link rel="stylesheet" href="/static/campus-progress.css?v=1">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+{% endblock %}
+{% block body_class %}campus-papers{% endblock %}
+{% block body %}
+{% set back = '/problems/' ~ uid ~ '/progress' %}
+<article class="pp ev">
+  <header>
+    <div><h1>提交新证据 <em lang="en">Evidence</em></h1><p>{{ uid.removeprefix('op-2026-') }}　·　第 {{ edition.version }} 版</p></div>
+    <a class="pp-button" href="{{ back }}">返回时间线</a>
+  </header>
+  <section>
+    <h2 data-problem-math>{{ edition.title }}</h2>
+    <p>证据将交给题卡审校人员，提交后不会直接公开。可在<a href="/account/problem-corrections">我的题卡纠错</a>查看处理进度。</p>
+    <form class="ev-form" method="post" action="/problems/{{ uid | urlencode }}/correction">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="intent" value="{{ intent }}">
+      <input type="hidden" name="version" value="{{ edition.version }}">
+      <input type="hidden" name="kind" value="evidence">
+      <label>对应位置<input name="location" maxlength="250" required placeholder="题面中的命题或段落"></label>
+      <label>来源与日期<input name="source" maxlength="1000" required placeholder="论文、版本日期、页码或定理编号"></label>
+      <label>研究进展与适用条件<textarea name="body" rows="6" maxlength="4000" required placeholder="说明结论、适用范围和仍需核对的部分" data-mi="markdown"></textarea></label>
+      <div class="pp-actions"><button class="pp-button pp-primary" type="submit">提交审校</button><a href="{{ back }}">取消</a></div>
+    </form>
+  </section>
+</article>
+{% endblock %}

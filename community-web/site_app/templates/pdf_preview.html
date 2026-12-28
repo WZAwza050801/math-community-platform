@@ -4,16 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>PDF 预览 · 数学社区</title>
+  <title>{{ document_title or 'PDF 预览' }} · 数学社区</title>
   <link rel="stylesheet" href="/static/vendor/pdfjs/6.5.438/text_layer_builder.css">
   <link rel="stylesheet" href="/static/pdf-preview.css?v=l184-cc">
-  <script type="module" src="/static/pdf-preview.js?v=l184-cc"></script>
+  <script type="module" src="/static/pdf-preview.js?v=s04-r2"></script>
 </head>
 <body>
-  <header><a href="/">数学社区</a><h1>PDF 预览</h1></header>
-  <main data-pdf-preview data-pdf-url="{{ pdf_path }}">
+  <header><a href="{{ return_href or '/' }}">{{ '返回题目与证据' if return_href else '数学社区' }}</a><h1>{{ document_title or 'PDF 预览' }}</h1></header>
+  <main data-pdf-preview data-pdf-url="{{ pdf_path }}" data-pdf-initial-page="{{ initial_page or 1 }}">
     <p class="filename" data-pdf-sensitive>{{ pdf_name }}</p>
-    <p class="status" role="status" aria-live="polite" data-pdf-status>正在加载 PDF…</p>
+    {% if locator %}<section aria-label="书目信息与定位"><h2>书目信息与定位</h2><p>{{ pdf_name }}</p><p>{{ locator }}</p><p>{% if target_page %}已核目标页：PDF 第 {{ target_page }} 页。页码只用于定位，不代表数学语义已获审校。{% else %}未记录已核目标页；从第 1 页打开，请按定位说明查阅。{% endif %}</p></section>{% endif %}
+    <p class="status" role="status" aria-live="polite" data-pdf-status></p>
     <button type="button" data-pdf-retry hidden>重试</button>
     <div class="controls" aria-label="PDF 翻页" data-pdf-sensitive>
       <button type="button" data-pdf-previous disabled>上一页</button>
@@ -25,7 +26,7 @@
       <a href="{{ pdf_path }}" download>下载原文件</a>
     </div>
     <div class="page" data-pdf-container data-pdf-sensitive><div class="pdf-sheet" data-pdf-sheet><canvas data-pdf-canvas aria-label="PDF 页面图像"></canvas><div class="textLayer" data-pdf-text-layer aria-label="PDF 页面文字"></div></div></div>
-    <noscript><p>请启用 JavaScript 以在站内预览，或使用上方下载链接。</p></noscript>
+    <noscript><p>当前无脚本模式仅显示书目信息与定位说明。可下载原文件后使用本地 PDF 阅读器；浏览器不支持或文件损坏时同样保留上述信息。</p></noscript>
   </main>
 </body>
 </html>

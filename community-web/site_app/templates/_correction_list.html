@@ -1,0 +1,30 @@
+<nav class="fb-tabs" aria-label="纠错状态">
+  {% for label,count,href,active in tabs %}<a href="{{ href }}" {% if active %}aria-current="page"{% endif %}>{{ label }} <b>{{ count }}</b></a>{% endfor %}
+</nav>
+<form class="fb-filter" method="get" action="{{ path }}">
+  <input type="hidden" name="state" value="{{ state }}">
+  <input type="search" name="q" placeholder="题号或纠错编号" aria-label="题号或纠错编号" maxlength="100" value="{{ q }}">
+  <select name="scope" aria-label="版本类型">
+    {% for val,caption in [('', '全部版本'),('main','主库题目'),('draft','试读稿')] %}
+    <option value="{{ val }}" {% if val==scope %}selected{% endif %}>{{ caption }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit">筛选</button>
+</form>
+<div class="fb-title fb-muted"><span>共 {{ total }} 条纠错</span><a href="{{ path }}">重置筛选</a></div>
+<ul class="fb-list">
+  {% for row in items %}
+  <li>{% if details %}<a class="fb-row" href="{{ path }}/{{ row.id }}">{% else %}<div class="fb-row">{% endif %}
+    <div class="fb-title"><b>{{ row.uid }}</b><span class="fb-tag fb-state" data-state="{{ row.state }}">{{ labels[row.state] }}</span></div>
+    <p>{{ row.title }}</p>
+    <div class="fb-title fb-muted"><span>{% if row.snapshot %}试读稿{% else %}主库第 {{ row.seen_version }} 版{% endif %} · {{ row.created_at[:10] }}</span><code>{{ row.id }}</code></div>
+  {% if details %}</a>{% else %}</div>{% endif %}</li>
+  {% else %}<li class="fb-empty">{{ '暂无待办。' if state=='pending' else '暂无符合条件的纠错。' }}</li>{% endfor %}
+</ul>
+{% if previous or more %}
+<nav class="fb-title" aria-label="分页">
+  {% if previous %}<a href="{{ previous }}">← 上一页</a>{% endif %}
+  <span>第 {{ page }} 页</span>
+  {% if more %}<a href="{{ more }}">下一页 →</a>{% endif %}
+</nav>
+{% endif %}

@@ -14,7 +14,7 @@ KEYS = ("PUBLIC_ORIGIN", "PILOT_SMTP_HOST", "PILOT_SMTP_PORT", "PILOT_SMTP_FROM"
 def main():
     if not os.isatty(0) or not os.isatty(2):
         raise SystemExit("Use an interactive Termius terminal.")
-    env = Path.home() / "Wholeworks/wanganan/math-research-platform/deploy/staging.env"
+    env = Path.home() / "math-research-platform/deploy/staging.env"
     if not env.is_file() or env.is_symlink() or env.stat().st_mode & 0o077:
         raise SystemExit("The staging environment file must already exist and have mode 0600.")
     origin = input("Campus HTTPS origin: ").strip().lower().rstrip("/")

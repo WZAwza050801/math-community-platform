@@ -6,7 +6,7 @@
 {% set private_label = '屏蔽管理' %}{% set private_reopen = '/account/blocks' %}
 {% include "_private_session_status.html" %}
 {% endif %}
-<article class="reading"{% if viewer %} data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}"{% endif %}>
+<article class="wrap reading"{% if viewer %} data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}"{% endif %}>
   <p class="crumb"><a href="/account">我的</a></p>
   <h1 tabindex="-1">屏蔽管理</h1>
   <p>屏蔽只影响你自己的个人流。公开讨论页仍可阅读，也不会改变对方的风评。</p>

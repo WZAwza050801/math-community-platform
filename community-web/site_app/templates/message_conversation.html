@@ -32,7 +32,7 @@
   <form class="dm-compose" id="dm-compose" method="post" action="/account/messages/{{ conversation.id }}/send">
     <input type="hidden" name="msgCsrf" value="{{ msgCsrf }}">
     <label for="dm-body">写一条私信</label>
-    <textarea id="dm-body" name="body" rows="3" maxlength="2000" required></textarea>
+    <textarea id="dm-body" name="body" rows="3" maxlength="2000" required data-mi="compact"></textarea>
     <p class="meta">最多 2000 字；内容不会出现在公开讨论、搜索或通知摘要里。</p>
     <button type="submit">发送</button>
   </form>

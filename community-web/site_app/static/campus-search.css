@@ -1,0 +1,44 @@
+/* P06, signed-in search and results. */
+.cs .ct-head { margin-bottom: 20px; }
+.cs .ct-head p { font-size: 15px; line-height: 1.75; }
+.cs #ct-filter { gap: 10px; flex-wrap: nowrap; }
+.cs #ct-filter input[type=search] { flex: 1; height: 44px; padding: 0 14px; font-size: 16px; }
+.cs #ct-filter button {
+  height: 44px; border: 0; white-space: nowrap; padding: 0 15px;
+  background: var(--ink); color: var(--panel); font-size: 15px; font-weight: 600;
+}
+.cs #ct-filter button:hover { background: var(--accent); }
+.cs .discussion-controls { margin: 20px 0 16px; }
+.cs .discussion-controls .mode + .mode { margin-left: auto; }
+.campus-search .cs .discussion-controls .mode a[aria-current="page"] {
+  background: var(--page); color: var(--ink);
+}
+.cs .discussion-controls .mode:first-child { margin-left: 0; }
+.cs .discussion-controls .mode a { padding: 4px 10px; }
+.cs .discussion-controls select { width: auto; font-size: 13px; }
+.cs-topic { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.cs-topic select { font-size: 13px; }
+.cs-results { list-style: none; padding: 0; margin: 0; }
+.cs-results li { margin: 0; padding: 0; }
+.cs-results li + li { border-top: 1px solid var(--line); }
+.cs-results a {
+  display: block; padding: 16px 20px; color: var(--ink); text-decoration: none;
+  line-height: 1.7; font-size: 15px;
+}
+.cs-results a > div { display: flex; align-items: baseline; gap: 8px; }
+.cs-results strong { font-weight: 600; min-width: 0; }
+.cs-results .ct-tag { flex: none; color: var(--muted); }
+.cs-results a:is(:hover,:focus-visible) strong { color: var(--accent); text-decoration: underline; }
+.cs-results .cs-snippet, .cs-results .cs-meta { margin-top: 5px; color: var(--muted); font-size: 13px; }
+.cs-results .cs-snippet { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cs-results .cs-meta { font-size: 12px; margin-top: 6px; }
+.cs .state a { white-space: nowrap; }
+@media (max-width: 680px) {
+  .cs .discussion-controls { row-gap: 12px; }
+  .cs .discussion-controls .mode a { padding-inline: 7px; }
+  .cs .ct-bottom { justify-content: flex-end; }
+}
+@media (max-width: 365px) {
+  .cs .discussion-controls .mode + .mode { margin-left: 0; margin-right: auto; }
+  .cs-results a { padding-inline: 12px; }
+}

@@ -1,0 +1,240 @@
+{% extends "campus_inbox.html" %}
+{% set root = '/account/spaces' %}
+{% set private_label = room.title if room else '研究空间' %}
+{% set english = '' if room else 'Spaces' %}
+{% set private_reopen = root %}
+{% set private_draft_kind = '协作草稿' %}
+{% set private_draft_recovery = true %}
+{% set url = root ~ ('/' ~ room.id if room else '') %}
+{% set anchor = 'activity' if room else 'new-space' %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/campus-spaces.css?v=sync1">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+{% if room %}<script defer src="/static/math-render.js"></script>{% endif %}
+<script defer src="/static/campus-spaces.js?v=activity1"></script>
+{% endblock %}
+{% block description %}
+{% if room %}研究空间　/　{{ '我创建的' if owner else '我加入的' }}　/　{{ members|selectattr('joined')|list|length }} 位成员
+{% else %}已加入 {{ counts.owned + counts.joined }} 个空间　·　<a href="{{ root }}/invitations">空间邀请（{{ counts.invited }}）</a>{% endif %}
+{% endblock %}
+{% block action %}
+{% if room %}<a class="ac-btn" href="{{ root }}">全部空间</a>
+{% else %}<a class="ac-btn solid" href="#new-space">＋ 新建空间</a>{% endif %}
+{% endblock %}
+{% block inbox %}
+{% if not room %}
+<div class="rs-grid rs-list{% if selected or unavailable %} rs-selected{% endif %}">
+  <section class="ib-box rs-index" aria-label="我的空间与邀请">
+    <nav class="ib-tabs" aria-label="空间范围">
+      {% for value, label in [('all','全部'),('owned','我创建的'),('joined','我加入的'),('invited','待接受')] %}
+      <a href="{{ root }}?scope={{ value }}{% if selected %}&amp;uid={{ selected|urlencode }}{% endif %}" {% if scope == value %}aria-current="page"{% endif %}>{{ label }} <small>{{ counts[value] }}</small></a>
+      {% endfor %}
+    </nav>
+    {% if rooms %}
+    <label class="rs-find" hidden data-space-search><span class="ac-sr">搜索当前分组</span>
+      <input type="search" autocomplete="off" placeholder="查找空间、题目或创建人">
+    </label>
+    {% endif %}
+    <ul>
+      {% for r in rooms %}
+      <li class="rs-row" data-space-id="{{ r.id }}" data-uid="{{ r.uid }}">
+        <div>
+          <div class="rs-line">
+            {% if r.joined %}<a class="rs-title" href="{{ root }}/{{ r.id }}">{{ r.title }}</a>
+            {% else %}<strong class="rs-title">{{ r.title }}</strong>{% endif %}
+            <span class="rs-tag{% if not r.joined %} waiting{% endif %}">{{ '待接受' if not r.joined else '我创建的' if r.owned else '已加入' }}</span>
+          </div>
+          <a class="rs-question" href="/problems/{{ r.uid|urlencode }}"><span>{{ r.uid.removeprefix('op-2026-') }}</span><span data-problem-math>{{ r.question }}</span></a>
+          <p>{{ r.nickname }} 创建{% if r.joined %} · {{ r.size }} 位成员 · <span>{{ r.when }}更新</span>{% endif %}</p>
+        </div>
+        {% if r.joined %}<a class="rs-go" href="{{ root }}/{{ r.id }}">进入空间 →</a>
+        {% else %}
+        <form class="rs-line" method="post" action="{{ root }}/{{ r.id }}">{{ token() }}
+          <button class="ac-btn" name="action" value="decline">拒绝</button>
+          <button class="ac-btn solid" name="action" value="join">接受邀请</button>
+        </form>{% endif %}
+      </li>
+      {% else %}
+      <li class="ib-empty">
+        {% if scope == 'invited' %}暂无待接受的空间邀请。
+        {% elif counts.all %}当前分组没有空间。<a href="{{ root }}">查看全部空间</a>
+        {% else %}还没有研究空间。<a href="#new-space">选择题目，创建第一个空间 →</a>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="ib-empty" role="status" data-space-empty hidden>当前分组没有匹配的空间。</p>
+  </section>
+  <aside>
+    <section class="ib-box" id="new-space">
+      <h2>新建空间</h2>
+      {% if unavailable %}<p class="rs-warn">原题目已不可用，请重新选择。</p>{% endif %}
+      {% if questions %}
+      <form action="{{ root }}" method="post">
+        {{ token() }}
+        <label>关联题目
+          <select name="uid" required>
+            <option value="">选择研究题目</option>
+            {% for uid, title in questions.items() %}
+            <option value="{{ uid }}" {% if uid == selected %}selected{% endif %}>{{ uid.removeprefix('op-2026-') }} · {{ title }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <p data-space-question {% if not selected %}hidden{% endif %}>{{ questions.get(selected, '') }}</p>
+        <label>空间名称<input required name="title" maxlength="72" placeholder="为小组取一个名字" data-private-draft-field></label>
+        <button class="ac-btn solid" name="action" value="create">创建空间</button>
+      </form>
+      {% else %}<p>当前没有可关联的题目。</p>{% endif %}
+      <p>也可以在<a href="/problems">题目详情页</a>选择「一起研究」。</p>
+    </section>
+    <section class="ib-box">
+      <h2>空间与邀请</h2>
+      <a class="ib-more" href="{{ root }}/invitations">收到的邀请 · {{ counts.invited }} →</a>
+      <a class="ib-more" href="{{ root }}/invitations?scope=sent">已发出的邀请 →</a>
+      <p>创建人可以邀请好友。接受邀请后，成员可查看历史记录、编辑共享笔记和参与讨论。</p>
+      <a class="ib-more" href="/account/friends">我的好友 →</a>
+    </section>
+  </aside>
+</div>
+{% else %}
+<nav class="rs-jump" aria-label="空间导航" data-room="{{ url }}" data-revision="{{ room.revision }}" data-latest="{{ latest }}">
+  <a href="{{ url }}/note">共享笔记</a><a href="{{ url }}/compose">发布记录</a><a href="{{ url }}/activity">讨论与进展</a><a href="#members">空间成员</a>
+  <a href="{{ url }}/tasks">任务分配</a><a href="{{ url }}/proof">证明步骤</a><a href="{{ url }}/board">数学白板</a>
+  <a href="{{ url }}/board/collaborate">多人协作</a>
+  <a href="{{ url }}/chat">群聊{% if chatUnread %}（{{ chatUnread }}）{% endif %}</a>
+  <a href="{{ url }}/chat/history">聊天记录</a><a href="{{ url }}/files">文件管理</a><a href="{{ url }}/schedule">日程安排</a>
+  <a href="{{ url }}/document/read">实时文档</a><a href="{{ url }}/document">多人协同编辑</a><a href="{{ url }}/board/history">白板历史</a><a href="{{ url }}/board/replay">回放导出</a>
+  <a href="/account/share/room/{{ room.id }}">分享{% if owner %}与邀请{% endif %}</a>
+  <small data-sync-status role="status"></small>
+</nav>
+<div class="rs-grid">
+  <div class="rs-main">
+    <section class="ib-box" id="shared-note">
+      <div data-note-view>
+        <div class="rs-between"><h2>共享笔记</h2>
+          <div class="rs-line"><span class="rs-tag">第 {{ room.revision }} 版 · 组内可见</span>
+            <a href="{{ url }}/history" target="_blank" rel="noopener">版本记录 ↗</a></div>
+        </div>
+        {% if room.note %}<div class="sc-prose rs-note">{{ rendered | safe }}</div>
+        {% else %}<p>先写下你们的研究目标、已知结论和待核查的条件。</p>{% endif %}
+      </div>
+      <div class="rs-line">
+        <a class="ib-more" href="{{ url }}/note">阅读笔记 →</a>
+        <a class="ib-more" href="{{ url }}/note/edit">协作编辑 →</a>
+      </div>
+      {% set stale = privateDraft and privateDraft.base != room.revision %}
+      <p class="rs-warn" role="status" data-merge-notice {% if not stale %}hidden{% endif %}>组内笔记已更新。请对照上方最新版本，合并后再保存。</p>
+      {% if conflict %}<label class="rs-warn">未保存的草稿，请对照最新笔记手动合并
+        <textarea readonly rows="5" data-private-draft-field>{{ conflict }}</textarea>
+      </label>{% endif %}
+      <details {% if conflict or privateDraft or not room.note %}open{% endif %}>
+        <summary>编辑共享笔记</summary>
+        <form method="post" action="{{ url }}" data-note-editor data-base="{{ privateDraft.base if privateDraft else room.revision }}">
+          <textarea data-note-source hidden readonly>{{ room.note }}</textarea>
+          {{ token() }}<input type="hidden" name="revision" value="{{ room.revision }}">
+          <input type="hidden" name="draftKey" value="{{ privateDraft.token if privateDraft else '' }}">
+          {% include "_space_note_tools.html" %}
+          <textarea required name="body" aria-label="共享笔记" maxlength="16000" rows="7" data-private-draft-field data-mi="markdown">{{ privateDraft.body if privateDraft else room.note }}</textarea>
+          <div class="rs-between">
+            <small role="status" data-draft-status>{{ '已载入个人草稿 · 仅自己可见' if privateDraft else '启用脚本后可自动暂存个人草稿' }}</small>
+            <button type="button" class="ac-btn" data-discard-draft hidden>舍弃草稿</button>
+          </div>
+          <label class="rs-merge" {% if not stale %}hidden{% endif %}><input data-merge-check type="checkbox" {% if stale %}required{% endif %}>已对照最新版本，确认保存合并后的内容</label>
+          <div class="rs-between"><small>保存后全组可见，保留版本记录</small><button class="ac-btn solid" name="action" value="note">保存笔记</button></div>
+        </form>
+      </details>
+    </section>
+    <section class="ib-box" id="compose">
+      <div class="rs-between"><h2>发布记录</h2><a href="{{ url }}/compose">打开完整编辑器 →</a></div>
+      <form method="post" action="{{ url }}">
+        {{ token() }}
+        <div class="rs-inputs">
+          <label>记录类型<select name="action" data-entry-kind>
+            <option value="discuss">证明讨论</option><option value="progress">研究进展</option>{% if papers %}<option value="paper">分享论文</option>{% endif %}
+          </select></label>
+          {% if papers %}<label data-entry-paper>论文库<select name="paper">{% for ref,title in papers.items() %}<option value="{{ ref }}">{{ title }}</option>{% endfor %}</select></label>{% endif %}
+        </div>
+        <div class="rs-line"><small>用 @用户名 提醒已加入的成员</small>
+          <select data-pick-mention hidden aria-label="提及成员">
+            <option value="">@ 选择成员</option>
+            {% for m in members if m.joined and m.handle != viewer.handle %}
+            <option value="{{ m.handle }}">@{{ m.handle }} · {{ m.nickname }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <textarea name="body" required maxlength="3000" aria-label="讨论内容" rows="3" placeholder="写下证明思路、问题或论文导读，支持 $LaTeX$" data-private-draft-field data-mi="markdown"></textarea>
+        <div class="rs-between"><small>仅空间成员可见</small><button class="ac-btn solid" type="submit">发布到空间</button></div>
+      </form>
+    </section>
+    <section class="ib-box" id="activity">
+      <div class="rs-between"><h2>讨论与进展</h2><a href="{{ url }}/activity?kind={{ kind }}">查看时间线 →</a></div>
+      <nav class="ib-tabs" aria-label="记录类型筛选">
+        {% for key, name in [('all','全部'),('discuss','证明讨论'),('progress','研究进展'),('paper','论文'),('note','笔记')] %}
+        <a href="{{ url }}?kind={{ key }}#activity" {% if key == kind %}aria-current="page"{% endif %}>{{ name }}</a>
+        {% endfor %}
+      </nav>
+      <ol class="rs-timeline">
+        {% for e in events %}
+        <li id="entry-{{ e.id }}" data-event="{{ e.kind }}" data-event-id="{{ e.id }}">
+          <div class="rs-line"><strong>{{ e.author_name }}</strong><span class="rs-tag">{{ kinds[e.kind] }}</span><small>{{ local_time(e.created) }}</small></div>
+          {% if e.paper and e.paper in papers %}<a class="rs-paper" href="/papers/{{ e.paper|urlencode }}">{{ papers[e.paper] }} ↗</a>{% endif %}
+          <div class="sc-prose" data-problem-math>{{ e.body }}</div>
+          {% if e.share and not e.paper %}<a class="rs-paper" data-shared-link href="{{ e.share }}">打开分享内容 ↗</a>{% endif %}
+        </li>
+        {% else %}<li class="ib-empty">暂无{{ kinds.get(kind, '') }}记录。</li>{% endfor %}
+      </ol>
+      <nav class="rs-between" aria-label="记录分页">
+        {% if before %}<a href="{{ url }}?kind={{ kind }}#activity">返回最新记录</a>{% endif %}
+        {% if older %}<a href="{{ url }}?kind={{ kind }}&amp;before={{ older }}#activity">查看更早记录 →</a>{% endif %}
+      </nav>
+    </section>
+  </div>
+  <aside>
+    <section class="ib-box rs-source">
+      <h2>关联问题</h2>
+      <div class="rs-line"><span class="rs-tag blue">{{ room.uid.removeprefix('op-2026-') }}</span>
+        <span class="rs-tag">{{ '已核对' if edition.review == 'reviewed' else '待核对' }}</span>
+      </div>
+      <strong data-problem-math>{{ edition.title }}</strong>
+      <p>建组时第 {{ room.version }} 版 · 当前第 {{ edition.version }} 版</p>
+      <a class="ib-more" href="/problems/{{ room.uid|urlencode }}">进入题目档案 →</a>
+    </section>
+    <section class="ib-box" id="members">
+      <div class="rs-between"><h2>空间成员</h2>
+        <a href="{{ url }}/members">{{ '管理成员' if owner else '全部成员' }} →</a>
+      </div>
+      {% for m in members %}
+      <div class="rs-member">
+        <a href="/users/{{ m.handle|urlencode }}"><span class="ib-face" aria-hidden="true">{{ m.nickname[:1] }}</span>
+          <span><strong>{{ m.nickname }}</strong><small>@{{ m.handle }} · {{ '创建人' if m.actor == room.owner else '成员' if m.joined else '待接受' }}</small></span>
+        </a>
+        {% if owner and m.actor != room.owner %}
+        <details><summary>{{ '移出' if m.joined else '撤回' }}</summary>
+          <form method="post" action="{{ url }}">{{ token() }}<input type="hidden" name="handle" value="{{ m.handle }}">
+            <button class="ac-btn" name="action" value="{{ 'remove' if m.joined else 'withdraw' }}">确认</button>
+          </form>
+        </details>
+        {% endif %}
+      </div>
+      {% endfor %}
+      {% if owner %}
+        <a class="ib-more" href="{{ url }}/invite">查找好友并邀请 →</a>
+        {% if choices %}<form method="post" action="{{ url }}">
+          {{ token() }}
+          <label>邀请好友<select name="handle">{% for r in choices %}<option value="{{ r.handle }}">{{ r.alias or r.nickname }} · @{{ r.handle }}</option>{% endfor %}</select></label>
+          <button class="ac-btn" name="action" value="invite">发送邀请</button>
+        </form>{% else %}<a class="ib-more" href="/account/friends">添加更多好友 →</a>{% endif %}
+      {% endif %}
+      <p>共享笔记对全组可见。解除好友关系后，已加入的成员仍在空间内。</p>
+      <details><summary>{{ '解散空间' if owner else '退出空间' }}</summary>
+        <p>{{ '解散会删除空间内全部笔记和讨论，无法恢复。' if owner else '退出后你将无法访问本空间，已有贡献仍会保留。' }}</p>
+        <form method="post" action="{{ url }}">{{ token() }}
+          <button class="ac-btn danger" name="action" value="{{ 'dissolve' if owner else 'leave' }}">{{ '确认解散' if owner else '确认退出' }}</button>
+        </form>
+      </details>
+    </section>
+  </aside>
+</div>
+{% endif %}
+{% endblock %}

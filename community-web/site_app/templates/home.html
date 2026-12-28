@@ -1,12 +1,82 @@
 {% extends "base.html" %}
-{% block title %}数学新闻 · 数学社区{% endblock %}
+{% block title %}Mathesis 数学研究平台 · 数学社区{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/home-scenes.css">
+{% if reading %}
+<link rel="stylesheet" href="/static/campus-library.css?v=1">
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+{% endif %}
+<script defer src="/static/home-scenes.js"></script>
+{% endblock %}
 {% block body %}
+<section class="home-hero" data-home-scenes aria-labelledby="home-hero-title">
+  <canvas class="home-hero__canvas" data-home-scene-canvas aria-hidden="true"></canvas>
+  <div class="home-hero__content">
+    <p class="home-hero__eyebrow">MATHESIS · 数学问题、论文与讨论</p>
+    <h1>Mathesis 数学研究平台</h1>
+    <p class="home-hero__lead">从一个问题出发，沿着来源、证明与讨论继续研究。</p>
+    <nav class="home-hero__actions" aria-label="开始研究">
+      <a class="home-hero__primary" href="/problems">浏览开放问题{% if reading %} · {{ reading.total }} 题{% endif %}</a>
+      <a class="home-hero__secondary" href="/communities">进入研究专题</a>
+    </nav>
+    <details class="home-scene-picker">
+      <summary>首页数学场景</summary>
+      <div class="home-scene-picker__controls">
+        <label>场景
+          <select data-home-scene disabled>
+            <option value="fluid">流体</option>
+            <option value="aurora">极光</option>
+            <option value="contours">等高线</option>
+            <option value="flow">向量流</option>
+            <option value="kaleido">万花筒</option>
+            <option value="lorenz">洛伦兹吸引子</option>
+            <option value="koch">科赫雪花</option>
+            <option value="galaxy">星系</option>
+          </select>
+        </label>
+        <label>播放方式
+          <select data-home-scene-mode disabled>
+            <option value="fixed">固定场景</option>
+            <option value="rotate">自动轮换</option>
+            <option value="static">静态背景</option>
+          </select>
+        </label>
+      </div>
+      <p class="home-scene-picker__status" data-home-scene-status role="status">启用浏览器脚本后可选择场景；当前使用静态背景。</p>
+      <p class="home-scene-picker__note">偏好只保存在本浏览器。系统要求减少动态效果时自动停止动画与轮换。</p>
+    </details>
+  </div>
+</section>
 <div class="wrap sheet">
   <section>
     {% if notices %}
     <div class="panel" style="overflow-wrap: anywhere"><h2>全站公告</h2>
       {% for notice in notices %}<article><h3>{{ notice.title }}</h3><p style="white-space: pre-wrap">{{ notice.body }}</p></article>{% endfor %}
     </div>
+    {% endif %}
+    {% if reading %}
+    <h2 class="panel-title">探索题库</h2>
+    <section class="panel lib-start">
+      <form class="lib-search" action="/problems" role="search" aria-label="搜索题库">
+        <input type="search" name="q" aria-label="题目关键词" maxlength="160" placeholder="题号、关键词或 MSC 分类号">
+        <button type="submit">查找题目</button>
+      </form>
+      <nav class="lib-tabs" aria-label="阅读入口">
+        <a href="/problems?group=added">新增题目</a>
+        <a href="/problems?group=revision">修订试读 · {{ reading.revised }}</a>
+        <a href="/papers">论文库</a><a href="/mathlib-graph">知识图谱</a>
+        <a href="/account/notes">我的笔记</a><a href="/account/bookmarks">我的收藏</a>
+      </nav>
+      {% if reading.pick %}
+      <article class="lib-daily">
+        <p class="meta">每日一题　{{ reading.pick.msc|join(' · ') }}</p>
+        <h3><a href="/audit-problems/{{ reading.pick.uid }}" data-problem-math>{{ reading.pick.title }}</a></h3>
+        <p>AI 初审 · 待专家审定　<a href="/audit-problems/{{ reading.pick.uid }}">阅读题目 →</a></p>
+      </article>
+      {% endif %}
+    </section>
     {% endif %}
     <h1 class="panel-title">数学新闻</h1>
     <div class="panel">
@@ -17,19 +87,28 @@
         {% endif %}
         <time class="meta" datetime="{{ item.archiveDate if item.archiveDate and item.archiveDate != item.publishedDate else item.publishedAt }}">{{ item.archiveDate or item.publishedDate }}</time>
         <div>
-          <h2><a href="/news/{{ item.slug }}">{{ item.title }}</a></h2>
+          <h2><a href="/news/{{ item.slug }}"{% if reading %} data-problem-math{% endif %}>{{ item.title }}</a></h2>
           <p>{{ item.summary }}</p>
           <p class="meta">{{ item.sourceName }}</p>
         </div>
       </article>
       {% else %}
-      <p class="state empty">暂时没有公开新闻。</p>
+      <p class="state empty">暂时没有公开新闻。{% if reading %}<a href="/account/news">提交数学新闻 →</a>{% endif %}</p>
       {% endfor %}
     </div>
     <p><a href="/news">更多数学新闻</a></p>
   </section>
   <aside>
-    {% if siteStats %}
+    {% if reading %}
+    <h2 class="panel-title" data-home-module="stats">校内试读</h2>
+    <div class="panel" data-home-module="stats">
+      <p><a href="/problems">{{ reading.total }} 道题目</a> · <a href="/discussions">最新讨论 →</a></p>
+      <nav class="focus-picks" aria-label="参与讨论">
+        <a href="/communities">按方向找专题</a><a href="/discussions?channel=unanswered">等待回应</a>
+      </nav>
+      <p class="meta">题库按编号统计，包含原有题目和外部候选。请以各题标注的审校状态为准。</p>
+    </div>
+    {% elif siteStats %}
     <h2 class="panel-title" data-home-module="stats">公开统计</h2>
     <div class="panel" data-home-module="stats">
       {% if siteStats.communities is not none %}<p>公开专题：{{ siteStats.communities }}</p>{% else %}<p>专题数量暂时不能核对。</p>{% endif %}

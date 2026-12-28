@@ -1,0 +1,100 @@
+{% extends "campus_inbox.html" %}
+{% set root = '/account/spaces' %}
+{% set url = root ~ '/' ~ room.id %}
+{% set task = panel == 'tasks' %}
+{% set private_label = ('任务详情' if detail else '任务列表') if task else ('证明复核' if detail else panels[panel]) %}
+{% set english = {'tasks':('Task' if detail else 'Tasks'),'proof':('Review' if detail else 'Proof'),'board':'Board'}[panel] %}
+{% if collaborate %}
+  {% set private_label = '多人实时协作' %}
+  {% set english = 'Live' %}
+{% endif %}
+{% set private_reopen = url ~ '/' ~ panel if panel != 'board' else root %}
+{% if meeting_scope %}
+  {% set meeting_url = url ~ '/schedule/' ~ meeting_scope.id %}
+  {% set private_check = meeting_url ~ '/check' %}
+  {% set private_reopen = meeting_url ~ '/todos' %}
+  {% set private_label = '会议待办' %}
+  {% set english = 'Action items' %}
+{% endif %}
+{% set private_draft_kind = '协作文字' %}
+{% set private_draft_recovery = true %}
+{% block head %}{{ super() }}
+<link rel="stylesheet" href="/static/campus-spaces.css?v=sync1">
+<link rel="stylesheet" href="/static/space-workroom.css?v=ink1">
+{% if task %}<link rel="stylesheet" href="/static/space-tasks.css?v=1">{% endif %}
+{% if panel == 'proof' %}<link rel="stylesheet" href="/static/space-proof.css?v=1">{% endif %}
+{% if panel == 'board' %}<link rel="stylesheet" href="/static/space-board.css?v=1">{% endif %}
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+{% if panel != 'board' %}<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>{% endif %}
+{% if panel == 'board' %}<script defer src="/static/space-drawing.js?v=1"></script>{% endif %}
+<script defer src="/static/space-workroom.js?v=live2"></script>
+{% endblock %}
+{% block description %}
+  <a href="{{ url }}">{{ room.title }}</a>　/　{% if meeting_scope %}<a href="{{ meeting_url }}">{{ meeting_scope.title }}</a>
+  {% else %}{{ '组内可见' if panel != 'board' else '仅空间成员可见' }}{% endif %}
+{% endblock %}
+{% block action %}
+{% if panel == 'proof' and detail %}<a class="ac-btn" href="{{ url }}/proof">返回证明步骤</a>
+{% elif panel == 'proof' %}<a class="ac-btn solid" href="#create-work">添加步骤</a>
+{% elif detail %}<a class="ac-btn" href="{{ url }}/tasks">返回任务列表</a>
+{% elif meeting_scope %}<a class="ac-btn" href="{{ meeting_url }}/minutes">会议纪要</a>
+{% elif task %}<a class="ac-btn solid" href="#create-work">新建任务</a>
+{% elif collaborate %}<a class="ac-btn" href="{{ url }}/board">返回数学白板</a>
+{% else %}<a class="ac-btn solid" href="{{ url }}/board/collaborate">多人协作</a>{% endif %}
+{% endblock %}
+
+{% macro fields(row) %}
+  {{ token() }}
+  <input type="hidden" name="item" value="{{ row.id }}">
+  <input type="hidden" name="version" value="{{ row.version }}">
+{% endmacro %}
+
+{% macro entry(row=none) %}
+<form method="post" data-work-form>
+  {% if row %}{{ fields(row) }}{% else %}{{ token() }}{% endif %}
+  <label>{{ '任务内容' if task else '证明内容' }}
+    <textarea name="body" required maxlength="{{ 500 if task else 6000 }}" rows="{{ 3 if task else 6 }}"
+      placeholder="{{ '例：检查引理的边界条件' if task else '写出论证和依据，支持 $LaTeX$' }}" data-private-draft-field data-mi="markdown">{{ row.body if row else '' }}</textarea>
+  </label>
+  {% if task %}
+  <label>负责人
+    <select name="assignee">
+      <option value="">待认领</option>
+      {% for p in people %}<option value="{{ p.handle }}" {% if row and p.actor == row.assignee %}selected{% endif %}>{{ p.nickname }} · @{{ p.handle }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endif %}
+  <div class="rs-between"><small>可用 @用户名 提及成员</small>
+    <button class="ac-btn solid" name="action" value="{{ 'edit' if row else 'create' }}">{{ '保存修订' if row else ('添加待办' if meeting_scope else '创建任务' if task else '添加步骤') }}</button>
+  </div>
+</form>
+{% endmacro %}
+
+{% block inbox %}
+<div class="wk" data-work="{{ panel }}" data-url="{{ url }}" data-stamp="{{ stamp|default(0) }}">
+  {% if panel == 'board' %}{% include "_space_board.html" %}{% endif %}
+  <nav class="rs-jump" aria-label="研究协作">
+    {% if meeting_scope %}
+    <a href="{{ meeting_url }}">会议详情</a><a href="{{ meeting_url }}/minutes">会议纪要</a>
+    <a href="{{ meeting_url }}/todos" aria-current="page">会议待办</a>
+    <a href="{{ url }}/tasks">全部空间任务</a><a href="{{ url }}/schedule">日程安排</a>
+    {% else %}
+    {% if panel == 'board' %}<a href="{{ url }}">返回空间</a>{% endif %}
+    <a href="{{ url }}/note">共享笔记</a>
+    <a href="{{ url }}/chat">群聊</a><a href="{{ url }}/document/read">实时文档</a>
+    {% for key,label in panels.items() if panel != 'board' or key != 'board' %}<a href="{{ url }}/{{ key }}" {% if key==panel %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+    <a href="{{ url }}/activity">讨论与进展</a>
+    {% endif %}
+    {% if panel != 'board' %}<small role="status" data-status></small>{% endif %}
+  </nav>
+  {% if panel != 'board' %}
+    <p data-work-error role="alert" hidden></p>
+    {% if task %}
+      {% include "_space_tasks.html" %}
+    {% else %}
+      {% include "_space_proof.html" %}
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

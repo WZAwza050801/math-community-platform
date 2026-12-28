@@ -1,5 +1,6 @@
 """Campus mail verification for a private trial. SMTP credentials stay in the service environment."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
@@ -34,6 +35,7 @@ class CampusMail:
     authorization: str = field(repr=False)
     domains: frozenset[str]
     secret: str = field(repr=False)
+    allow_any_email: bool = False
 
     @classmethod
     def from_settings(cls, settings):
@@ -44,15 +46,16 @@ class CampusMail:
         domains = frozenset(d.strip().lower() for d in os.environ.get("PILOT_EMAIL_DOMAINS", "").split(",") if d.strip())
         port = os.environ.get("PILOT_SMTP_PORT", "465")
         if (origin.scheme != "https" or not origin.hostname or len(settings.session_secret) < 32
-                or not host or not EMAIL.fullmatch(sender.lower()) or not authorization or not domains
+                or not host or not EMAIL.fullmatch(sender.lower()) or not authorization
+                or (not domains and not settings.allow_any_email)
                 or not port.isascii() or not port.isdecimal() or not 1 <= int(port) <= 65535):
             raise ApiError(503, "registration_unavailable", "试用账号登记暂未开放。")
-        return cls(host, int(port), sender, authorization, domains, settings.session_secret)
+        return cls(host, int(port), sender, authorization, domains, settings.session_secret, settings.allow_any_email)
 
     def email(self, value) -> str:
         email = value.strip().lower() if isinstance(value, str) else ""
-        if len(email) > 254 or not EMAIL.fullmatch(email) or email.rsplit("@", 1)[-1] not in self.domains:
-            raise ApiError(422, "invalid_field", "请填写本次试用允许的校园邮箱。")
+        if len(email) > 254 or not EMAIL.fullmatch(email) or (not self.allow_any_email and email.rsplit("@", 1)[-1] not in self.domains):
+            raise ApiError(422, "invalid_field", "请填写有效的邮箱地址。" if self.allow_any_email else "请填写本次试用允许的校园邮箱。")
         return email
 
     def issue(self, conn, user_id: str, now: datetime) -> str | None:
@@ -100,7 +103,7 @@ class CampusMail:
         message = EmailMessage()
         message["From"] = self.sender
         message["To"] = to
-        message["Subject"] = "数学研究平台 · 验证校园邮箱"
+        message["Subject"] = "数学研究平台 · 验证邮箱" if self.allow_any_email else "数学研究平台 · 验证校园邮箱"
         message.set_content(f"你的验证代码是 {code}，30 分钟内有效。请在数学研究平台的邮箱验证页输入。\n")
         self._deliver(message, "暂时没能发出验证码。请稍后在验证页重新发送。")
 
@@ -113,12 +116,17 @@ class CampusMail:
                             "如果不是你申请的，请忽略此邮件。不要向他人提供恢复代码。\n")
         self._deliver(message, "暂时没能发出恢复代码，请至少等待一分钟后重试。")
 
-    def _deliver(self, message: EmailMessage, failure_message: str) -> None:
+    @contextmanager
+    def connection(self):
         context = ssl.create_default_context()
         context.minimum_version = ssl.TLSVersion.TLSv1_2
+        with smtplib.SMTP_SSL(self.host, self.port, timeout=8, context=context) as smtp:
+            smtp.login(self.sender, self.authorization)
+            yield smtp
+
+    def _deliver(self, message: EmailMessage, failure_message: str) -> None:
         try:
-            with smtplib.SMTP_SSL(self.host, self.port, timeout=8, context=context) as smtp:
-                smtp.login(self.sender, self.authorization)
+            with self.connection() as smtp:
                 if smtp.send_message(message):
                     raise smtplib.SMTPException("recipient refused")
         except (OSError, smtplib.SMTPException) as exc:
@@ -156,7 +164,7 @@ def limit_attempt(conn, settings, value, operation) -> None:
     if len(email) > 254 or not EMAIL.fullmatch(email):
         email = "invalid"
     scoped = hmac.digest(settings.session_secret.encode(), f"campus:{operation}:{email}".encode(), "sha256").hex()
-    personal, total = {"login": (10, 500), "mail": (5, 300), "verify": (12, 800), "export": (10, 500),
+    personal, total = {"login": (10, 500), "mail": (5, 300), "verify": (12, 800), "export": (10, 500), "role-change": (20, 200),
                        "recovery-mail": (5, 300), "recovery-reset": (12, 800)}[operation]
     window = int(datetime.now(UTC).timestamp()) // 900
     conn.execute("BEGIN IMMEDIATE")
@@ -236,9 +244,15 @@ def enroll(conn, config: CampusMail, payload: dict) -> tuple[str, str | None]:
     nickname = payload.get("nickname")
     handle = handle.strip().lower() if isinstance(handle, str) else ""
     nickname = nickname.strip() if isinstance(nickname, str) else ""
-    if (not HANDLE.fullmatch(handle) or not 1 <= len(nickname) <= 60
-            or not isinstance(password, str) or not 12 <= len(password) <= 256):
-        raise ApiError(422, "invalid_field", "请使用 3–32 位用户名、昵称和至少 12 字符的密码。")
+    if not HANDLE.fullmatch(handle):
+        message = "用户名请用 3–32 位英文字母、数字或连字符。"
+        raise ApiError(422, "invalid_field", message, {"handle": message})
+    if not 1 <= len(nickname) <= 60:
+        message = "请填写 1–60 字符的昵称，可以使用中文。"
+        raise ApiError(422, "invalid_field", message, {"nickname": message})
+    if not isinstance(password, str) or not 12 <= len(password) <= 256:
+        message = "密码需要 12–256 个字符。"
+        raise ApiError(422, "invalid_field", message, {"password": message})
     try:
         nickname.encode()
         encoded = password_hash(password)
@@ -251,8 +265,8 @@ def enroll(conn, config: CampusMail, payload: dict) -> tuple[str, str | None]:
     try:
         conn.execute(
             """INSERT INTO users (forum_user_id,handle,email,password_hash,nickname,campus_eligible,roles)
-               VALUES (?,?,?,?,?,1,'["member"]')""",
-            (user_id, handle, email, encoded, nickname),
+               VALUES (?,?,?,?,?,?,'["member"]')""",
+            (user_id, handle, email, encoded, nickname, 0 if config.allow_any_email else 1),
         )
     except sqlite3.IntegrityError:
         raise ApiError(422, "invalid_field", "这个用户名不能使用，请换一个。") from None
@@ -268,7 +282,7 @@ def resend(conn, config: CampusMail, payload: dict) -> tuple[str, str | None]:
     return email, config.issue(conn, row["forum_user_id"], datetime.now(UTC)) if row else None
 
 
-def verify(conn, config: CampusMail, payload: dict) -> dict:
+def verify(conn, config: CampusMail, payload: dict, *, welcome=False) -> dict:
     email = config.email(payload.get("email"))
     code = str(payload.get("token", "")).strip().upper()
     error = ApiError(400, "invalid_token", "这个验证代码无效、已过期或已经使用。")
@@ -289,4 +303,7 @@ def verify(conn, config: CampusMail, payload: dict) -> dict:
         raise error
     conn.execute("UPDATE users SET email_verified=1 WHERE forum_user_id=?", (uid,))
     audit(conn, uid, "email_verified")
+    if welcome:
+        from site_app.welcome_mail import enqueue
+        enqueue(conn, uid)
     return {"ok": True, "emailVerified": True}

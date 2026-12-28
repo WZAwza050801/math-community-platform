@@ -1,0 +1,10 @@
+{% if studyAreas %}
+<nav class="focus-picks" aria-label="讨论方向">
+  {% for key,label in studyAreas %}<a href="/communities/{{ key }}">{{ label }}专题 →</a>{% endfor %}
+</nav>
+{% endif %}
+<nav class="lib-tools" aria-label="阅读工具" hidden>
+  <select aria-label="跳到章节" hidden><option value="">跳到章节</option></select>
+  <button type="button" aria-pressed="false">大字阅读</button>
+  <a href="#problem-statement">回到题首 ↑</a>
+</nav>

@@ -1,0 +1,128 @@
+/* Campus topic and reply forms share the existing source editor and preview controller. */
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/static/fonts/instrument-serif/instrument-serif-400-normal.woff2") format("woff2");
+  font-display: swap;
+}
+.ce { padding: 24px; border-radius: 8px; background: var(--panel); color: var(--ink); overflow-wrap: anywhere; }
+.ce :is(p,h1,fieldset,legend,form) { margin: 0; padding: 0; }
+.ce :is(header,.ce-crumb,form,.ce-report,.ce-error) { max-width: 680px; }
+.ce :is(.ce-crumb,.meta,.ce-note,.ce-report,.ce-field,.ce-kinds,.ce-settings,.ce-tools,.ce-preview-row,[data-image-upload],#editor-source-label) { font-size: 13px; color: var(--muted); }
+.ce .ce-crumb { margin-bottom: 12px; }
+.ce a { color: var(--accent); text-underline-offset: 3px; }
+.ce .ce-crumb a { text-decoration: none; color: inherit; }
+.ce .ce-crumb a:hover { color: var(--accent); }
+.ce h1 { color: var(--ink); font-size: 31px; line-height: 1.35; font-weight: 600; letter-spacing: -.015em; }
+.ce header > p { margin-top: 6px; color: var(--muted); max-width: 550px; }
+.ce header .ce-note { margin-top: 20px; border-left: 2px solid var(--field); padding: 2px 0 2px 14px; }
+.ce .ce-error { margin: 16px 0; color: var(--stop); }
+.ce form.editor-form { border: 0; background: transparent; margin-top: 20px; display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; }
+.ce :is(button,.ce-pick,.editor-submit a,input:not([type=checkbox],[type=radio],[type=file]),textarea,select,.editor-tools-menu summary) {
+  color: var(--ink); font: inherit; font-size: 13px; line-height: 1.55;
+  background: var(--panel); border: 1px solid var(--field); border-radius: 4px;
+  padding: 5px 10px; min-width: 0; max-width: 100%; min-height: 32px;
+}
+.ce :is(button,summary,select,.ce-pick) { cursor: pointer; }
+.ce button:hover:not(:disabled), .ce button[aria-pressed=true], .ce .editor-submit a:hover,
+.ce .editor-tools-menu summary:hover, .ce [data-image-upload] label:hover .ce-pick { background: var(--page); }
+.ce button:disabled { cursor: default; opacity: .6; }
+.ce :is(.ce-field,[data-editor-source] > label:not([hidden])) { display: grid; gap: 6px; min-width: 0; }
+.ce .ce-field :is(input,select,textarea), .ce .editor-form textarea[name=sourceMarkdown] { font-size: 15px; padding: 9px 12px; line-height: 1.6; width: 100%; }
+.ce .ce-field input::placeholder, .ce textarea::placeholder { color: var(--muted); opacity: .8; }
+.ce .ce-kinds { min-width: 0; border: 0; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
+.ce-kinds legend { margin-bottom: 6px; }
+.ce-kinds label { position: relative; display: grid; gap: 4px; padding: 12px 14px; border-radius: 4px; border: 1px solid var(--field); cursor: pointer; }
+.ce-kinds input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.ce-kinds label:has(:checked) { background: var(--page); border-color: var(--ink); }
+.ce-kinds label:hover { border-color: var(--muted); }
+.ce-kinds label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ce :is(.ce-kinds,.ce-tools,.ce-preview-row,[data-image-upload]) strong { font-size: 15px; font-weight: 500; color: var(--ink); }
+.ce .editor-workspace [data-editor-source] { gap: 0; }
+.ce .editor-workspace :is([name=sourceMarkdown],.cm-editor,[data-editor-visual]) {
+  height: 140px; min-height: 140px; max-height: none; resize: vertical;
+  border: 1px solid var(--field); border-radius: 4px; background: var(--panel); color: var(--ink);
+}
+.ce [data-editor-codemirror] { position: relative; min-width: 0; margin-top: 6px; }
+.ce [data-editor-codemirror]:has(.cm-line:only-child > br:only-child)::after {
+  position: absolute; top: 10px; left: 13px; right: 12px;
+  content: attr(data-placeholder); color: var(--muted); opacity: .8; pointer-events: none;
+}
+.ce .editor-workspace .cm-editor { overflow: hidden; }
+.ce .editor-workspace .cm-focused { outline-color: var(--accent); }
+.ce .editor-workspace .cm-scroller { font: inherit; overflow: auto; }
+.ce .editor-workspace .cm-content { padding: 9px 8px; }
+.ce .editor-workspace [data-editor-visual] { padding: 10px 12px; }
+.ce .editor-workspace .content-preview { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); min-height: 140px; }
+.ce .editor-workspace .content-preview-output { padding: 0; margin: 8px 0 0; }
+.ce .content-preview h2 { color: var(--ink); font-size: 15px; }
+.ce :is(.formula-scroll,.formula-live,.code-block) { background: var(--panel); color: var(--ink); }
+.ce .formula-live { margin: 0; min-width: 0; overflow-x: auto; }
+.ce-topic .ce-actions { display: grid; gap: 16px; grid-template-columns: minmax(0,1fr); }
+.ce-topic :is(.ce-tools,.ce-preview-row,[data-image-upload]) { padding: 14px 0 16px; border: 0; border-bottom: 1px solid var(--line); }
+.ce :is([data-image-upload] > label,.ce-preview-row) { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ce .ce-tools > summary { display: grid; align-items: center; grid-template-columns: 1fr auto; gap: 2px; list-style: none; }
+.ce-tools > summary::-webkit-details-marker { display: none; }
+.ce .ce-tools > summary::after { grid-area: 1 / 2 / 3 / 3; padding-inline: 10px; content: '+'; }
+.ce .ce-tools[open] > summary::after { content: '−'; }
+.ce .editor-math { margin-top: 12px; padding: 6px; border-color: var(--line); gap: 6px; }
+.ce .editor-math .editor-tools-menu > summary { padding: 5px 9px; }
+.ce .editor-tools-panel { z-index: 8; top: auto; right: 0; max-height: min(45vh,360px); overflow: auto; }
+.ce .editor-tools-panel input { width: 100%; }
+.ce .ce-tools ul { padding-inline-start: 20px; margin-bottom: 0; }
+.ce [data-image-upload] > label { position: relative; cursor: pointer; }
+.ce :is([data-image-upload],.ce-preview-row) strong { display: block; margin-bottom: 2px; }
+.ce [data-file-input] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.ce [data-image-upload] label:focus-within .ce-pick { outline: 2px solid var(--accent); }
+.ce .editor-file-list:empty { display: none; }
+.ce :is(.ce-pick,[data-preview-toggle]) { flex: none; }
+.ce-reply .ce-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: -8px; }
+.ce-reply .ce-tools[open], .ce-reply [data-image-upload]:has(li,[data-file-status]:not(:empty)) { width: 100%; min-width: 0; }
+.ce-reply .ce-tools > summary { display: flex; justify-content: start; min-height: 34px; }
+.ce-reply .ce-tools > summary::after { padding: 0 2px; }
+.ce-reply [data-image-upload] label > span:first-child, .ce-reply .ce-preview-row strong,
+.ce-reply [data-ce-status]:not(.ce-warning) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.ce-reply .ce-preview-row { display: flex; flex-direction: row-reverse; flex-wrap: wrap; gap: 0; }
+.ce-reply .ce-warning { display: block; margin: 0 6px; }
+.ce-reply [data-file-input] { max-width: 100%; }
+.ce .ce-settings { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
+.ce .ce-settings label { display: flex; align-items: center; gap: 6px; }
+.ce .ce-settings input { margin: 0; accent-color: var(--accent); }
+.ce .ce-settings:not(:has(input:checked)) p { display: none; }
+.ce .editor-form .editor-draft { padding: 0; border: 0; margin: -6px 0 0; }
+.ce .editor-draft .meta { font-size: 12px; }
+.ce .editor-form .editor-submit { border: 0; padding: 0; justify-content: flex-start; gap: 10px; }
+.ce .editor-submit a, .ce form button[type=submit] { min-height: 36px; min-width: 0; width: auto; padding: 6px 14px; font-size: 15px; font-weight: 600; text-decoration: none; }
+.ce form button[type=submit] { border-color: var(--ink); background: var(--ink); color: var(--panel); }
+.ce form button[type=submit]:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); }
+.ce-quote { display: grid; grid-template-columns: 60px minmax(0,1fr); gap: 20px; align-items: start; margin-bottom: 12px; color: var(--muted); font-size: 13px; }
+.ce-quote p { display: flex; align-items: center; gap: 6px; }
+.ce-quote a { color: var(--ink); font: 400 21px/1.4 "Instrument Serif",Georgia,serif; text-decoration: none; }
+.ce .ce-quote textarea { display: block; margin-top: 10px; border: 0; border-left: 2px solid var(--field); border-radius: 0; font-size: 13px; width: 100%; padding: 0 0 0 14px; line-height: 1.7; color: var(--muted); min-height: 24px; resize: vertical; field-sizing: content; }
+.ce-vote { display: grid; justify-items: center; color: var(--ink); font-size: 19px; }
+.ce .ce-vote button { width: 40px; height: 40px; border-radius: 50%; color: var(--muted); }
+.ce .ce-vote button[aria-pressed=true] { background: var(--tint); color: var(--accent); border-color: var(--accent); }
+.ce .ce-report { margin-top: 24px; }
+.ce .ce-report form { display: grid; gap: 12px; margin-top: 10px; }
+.ce-report button { justify-self: start; }
+@media (min-width: 960px) {
+  .ce .editor-form:has(.ce-tools[open]) { max-width: none; }
+  .ce .editor-form:not(:has(.ce-tools[open])) .editor-workspace[data-editor-layout=split] { display: block; }
+  .ce .editor-form:not(:has(.ce-tools[open])) [data-editor-layout=split] .content-preview { display: none; }
+  .ce .editor-form:has(.ce-tools[open]) [data-editor-layout=split] :is(.cm-editor,textarea,[data-editor-visual],.content-preview) { height: clamp(225px,38vh,420px); }
+}
+@media (max-width: 900px) {
+  .ce { padding: 32px 16px; border-radius: 0; background: none; }
+  .ce .ce-field :is(input,select,textarea), .ce .editor-workspace .cm-scroller { font-size: 16px; }
+  .ce .ce-quote textarea { background: transparent; }
+  .ce .ce-quote { grid-template-columns: 42px minmax(0,1fr); gap: 14px; }
+  .ce .editor-submit a { background: transparent; }
+}
+@media (max-width: 660px) {
+  .ce .ce-kinds { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .ce .ce-kinds label { padding: 12px; }
+  .ce h1 { font-size: 30px; }
+  .ce .ce-tools > summary { grid-template-columns: minmax(0,1fr) auto; }
+  .ce .ce-preview-row { flex-wrap: wrap; }
+  .ce-reply .ce-actions { column-gap: 8px; }
+  .ce .editor-submit button[type=submit] { width: auto; }
+}

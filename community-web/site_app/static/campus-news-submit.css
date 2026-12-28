@@ -1,0 +1,35 @@
+.cn-submit :is(form,.cn-notice) { max-width: 680px; }
+.cn-submit .cn-notice { margin: 0 0 20px; padding: 2px 0 2px 14px; border-left: 2px solid var(--channel); font-size: 13px; color: var(--muted); }
+.cn-submit .cn-warn { border-color: #ff7b52; }
+.cn-submit .cn-notice a:not(.cn-button), .cn-submit .cn-hint a:hover { color: var(--accent); }
+.cn-submit .cn-notice a { white-space: nowrap; }
+.cn-submit .cn-notice .cn-button, .cn-submit #cn-picture .cn-button { min-height: 30px; padding: 4px 10px; font-size: 13px; }
+.cn-submit .cn-notice .cn-button { margin-left: 10px; }
+.cn-submit :where(fieldset,.cn-sources,label,.cn-copy) { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; }
+.cn-submit fieldset { border: 0; margin: 0; padding: 0; gap: 16px; }
+.cn-submit .cn-sources { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.cn-submit label { font-size: 13px; color: var(--muted); }
+.cn.cn-submit label :is(input,textarea) {
+  display: block; width: 100%; min-width: 0; padding: 8px 12px;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--field); border-radius: 4px;
+  cursor: text; font: inherit; font-size: 15px; line-height: 1.7;
+}
+.cn-submit label textarea { min-height: 140px; resize: vertical; }
+.cn-submit label textarea[name=summary] { min-height: 80px; }
+.cn-submit label :is(input,textarea)::placeholder { color: var(--muted); opacity: .85; }
+.cn-submit .cn-hint { font-size: 12px; color: var(--muted); }
+.cn-submit .cn-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.cn-submit .cn-buttons .cn-button { min-height: 36px; font-size: 15px; padding: 6px 14px; }
+.cn-submit [data-picture-open] { font: inherit; background: none; padding: 0; border: 0; color: var(--accent); cursor: pointer; }
+.cn-submit #cn-picture:not([hidden]) { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 4px; }
+.cn-submit form [hidden] { display: none; }
+.cn-submit button:disabled { cursor: not-allowed; }
+.cn-submit #cn-picture button:disabled { opacity: .55; }
+.campus-account .cn-unverified { max-width: 968px; margin: 24px auto; padding: 0; }
+@media (max-width: 900px) {
+  .campus-account .cn-unverified { margin: 0 auto; }
+  .cn.cn-submit label :is(input,textarea) { font-size: 16px; line-height: 1.6; }
+}
+@media (max-width: 640px) {
+  .cn-submit .cn-sources { grid-template-columns: minmax(0,1fr); }
+}

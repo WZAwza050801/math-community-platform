@@ -22,6 +22,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
+from site_app import audit_store
 from site_app.db import hash_password, reindex, reindex_topic
 from site_app.errors import ApiError
 from site_app.image_uploads import MAX_UPLOAD_BYTES, normalize_png
@@ -56,13 +57,13 @@ INTENT = re.compile(r"^[A-Za-z0-9_-]{8,80}$")
 ALLOWED_DOMAINS = ("@campus.example", "@outside.example")
 SUPPORT_EMAIL = "support@campus.example"
 CLOSURE_CONFIRMATION = "注销社区账号"
-CLOSURE_EFFECT = (
+CLOSURE_NOTICE = (
     "这将注销整个社区账号。网页、小程序和 App 上的登录会一起失效。"
     "当前站内头像将被清除；简介、研究方向、站内角色和校园认证标记、本人收藏、主动关注、通知、赞同和主动屏蔽也会清除。"
     "所有状态的帖子、楼层、附件、修订和署名仍保留；邮箱、密码摘要、身份审计、治理记录及研究审校意见暂时保留，浏览器本地草稿和历史备份不会自动清除。"
     "这不是只退出这一台设备，也不是只解除微信绑定。"
-    f"演示环境不会向外发送邮件。支持联系 {SUPPORT_EMAIL}。"
 )
+CLOSURE_EFFECT = CLOSURE_NOTICE + f"演示环境不会向外发送邮件。支持联系 {SUPPORT_EMAIL}。"
 
 
 def install(app: FastAPI) -> None:
@@ -72,7 +73,10 @@ def install(app: FastAPI) -> None:
     export_workers = CapacityLimiter(2)
 
     async def run_campus(operation, request, payload):
-        return await to_thread.run_sync(operation, request, payload, limiter=campus_workers)
+        result = await to_thread.run_sync(operation, request, payload, limiter=campus_workers)
+        if operation is _campus_verify and (wake := getattr(app.state, 'welcome_wakeup', None)) is not None:
+            wake.set()
+        return result
 
     def campus(request):
         return request.app.state.settings.env == "staging"
@@ -717,19 +721,28 @@ def install(app: FastAPI) -> None:
         payload = await _body(request)
         if not payload.get("intentId"):
             payload["intentId"] = _new_intent()
+        campus = bool(getattr(request.app.state, 'trial_release_selection', None))
         try:
             with _db(request) as conn:
                 user = _require_user(conn, request)
                 _require_verified(user)
+                if campus:
+                    _check_staff_csrf(user, payload, '会话已更改，请核对当前账号和稿件后再提交。')
+                    payload.pop('csrf')
+                    if not str(payload.get('sourceName') or '').strip():
+                        raise ApiError(422, 'invalid_field', '请填写来源名称。')
+                    if not str(payload.get('sourceUrl') or '').strip():
+                        raise ApiError(422, 'invalid_field', '请填写原始来源链接。')
                 saved = _run(conn, lambda: _submit_news(conn, user, payload,
                                                        allow_problem_refs=may_read_candidates(conn, request)))
         except ApiError as exc:
+            conflict = campus and exc.code == 'intent_conflict'
             return _html(
                 request,
                 "news_submit.html",
                 {
-                    "message": exc.message,
-                    "intent": payload.get("intentId") or _new_intent(),
+                    "message": "这份表单已提交过。请先查看我的帖子，确认后再提交修改稿。" if conflict else exc.message,
+                    "intent": _new_intent() if conflict else payload.get("intentId") or _new_intent(),
                     "blocked": False,
                     "title": payload.get("title", ""),
                     "summary": payload.get("summary", ""),
@@ -889,7 +902,21 @@ def install(app: FastAPI) -> None:
             user = _optional_user(conn, request)
             if user is None or "archive_editor" not in set(json.loads(user["roles"])):
                 return RedirectResponse("/login?next=/staff/problems", status_code=303)
-            listing = problem_list(conn, "", cursor=None, limit=50)
+            cursor = request.query_params.get('cursor') if getattr(request.app.state, 'trial_release_selection', None) else None
+            listing = problem_list(conn, "", cursor=cursor, limit=50)
+            for problem in listing["items"]:
+                uid = problem["problemUid"]
+                projection = conn.execute(
+                    "SELECT (SELECT COUNT(*) FROM topic_problems WHERE problem_uid = ?) AS link_count, "
+                    "(SELECT MAX(occurred_on) FROM events WHERE problem_uid = ? AND is_public = 1) AS latest_event, "
+                    "(SELECT MAX(created_at) FROM archive_topic_link_changes WHERE problem_uid = ?) AS latest_link",
+                    (uid, uid, uid),
+                ).fetchone()
+                problem["linkCount"] = projection["link_count"]
+                problem["lastActivity"] = max(
+                    (value for value in (projection["latest_event"], projection["latest_link"]) if value),
+                    default=None,
+                )
         return _html(request, "staff_problems.html", {"listing": listing})
 
     @app.get("/staff/problems/{uid}")
@@ -1055,6 +1082,8 @@ def install(app: FastAPI) -> None:
         payload = await _body(request)
         if campus(request):
             try:
+                if 'confirm_password' in payload and payload['confirm_password'] != payload.get('password'):
+                    raise ApiError(422, 'invalid_field', '两次输入的密码不一致，请重新输入。')
                 await run_campus(_campus_register, request, payload)
             except ApiError as exc:
                 return _html(request, "register.html", {"message": exc.message, "draft": _auth_form_fields(payload)}, status=exc.status)
@@ -1099,7 +1128,8 @@ def install(app: FastAPI) -> None:
         try:
             if payload.get("action") == "resend":
                 await run_campus(_campus_resend, request, payload)
-                return _html(request, "verify.html", {"notice": "如果该账号等待验证，验证码将发送到邮箱。"})
+                return _html(request, "verify.html", {"notice": "如果该账号等待验证，验证码将发送到邮箱。",
+                                                       "email": _auth_form_fields(payload)["email"]})
             await run_campus(_campus_verify, request, payload)
         except ApiError as exc:
             return _html(request, "verify.html", {"message": exc.message, "email": str(payload.get("email", "")).strip().lower()[:320]}, status=exc.status)
@@ -1219,6 +1249,9 @@ def install(app: FastAPI) -> None:
 
     @app.get("/account")
     def account_page(request: Request):
+        if getattr(request.app.state, 'trial_release_selection', None):
+            return _html(request, 'campus_account.html', {})
+
         from site_app.publication_notifications import LEGACY_QUOTE_BODY, VISIBLE_NOTIFICATION_SQL
 
         with _db(request) as conn:
@@ -1539,12 +1572,16 @@ def install(app: FastAPI) -> None:
                     raise ApiError(422, 'invalid_field', '通知筛选条件无效。')
                 conn.execute('BEGIN')
                 rows, next_after = inbox_page(conn, user['forum_user_id'], kind, unread == '1', after)
+                items = [_notification(row) for row in rows]
+                if getattr(request.app.state, 'trial_release_selection', None):
+                    from site_app.campus_inbox import notification_details
+                    for item, row in zip(items, rows):
+                        item.update(notification_details(conn, request, row))
         except ApiError as exc:
             response = _html(request, 'notifications.html', {'items': [], 'message': exc.message, 'kind': 'all',
                              'unread': '0', 'nextAfter': None}, status=exc.status)
             response.headers['Cache-Control'] = 'private, no-store'
             return response
-        items = [_notification(row) for row in rows]
         for item, row in zip(items, rows):
             item['kind'] = row['kind'] if row['kind'] in {'reply', 'mention', 'review'} else 'system'
             if item['kind'] == 'review':
@@ -1614,11 +1651,17 @@ def install(app: FastAPI) -> None:
                     "SELECT * FROM notifications WHERE id = ?",
                     (notification_id,),
                 ).fetchone()
+                target = None
+                if row and getattr(request.app.state, 'trial_release_selection', None):
+                    from site_app.campus_inbox import problem_notice
+                    target = problem_notice(conn, request, row).get('pageHref')
         except ApiError as exc:
             response = _html(request, "notifications.html", {"items": [], "message": exc.message}, status=exc.status)
             response.headers["Cache-Control"] = "private, no-store"
             return response
-        if row and row['kind'] == 'review':
+        if target:
+            response = RedirectResponse(target, status_code=303)
+        elif row and row['kind'] == 'review':
             response = RedirectResponse(_review_notification_target(row)[0], status_code=303)
         elif row and row["topic_id"] and row["post_number"]:
             response = RedirectResponse(floor_path(row['topic_id'], row['post_number']), status_code=303)
@@ -1631,22 +1674,42 @@ def install(app: FastAPI) -> None:
     def public_profile_page(handle: str, request: Request, after: str = ''):
         if after and (not re.fullmatch(r'[1-9][0-9]{0,18}', after) or int(after) > 9223372036854775807):
             raise ApiError(422, 'invalid_field', '贡献分页参数无效。')
+        campus = bool(getattr(request.app.state, 'trial_release_selection', None))
+        section = request.query_params.get('scope', 'all') if campus else 'all'
+        search = request.query_params.get('q', '').strip() if campus else ''
+        if section not in {'all', 'topic', 'reply'} or len(search) > 100:
+            raise ApiError(422, 'invalid_field', '请检查公开贡献筛选条件。')
         with _db(request) as conn:
+            conn.execute('BEGIN')
             profile = _public_profile(conn, handle, include_contributions=False)
             target = _user_by_handle(conn, handle)
             _, avatar_present = avatar_state(conn, target['forum_user_id'])
             avatar_present = avatar_present and not target['closed']
+            visible = (
+                " FROM posts p JOIN topics t ON t.id=p.topic_id JOIN communities c ON c.id=t.community_id "
+                "WHERE p.author_id=? AND p.state='published' AND p.anonymous=0 AND t.state='published' "
+                "AND t.visibility='public' AND c.visibility='public'"
+            )
             params = [target['forum_user_id']]
-            cursor_clause = ''
+            counts = None
+            if campus:
+                counts = conn.execute(
+                    'SELECT COUNT(*) AS total, COUNT(CASE WHEN p.post_number=1 THEN 1 END) AS topics' + visible,
+                    params,
+                ).fetchone()
+            if section == 'topic':
+                visible += ' AND p.post_number=1'
+            elif section == 'reply':
+                visible += ' AND p.post_number>1'
+            if search:
+                visible += ' AND instr(lower(t.title),lower(?))>0'
+                params.append(search)
             if after:
-                cursor_clause = ' AND p.id<?'
+                visible += ' AND p.id<?'
                 params.append(int(after))
             contributions = conn.execute(
-                "SELECT p.id,p.post_number,t.id AS topic_id,t.title FROM posts p "
-                "JOIN topics t ON t.id=p.topic_id JOIN communities c ON c.id=t.community_id "
-                "WHERE p.author_id=? AND p.state='published' AND p.anonymous=0 AND t.state='published' "
-                "AND t.visibility='public' AND c.visibility='public'" + cursor_clause +
-                ' ORDER BY p.id DESC LIMIT 21', params,
+                'SELECT p.id,p.post_number,t.id AS topic_id,t.title' + visible + ' ORDER BY p.id DESC LIMIT 21',
+                params,
             ).fetchall()
             viewer = _optional_user(conn, request)
             follow_state = None
@@ -1665,9 +1728,16 @@ def install(app: FastAPI) -> None:
                     follow_state = {'following': following, 'csrf': viewer['csrf']}
                 if not target['closed'] and not blocked:
                     message_state = {'csrf': viewer['csrf']}
+            academic = {}
+            if campus:
+                from site_app.academic_identity import public
+                academic = public(conn, target, viewer)
         items = [{'title': row['title'], 'postNumber': row['post_number'],
                   'href': floor_path(row['topic_id'], row['post_number'])} for row in contributions[:20]]
-        response = _html(request, "user.html", {"profile": profile, 'followAvailable': not target['closed'] or bool(follow_state),
+        template = 'campus_profile.html' if campus else 'user.html'
+        response = _html(request, template, {'profile': profile, 'counts': counts, 'scope': section, 'search': search,
+                         'academic': academic,
+                         'followAvailable': not target['closed'] or bool(follow_state),
                          'followState': follow_state, 'messageState': message_state,
                          'contributions': items, 'after': after,
                          'avatarPresent': avatar_present,
@@ -2877,7 +2947,8 @@ def _campus_verify(request: Request, payload: dict) -> dict:
     config = pilot_mail.CampusMail.from_settings(settings)
     with _db(request) as conn:
         pilot_mail.limit_attempt(conn, settings, config.email(payload.get("email")), "verify")
-        return pilot_mail.verify(conn, config, payload)
+        enabled = getattr(request.app.state, 'welcome_wakeup', None) is not None
+        return pilot_mail.verify(conn, config, payload, welcome=enabled)
 
 
 def _authenticate(request: Request, payload: dict) -> dict:
@@ -3060,8 +3131,10 @@ def _create_topic(conn, user, payload: dict, *, allow_problem_refs: bool = True)
         raise ApiError(422, 'invalid_field', '研究贡献类型无效。', {'researchContributionKind': '请选择有效的研究贡献类型。'})
     problem_uid = payload.get("problemUid")
     if problem_uid:
+        from site_app.trial_editions import current, installed
+
         found = conn.execute("SELECT 1 FROM problems WHERE problem_uid = ?", (problem_uid,)).fetchone()
-        if found is None:
+        if found is None or (installed(conn) and current(conn, problem_uid) is None):
             raise ApiError(422, "invalid_field", "没有这个公开问题。", {"problemUid": "问题编号不存在。"})
     from site_app.anonymity import parse_flag
     anonymous = parse_flag(payload)
@@ -3485,6 +3558,7 @@ def _create_site_notice(conn, user, payload: dict) -> dict:
                              (title, body, starts, ends, actor)).lastrowid
     result = {'noticeId': notice_id, 'state': 'draft', 'version': 1}
     _remember(conn, actor, 'notice-create', payload, result)
+    audit_store.record(conn, actor, 'notice', 'create', notice_id, version=1)
     return result
 
 
@@ -3516,6 +3590,7 @@ def _change_site_notice(conn, user, notice_id: int, payload: dict) -> dict:
                      (state, _activity_stamp(conn) if action == 'publish' else notice['published_at'], actor, notice_id))
     result = {'noticeId': notice_id, 'state': state, 'version': expected + 1}
     _remember(conn, actor, 'notice-action', payload, result)
+    audit_store.record(conn, actor, 'notice', action, notice_id, version=expected + 1)
     return result
 
 
@@ -4045,6 +4120,7 @@ def _review_topic(conn, user, topic_id: int, payload: dict) -> dict:
     _notify(conn, topic["author_id"], "主题审核有了结果。", topic_id, 1, kind='review')
     body = {"topicId": topic_id, "state": topic["state"], "version": topic["version"]}
     _remember(conn, user["forum_user_id"], "review-topic", payload, body)
+    audit_store.record(conn, user["forum_user_id"], 'review', action, topic_id, version=topic['version'])
     return body
 
 
@@ -4458,7 +4534,8 @@ def _staff_news_screen(request: Request, state: str, *, edit: str = "", draft: d
         page = min(max(1, page), last_page)
         items = conn.execute(
             """
-            SELECT n.id, n.slug, n.title, n.version,
+            SELECT n.id, n.slug, n.title, n.version, n.source_name,
+                   COALESCE(n.updated_at, n.published_at) AS changed_at,
                    COALESCE(n.edition_on, n.source_published_on, date(n.published_at, '+8 hours')) AS archive_on
             FROM news n WHERE n.state = ? AND instr(lower(n.title), lower(?)) > 0
             """ + restriction + """
@@ -4643,8 +4720,9 @@ def _link_problem_discussion(conn, user, uid: str, payload: dict) -> dict:
 
 def _archive_link_context(conn, uid: str) -> dict:
     rows = conn.execute(
-        "SELECT tp.topic_id, tp.post_number, COALESCE(st.state, 'visible') AS state, "
+        "SELECT tp.topic_id, tp.post_number, t.title AS topic_title, COALESCE(st.state, 'visible') AS state, "
         "COALESCE(st.version, 1) AS version FROM topic_problems tp "
+        "LEFT JOIN topics t ON t.id=tp.topic_id "
         "LEFT JOIN archive_topic_link_state st ON st.problem_uid=tp.problem_uid AND st.topic_id=tp.topic_id "
         "WHERE tp.problem_uid = ? ORDER BY tp.topic_id", (uid,)
     ).fetchall()
@@ -4833,6 +4911,8 @@ def _add_event(conn, user, uid: str, payload: dict) -> dict:
         "parentOverallStatus": parent_status if problem["parent_uid"] else status,
     }
     _remember(conn, user["forum_user_id"], "add-event", payload, body)
+    audit_store.record(conn, user["forum_user_id"], 'event', 'add', uid, related=event_id,
+                       role='overall_verifier' if affects or 'archive_editor' not in roles else 'archive_editor')
     return body
 
 
@@ -4876,7 +4956,9 @@ def _close_account(conn, payload: dict, actor) -> dict:
                  "THEN version+1 ELSE version END WHERE user_id=? AND content IS NOT NULL",
                  (actor_id,))
     # Remove only this account's private choices, never other users' incoming relationships.
-    for table, column in (('topic_bookmarks', 'user_id'), ('bookmark_groups', 'user_id'),
+    for table, column in (('problem_favorites', 'user_id'), ('problem_notes', 'user_id'),
+                          ('paper_favorites', 'user_id'),
+                          ('topic_bookmarks', 'user_id'), ('bookmark_groups', 'user_id'),
                           ('community_follows', 'user_id'), ('user_follows', 'user_id'),
                           ('likes', 'user_id'), ('post_negative_feedback', 'user_id'),
                           ('notifications', 'user_id'), ('blocks', 'blocker_id'),
@@ -4887,6 +4969,16 @@ def _close_account(conn, payload: dict, actor) -> dict:
     conn.execute('DELETE FROM dm_messages WHERE sender_id = ?', (actor_id,))
     conn.execute("UPDATE dm_participants SET state = 'hidden', last_read_message_id = 0 WHERE user_id = ?", (actor_id,))
     conn.execute('DELETE FROM dm_preferences WHERE user_id = ?', (actor_id,))
+    conn.execute('DELETE FROM contact_cases WHERE user_id = ?', (actor_id,))
+    from site_app.academic_identity import erase as erase_identity
+    erase_identity(conn, actor_id)
+    from site_app.trial_editions import installed as trial_editions_installed
+    if trial_editions_installed(conn):
+        conn.execute('DELETE FROM trial_correction_intents WHERE actor=?', (actor_id,))
+        conn.execute("""UPDATE reading_corrections SET user_id=NULL,location='',body='',source='',reply='',
+            state='withdrawn',revision=revision+1 WHERE user_id=?""", (actor_id,))
+        conn.execute("""UPDATE trial_corrections SET user_id=NULL,location='',body='',source='',reply='',
+            contact_id=NULL,state='withdrawn',revision=revision+1 WHERE user_id=?""", (actor_id,))
     conn.execute("UPDATE users SET closed=1,bio='',research_areas='[]',roles='[]', "
                  "campus_badge_visible=0,campus_eligible=0,email_verified=0 WHERE forum_user_id=?", (actor_id,))
     if existing:
@@ -5304,7 +5396,7 @@ def viewer_context(conn, request: Request):
     roles = json.loads(user["roles"])
     from site_app.notification_inbox import unread_count
     from site_app.messages import unread_count as unread_messages
-    return {
+    viewer = {
         "nickname": user["nickname"],
         "handle": user["handle"],
         "forumUserId": user["forum_user_id"],
@@ -5314,6 +5406,36 @@ def viewer_context(conn, request: Request):
         "unreadNotifications": unread_count(conn, user['forum_user_id']),
         "unreadMessages": unread_messages(conn, user['forum_user_id']),
     }
+    if getattr(request.app.state, 'trial_release_selection', None):
+        from site_app.campus_navigation import navigation
+        viewer['campusNav'] = navigation(conn, request, user['forum_user_id'], roles)
+    return viewer
+
+
+def _campus_reply_context(conn, user, context):
+    topic_id, number = context['topicId'], context['postNumber']
+    topic = _public_topic(conn, topic_id)
+    context['topicTitle'] = topic['title'] if topic else ''
+    context['replyClosed'] = not topic or topic['reply_locked_at'] is not None
+    if not number:
+        return
+    post = conn.execute("""
+        SELECT source_markdown, author_id FROM posts
+        WHERE topic_id=? AND post_number=? AND state='published'
+    """, (topic_id, number)).fetchone()
+    if not topic or not post or not context.get('quoteMeta'):
+        context.update(quoteMeta=None, excerpt='', replyClosed=True)
+        return
+    # An error response can contain a previously valid excerpt. Only redisplay text still visible.
+    if context.get('excerpt'):
+        reveal = visibility_policy(conn, user, topic_id, post['author_id'])
+        parts = visible_quote_segments(conn, post['source_markdown'], reveal, topic_id, number)
+        if not any(context['excerpt'] in part for part in parts):
+            context.update(excerpt='', quoteChanged=True)
+    count, mine = conn.execute("""
+        SELECT count(*), max(user_id=?) FROM likes WHERE topic_id=? AND post_number=?
+    """, (user['forum_user_id'], topic_id, number)).fetchone()
+    context.update(quoteLikes=count, quoteLiked=bool(mine))
 
 
 def _html(request: Request, name: str, context: dict, status: int = 200):
@@ -5323,9 +5445,16 @@ def _html(request: Request, name: str, context: dict, status: int = 200):
     context.setdefault("supportEmail", SUPPORT_EMAIL)
     context.setdefault("closureEffect", CLOSURE_EFFECT)
     context.setdefault("campusTrial", request.app.state.settings.env == "staging")
+    context.setdefault("allowAnyEmail", request.app.state.settings.allow_any_email)
     context.setdefault("demoFixtures", request.app.state.settings.demo_fixtures)
     if name == "login.html":
         context.setdefault("recoveryAvailable", _recovery_available(request.app.state.settings))
+    if getattr(request.app.state, 'trial_release_selection', None) and name in {'login.html', 'register.html', 'verify.html'}:
+        # Previously printed campus codes point to /register. Direct form links skip the hero.
+        context['screen'] = name.removesuffix('.html')
+        context['landing'] = (name == 'register.html' and request.method == 'GET'
+                              and request.query_params.get('form') != '1')
+        name = 'campus_entry.html'
     context.setdefault('followNavSupported', getattr(request.app.state, 'following_enabled', False))
     if name == 'compose.html':
         kinds = getattr(request.app.state, 'research_contributions', {})
@@ -5334,13 +5463,28 @@ def _html(request: Request, name: str, context: dict, status: int = 200):
         context['researchContributionKind'] = selected if selected in kinds else ''
     with _db(request) as conn:
         context["viewer"] = viewer_context(conn, request)
+        if (name in {'staff.html', 'staff_corrections.html', 'moderation.html'}
+                and request.method == 'GET' and status == 200 and getattr(request.app.state, 'trial_release_selection', None)):
+            if not context['viewer'] or 'staff' not in context['viewer']['roles']:
+                raise ApiError(403, 'forbidden', '没有审核权限。')
+            from site_app.campus_review import prepare
+            prepare(conn, request, context)
+        if getattr(request.app.state, 'trial_release_selection', None) and request.url.path.startswith('/account'):
+            from site_app.campus_account import prepare_account
+            name = prepare_account(conn, request, name, context)
         if name in {"compose.html", "reply.html"}:
             user = _optional_user(conn, request)
             if user is not None:
                 context["writeCsrf"] = user["csrf"]
                 if user["email_verified"]:
                     context["imageCsrf"] = user["csrf"]
-    response = _pages.TemplateResponse(request, name, context, status_code=status)
+                if getattr(request.app.state, 'trial_release_selection', None):
+                    context['campusEditor'] = True
+                    context['composing'] = name == 'compose.html'
+                    if not context['composing']:
+                        _campus_reply_context(conn, user, context)
+    template = 'campus_editor.html' if context.get('campusEditor') else name
+    response = _pages.TemplateResponse(request, template, context, status_code=status)
     if context.get('viewer'):
         response.headers['Cache-Control'] = 'private, no-store'
     if name in {"compose.html", "reply.html"}:

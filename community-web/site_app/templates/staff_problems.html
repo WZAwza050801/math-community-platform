@@ -1,13 +1,43 @@
 {% extends "base.html" %}
 {% block title %}档案编辑 · 数学社区{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/staff-problems.css?v=p35-r1">
+{% endblock %}
 {% block body %}
-<article class="reading">
-  <h1>档案编辑</h1>
-  <p>特例核验不会把原题标成已解决。总体结论要单独记录，撤回后回到待核验。</p>
-  <ul>
-    {% for problem in listing["items"] %}
-    <li><a href="/staff/problems/{{ problem.problemUid }}">{{ problem.problemUid }} {{ problem.title }}</a></li>
-    {% endfor %}
-  </ul>
+<article class="wrap reading staff-problems-page">
+  <nav class="crumb staff-problems-breadcrumb" aria-label="面包屑">{% if staffUI and 'staff' not in viewer.roles %}站务{% else %}<a href="{{ '/staff/workbench' if staffUI else '/staff/topics' }}">站务</a>{% endif %}<span aria-hidden="true"> / </span><span aria-current="page">档案编辑</span></nav>
+  <header class="staff-problems-header">
+    <div>
+      <h1>档案编辑</h1>
+      <p>维护开放问题的编号、关联楼层和时间线。关联讨论不代表数学结论已核验。</p>
+    </div>
+    <p class="staff-problems-total">本页 <strong>{{ listing["items"] | length }}</strong> 个</p>
+  </header>
+  <p class="staff-problems-policy">特例核验不会把原题标成已解决。总体结论要单独记录，撤回后回到待核验。</p>
+  <section class="staff-problems-catalog" aria-labelledby="staff-problems-list-title">
+    <h2 id="staff-problems-list-title" class="staff-problems-visually-hidden">档案列表</h2>
+    <div class="staff-problems-list-head" aria-hidden="true"><span>编号</span><span>问题</span><span>状态</span><span>关联楼层</span><span>最近记录</span></div>
+    <ul class="staff-problems-list">
+      {% for problem in listing["items"] %}
+      <li>
+        <a class="staff-problems-row" href="/staff/problems/{{ problem.problemUid | urlencode }}" data-problem-uid="{{ problem.problemUid }}">
+          <strong class="staff-problems-uid">{{ problem.problemUid }}</strong>
+          <span class="staff-problems-title">{{ problem.title }}</span>
+          <span class="staff-problems-state staff-problems-state-{{ problem.overallStatus }}">{{ problem.overallStatusLabel }}</span>
+          <span class="staff-problems-links"><span class="staff-problems-mobile-label">关联楼层</span>{{ problem.linkCount }}</span>
+          <span class="staff-problems-date"><span class="staff-problems-mobile-label">最近记录</span>{{ problem.lastActivity or '未记录' }}</span>
+        </a>
+      </li>
+      {% else %}
+      <li class="staff-problems-empty">当前没有可编辑的档案。</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% if staffUI and (listing.nextCursor or request.query_params.get('cursor')) %}
+  <nav class="station-pages" aria-label="档案翻页">
+    {% if request.query_params.get('cursor') %}<a href="/staff/problems">回到第一页</a>{% endif %}
+    {% if listing.nextCursor %}<a href="/staff/problems?cursor={{ listing.nextCursor | urlencode }}">下一页</a>{% endif %}
+  </nav>
+  {% endif %}
 </article>
 {% endblock %}

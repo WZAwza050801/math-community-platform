@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}处理题卡纠错 · 数学社区{% endblock %}
+{% block head %}{% include "_private_session_head.html" %}<link rel="stylesheet" href="/static/campus-feedback.css?v=1">
+<link rel="stylesheet" href="/static/campus-corrections.css?v=1">{% endblock %}
+{% macro hidden(action) %}
+<input type="hidden" name="action" value="{{ action }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="intent" value="{{ intent }}_{{ action }}">
+<input type="hidden" name="revision" value="{{ item.revision }}">
+{% if action in ('propose', 'approve', 'publish', 'confirm') %}<input type="hidden" name="base" value="{{ edition.version }}">{% endif %}
+{% if action in ('approve', 'publish') %}<input type="hidden" name="proposal" value="{{ proposal.version }}">{% endif %}
+{% endmacro %}
+{% block body %}
+{% set private_label = '题卡纠错处理' %}{% set private_reopen = '/staff/problem-corrections' %}
+{% include "_private_session_status.html" %}
+<article class="fb pc pc-desk" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}" data-private-session-check="/api/v1/trial-staff-access?role={{ 'archive_editor' if review else 'archive_publisher' }}">
+  <h1>处理题卡纠错</h1>
+  <p><a href="/staff/problem-corrections">返回队列</a> · {{ item.id }} · {{ item.uid }} · {{ labels[item.state] }}</p>
+  {% if item.snapshot %}
+  <p>试读稿 · {{ item.snapshot[:8] }} · {{ item.draft_title }}</p>
+  {% if original %}<p><a href="/audit-problems/{{ item.uid }}">查看试读稿</a> · <a href="/staff/expert-review/{{ item.uid }}">进入专家审校 →</a></p>
+  {% else %}<p role="alert">提交时的试读版本已变更，请核对来源后处理。</p>{% endif %}
+  {% else %}
+  <p><a href="/problems/{{ item.uid }}?edition=original">主库题目</a> · 提交时第 {{ item.seen_version }} 版 · 当前第 {{ edition.version }} 版</p>
+  {% endif %}
+  {% if review %}
+  <h2>问题线索</h2>
+  <p>{{ item.location }}</p><p style="white-space: pre-wrap">{{ item.body }}</p>
+  {% if item.source %}<p>来源线索　{{ item.source }}</p>{% endif %}
+  {% endif %}
+  {% if sources %}<h2>题目来源</h2><ul>{% for source in sources %}<li>{{ source.title }} · {{ source.locator }} · {{ source.href }}</li>{% endfor %}</ul>{% endif %}
+  {% if review and original %}<details><summary>查看提交时的版本</summary><h2>{{ original.title }}</h2><pre>{{ original.markdown }}</pre></details>{% endif %}
+  {% if edition %}<details><summary>查看当前版本</summary><h2>{{ edition.title }}</h2><pre>{{ edition.markdown }}</pre></details>{% endif %}
+  {% if proposal %}
+  <h2>修订差异</h2>
+  <p>从当前第 {{ edition.version }} 版到修订第 {{ proposal.version }} 版的标题与 Markdown 逐行差异。</p>
+  <pre>{{ proposal_diff }}</pre>
+  <h2>修订稿 · 第 {{ proposal.version }} 版</h2><p>{{ proposal.title }}</p><pre>{{ proposal.markdown }}</pre>
+  {% endif %}
+  {% if review and item.state in ('received', 'reviewing', 'awaiting_release') %}
+  {% if item.state == 'received' %}
+  <form class="stack" method="post">{{ hidden('take') }}<label>接手说明 <textarea name="reason" required maxlength="4000"></textarea></label><button>接手审校</button></form>
+  {% endif %}
+  {% if item.snapshot %}
+  {% if original %}
+  <form class="stack" method="post">{{ hidden('accept') }}
+    <h2>采纳试读稿纠错</h2>
+    <p>将纠错关联至本题的专家审校记录。原始试读稿保留，主库发布仍需独立复核。</p>
+    <label>内部审核依据<textarea name="reason" required maxlength="4000"></textarea></label>
+    <label>给提交者的回复<textarea name="reply" required maxlength="4000"></textarea></label>
+    <button class="fb-primary">采纳并转专家审校</button>
+  </form>
+  {% endif %}
+  {% else %}
+  <h2>提出修订</h2>
+  <form class="stack" method="post">
+    {{ hidden('propose') }}
+    <label>标题 <input name="title" value="{{ proposal.title if proposal and proposal.base_version == edition.version else edition.title }}" required maxlength="300"></label>
+    <label>Markdown 原稿 <textarea name="markdown" required maxlength="24000" rows="10" data-mi="markdown">{{ proposal.markdown if proposal and proposal.base_version == edition.version else edition.markdown }}</textarea></label>
+    <label>内部修订说明 <textarea name="reason" required maxlength="4000"></textarea></label>
+    <button>保存新修订稿</button>
+  </form>
+  {% if proposal and item.state == 'reviewing' and proposal.base_version == edition.version %}
+  <form class="stack" method="post">{{ hidden('approve') }}<label>审校结论和依据 <textarea name="reason" required maxlength="4000"></textarea></label><button>批准第 {{ proposal.version }} 版</button></form>
+  {% endif %}
+  {% endif %}
+  <form class="stack" method="post">{{ hidden('reject') }}<label>内部结案说明 <textarea name="reason" required maxlength="4000"></textarea></label><label>给提交者的回复 <textarea name="reply" required maxlength="4000"></textarea></label><button>未采纳，结案</button></form>
+  {% endif %}
+  {% if publish and item.state == 'awaiting_release' and proposal and proposal.base_version == edition.version %}
+  <h2>发布已审版本</h2>
+  <form class="stack" method="post">{{ hidden('publish') }}<label>内部发布原因 <textarea name="reason" required maxlength="4000"></textarea></label><label>给提交者的回复 <textarea name="reply" required maxlength="4000"></textarea></label><button>检查公式并发布第 {{ proposal.version }} 版</button></form>
+  {% endif %}
+  {% if review and item.reply %}<section class="fb-result"><h2>已发给提交者</h2><p class="fb-text">{{ item.reply }}</p></section>{% endif %}
+  {% if review and item.state=='accepted' and edition and edition.review=='reviewed' %}
+  <form class="stack" method="post">{{ hidden('confirm') }}
+    <h2>核对已发布主库第 {{ edition.version }} 版</h2>
+    <p>请先对照当前主库内容，确认已解决这条纠错。</p>
+    <label>内部核对依据<textarea name="reason" required maxlength="4000"></textarea></label>
+    <label>给提交者的回复<textarea name="reply" required maxlength="4000"></textarea></label>
+    <button>确认主库已更正</button>
+  </form>
+  {% endif %}
+  {% if history %}<details><summary>内部处理记录</summary><ul>{% for event in history %}<li>{{ event.created_at }} · {{ event.actor }} · {{ {'submit':'提交','transfer':'转交','take':'接手','propose':'修订','approve':'批准','publish':'发布','accept':'采纳','confirm':'核对更正','reject':'未采纳'}.get(event.action,event.action) }} · {{ event.reason }}</li>{% endfor %}</ul></details>{% endif %}
+</article>
+{% endblock %}

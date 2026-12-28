@@ -1,0 +1,36 @@
+{% extends "campus_inbox.html" %}
+{% set private_label = '我的分享' %}
+{% set share_form = true %}
+{% set english = 'Share history' %}
+{% set private_reopen = '/account/shares' %}
+{% block head %}{{ super() }}<link rel="stylesheet" href="/static/campus-share.css?v=2">{% endblock %}
+{% block description %}仅本人可见。限时链接可撤销，原网址和已保存的图片无法收回。{% endblock %}
+{% block action %}<a class="ac-btn" href="/account">返回个人中心</a>{% endblock %}
+{% block inbox %}
+<div class="sh-records">
+  {% for item in rows %}
+    <section class="ib-box sh-entry">
+      <div><small>{{ item.channel }} · {{ item.created }}</small><h2>{{ item.title }}</h2>
+        <p>{{ item.scope }}　{{ item.target }}　{% if item.deadline %}{{ item.deadline }} 到期{% endif %}</p>
+      </div>
+      <div class="sh-tools">
+        <strong>{{ item.state }}</strong>
+        {% if item.state=='有效' %}
+          <a class="ac-btn" href="/s/{{ item.code }}">打开</a>
+          <a class="ac-btn" href="{{ item.url }}">复制与二维码</a>
+          <form method="post">{{ token() }}<input type="hidden" name="code" value="{{ item.code }}">
+            <button class="ac-btn" name="action" value="revoke">撤销链接</button>
+          </form>
+        {% else %}
+        <form method="post">{{ token() }}<input type="hidden" name="code" value="{{ item.code }}">
+          <button class="ac-btn" name="action" value="delete">删除记录</button>
+        </form>
+        {% endif %}
+      </div>
+    </section>
+  {% else %}
+    <section class="ib-box sh-box"><h2>暂无分享记录</h2><p>在题目、学术名片等页面分享后，可以在这里管理。</p><a href="/problems">查看开放问题 →</a></section>
+  {% endfor %}
+</div>
+<nav class="sh-tools">{% if page>1 %}<a href="?page={{ page-1 }}">上一页</a>{% endif %}第 {{ page }} 页{% if more %}<a href="?page={{ page+1 }}">下一页</a>{% endif %}</nav>
+{% endblock %}

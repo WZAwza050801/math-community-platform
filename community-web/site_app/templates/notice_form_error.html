@@ -11,7 +11,7 @@
     {% if draft.action is defined %}<input type="hidden" name="action" value="{{ draft.action }}">{% endif %}
     {% if draft.expectedVersion is defined %}<input type="hidden" name="expectedVersion" value="{{ draft.expectedVersion }}">{% endif %}
     <label>标题 <input name="title" value="{{ draft.title | default('') }}" maxlength="160" required></label>
-    <label>正文 <textarea name="body" maxlength="12000" required>{{ draft.body | default('') }}</textarea></label>
+    <label>正文 <textarea name="body" maxlength="12000" required data-mi="markdown">{{ draft.body | default('') }}</textarea></label>
     <label>生效时间 <input name="startsAt" value="{{ draft.startsAt | default('') }}"></label>
     <label>结束时间 <input name="endsAt" value="{{ draft.endsAt | default('') }}"></label>
     {% if canRetry %}<button type="submit">重新保存</button>{% endif %}

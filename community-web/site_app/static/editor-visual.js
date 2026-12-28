@@ -193,6 +193,12 @@
   const controllers = new WeakMap();
   function attach(form) {
     if (controllers.has(form)) return controllers.get(form);
+    const sourceEditor = globalThis.EditorCodeMirror?.mount(form);
+    if (sourceEditor) {
+      controllers.set(form, sourceEditor);
+      form.dispatchEvent(new Event('editor-controller-ready'));
+      return sourceEditor;
+    }
     const input = form.querySelector('textarea[name="sourceMarkdown"]');
     if (!input || !Model) return null;
     const surface = form.querySelector('[data-editor-visual]');

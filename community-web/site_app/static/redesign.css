@@ -9,6 +9,7 @@ body.correction-error-page {
 .discussion-shell,
 .reply-shell,
 .correction-shell,
+.read-page,
 .profile-shell {
   --rd-page: #f2f1ed;
   --rd-surface: #ffffff;
@@ -757,6 +758,7 @@ html[data-color-scheme="dark"] body.reply-page {
 }
 
 html[data-color-scheme="dark"] .discussion-shell,
+html[data-color-scheme="dark"] .read-page,
 html[data-color-scheme="dark"] .reply-shell {
   --rd-page: #0c0e13;
   --rd-surface: #171a22;
@@ -1919,4 +1921,230 @@ html[data-color-scheme="dark"] .profile-shell {
   .profile-shell * {
     scroll-behavior: auto;
   }
+}
+
+/* Mathesis 阅读页。沿用讨论页的字体、纸面与深色配色。 */
+body.hx-shell.read-page {
+  background: var(--rd-page);
+  color: var(--rd-ink);
+}
+.read-page #content {
+  font-size: .9375rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.read-page #content :is(.reading, .problem-page) {
+  box-sizing: border-box;
+  margin: 0 auto;
+  width: min(100%, 76rem);
+  max-width: none;
+  padding: 1.25rem clamp(1rem, 3vw, 2.5rem) 4rem;
+}
+.read-page #content :is(.crumb, .problem-breadcrumb) {
+  color: var(--rd-muted);
+  margin: 0 0 .75rem;
+  font-size: .8125rem;
+}
+.read-page #content :is(.read-head, .read-content, .read-aside, .problem-header,
+  .problem-main, .problem-aside, .problem-list-shell, .board-grid > div) {
+  min-width: 0;
+  border: 0;
+  box-shadow: none;
+  background: var(--rd-surface);
+  border-radius: var(--rd-radius-box);
+  color: var(--rd-ink);
+}
+.read-page #content :is(.read-head, .read-content, .problem-header) {
+  padding: clamp(1rem, 2vw, 1.5rem);
+  margin: 0;
+}
+.read-page #content :is(.read-head, .read-content) > :last-child { margin-bottom: 0; }
+.read-page #content h1 {
+  color: var(--rd-ink);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 600;
+  letter-spacing: -.02em;
+  line-height: 1.35;
+  margin: 0 0 .75rem;
+}
+.read-page #content :is(.meta, .read-intro, .problem-meta, .problem-eyebrow,
+  .problem-list-intro, .problem-toc a, .problem-list-kicker, .problem-aside, .problem-muted) {
+  color: var(--rd-muted);
+}
+.read-page #content a { color: var(--rd-accent-strong); text-underline-offset: .2em; }
+.read-page #content a:hover { text-decoration: underline; }
+.read-page #content :focus-visible { outline: 2px solid var(--rd-accent-strong); outline-offset: 3px; }
+.read-page .read-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 13.75rem;
+  align-items: start;
+  gap: .75rem;
+  margin-top: .75rem;
+}
+.read-page .read-aside { padding: 1rem; font-size: .8125rem; }
+.read-page #content .read-aside h2 {
+  margin: 0 0 .75rem;
+  font-size: .875rem;
+  letter-spacing: .04em;
+  font-weight: 600;
+}
+.read-page #content .read-aside p { color: var(--rd-muted); margin: 0 0 .5rem; }
+.read-page #content .mode {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem 1.4rem;
+  border-bottom: 1px solid var(--rd-line);
+  margin: .5rem 0;
+}
+.read-page #content .mode a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  text-decoration: none;
+  background: transparent;
+  color: var(--rd-muted);
+}
+.read-page #content .mode a:is(:hover, [aria-current="page"]) {
+  color: var(--rd-ink);
+  border-color: currentColor;
+  font-weight: 600;
+}
+.read-page .discussion-controls,
+.read-page .discussion-controls form,
+.read-page .read-head form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .75rem 1rem;
+  margin: 1rem 0;
+}
+.read-page .discussion-controls,
+.read-page .discussion-controls form { align-items: center; margin: 0; }
+.read-page #content .discussion-controls .mode { gap: 1rem; margin: 0; border: 0; }
+.read-page .discussion-controls {
+  justify-content: space-between;
+  padding-bottom: .8rem;
+  border-bottom: 1px solid var(--rd-line);
+}
+.read-page #content form label {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--rd-muted);
+  font-size: .8125rem;
+}
+.read-page #content form label:has(input[type="checkbox"]) { align-self: center; }
+.read-page #content form :is(select, input:not([type="checkbox"])) {
+  max-width: 100%;
+  min-width: 0;
+  padding: .45rem .65rem;
+  border: 1px solid var(--rd-line-strong);
+  border-radius: var(--rd-radius-control);
+  color: var(--rd-ink);
+  background: var(--rd-surface);
+  font: inherit;
+  min-height: 2.5rem;
+}
+.read-page #content :is(form, .problem-list-more) button {
+  min-height: 2.5rem;
+  padding: .5rem 1.2rem;
+  background: var(--rd-ink);
+  color: var(--rd-surface);
+  font: inherit;
+  font-size: .875rem;
+  border: 0;
+  border-radius: var(--rd-radius-control);
+  cursor: pointer;
+}
+.read-page #content :is(.topic-table, .news-filter-panel, .news-results, .news-story,
+  .search-results, .board-grid, .group-bar, .panel-title) {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.read-page #content :is(.topic-row, .search-results li, .news-story) {
+  color: var(--rd-ink);
+  background: var(--rd-surface);
+  border: 0;
+  border-bottom: 1px solid var(--rd-line);
+  padding: 1rem 0;
+  gap: .65rem;
+}
+.read-page #content :is(.topic-row, .search-results li, .news-story):last-child { border-bottom: 0; }
+.read-page #content :is(.title-link, .search-results a, .news-story h3 a, .board-grid a, .problem-list li a) {
+  font-size: .9375rem;
+  font-weight: 550;
+  line-height: 1.5;
+  text-decoration: none;
+  color: var(--rd-ink);
+}
+.read-page #content :is(.topic-row .side, .panel-title a, .board-grid p, .news-story p) {
+  color: var(--rd-muted);
+  border: 0;
+  font-size: .8125rem;
+}
+.read-page #content .topic-table.is-card .topic-row {
+  padding: 1rem;
+  background: var(--rd-fill);
+  border-radius: var(--rd-radius-box);
+  border: 0;
+}
+.read-page #content .group-bar {
+  color: var(--rd-muted);
+  font-size: .875rem;
+  padding: 1.25rem 0 .75rem;
+}
+.read-page #content .board-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: .75rem;
+}
+.read-page #content .board-grid > div { padding: 1rem; position: relative; }
+.read-page #content .board-grid a::after { content: ""; position: absolute; inset: 0; }
+.read-page #content .board-grid > div:hover { background: var(--rd-fill); }
+.read-page #content .board-grid p:last-child { margin-top: .75rem; }
+.read-page #content .panel-title { padding-bottom: .5rem; border-bottom: 1px solid var(--rd-line); }
+.read-page #content .news-story { display: block; }
+.read-page #content .news-story h3 { margin: 0 0 .5rem; }
+.read-page #content :is(.read-summary, .news-body, .read-content > p) { max-width: 68ch; }
+.read-page #content .news-body { line-height: 1.8; }
+.read-page #content .read-content img { max-width: 100%; height: auto; }
+.read-page #content :is(.problem-list-shell, .problem-workspace) { margin-top: .75rem; }
+.read-page #content .read-columns .problem-list-shell { margin-top: 0; }
+.read-page #content .problem-list-id {
+  font: 1.05rem/1.4 Georgia, serif;
+  color: var(--rd-ink-soft);
+}
+.read-page #content :is(.problem-list li, .problem-list-heading, .problem-section, .problem-meta-label) {
+  border-color: var(--rd-line);
+}
+.read-page #content :is(.problem-header h1, .problem-page h2, .problem-aside-title, .problem-meta strong,
+  .problem-statement, .problem-assumptions, .problem-section p, .problem-section li) { color: var(--rd-ink); }
+.read-page #content .problem-list li:hover { background: var(--rd-fill); }
+.read-page #content :is(.problem-list-status, .problem-status, .problem-sources > li) {
+  color: var(--rd-ink-soft);
+  background: var(--rd-fill);
+  border: 0;
+  border-radius: var(--rd-radius-control);
+}
+@media (max-width: 56rem) {
+  .read-page .read-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 39.99rem) {
+  .read-page .discussion-controls form { order: 1; width: 100%; gap: .5rem; }
+  .read-page .discussion-controls form label:first-child { flex: 1 1 100%; display: grid; gap: .25rem; }
+  .read-page #content .read-head form label:not(:has(input[type="checkbox"])) {
+    display: grid;
+    gap: .25rem;
+    width: 100%;
+  }
+  .read-page #content .read-head form :is(select, input:not([type="checkbox"])) { width: 100%; }
+  .read-page #content .search-results li { flex-wrap: wrap; gap: .25rem .75rem; }
 }

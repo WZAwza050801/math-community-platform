@@ -20,9 +20,13 @@ def test_public_help_has_reachable_sections_and_account_destinations(client):
     page = client.get('/help')
     assert page.status_code == 200
     assert '<h1>使用帮助</h1>' in page.text
-    for section in ('reading', 'writing', 'math', 'history', 'review', 'appeal'):
+    for section in ('about', 'reading', 'writing', 'math', 'history', 'review', 'appeal'):
         assert f'href="#{section}"' in page.text
         assert f'id="{section}"' in page.text
+    assert '关于平台' in page.text
+    assert '样例账号' not in page.text
+    for path in ('/', '/problems', '/discussions?sort=new', '/search', '/news'):
+        assert f'href="{path}"' in page.text
     assert r'\(x^2+1\)' in page.text and '$$x^2+1$$' in page.text
     for path in ('/account', '/account/posts', '/account/corrections', '/account/reports', '/account/reputation'):
         login_url = f'/login?next={path}'

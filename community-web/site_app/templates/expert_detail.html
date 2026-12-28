@@ -1,0 +1,149 @@
+{% extends "expert_base.html" %}
+{% block title %}审校详情 · {{ record.uid }} · Mathesis{% endblock %}
+{% set editable = editor and assigned and task.state in ('editing','returned') %}
+{% macro meta(action) %}
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="intent" value="{{ intent }}_{{ action }}">
+<input type="hidden" name="revision" value="{{ task.revision }}">
+{% if action!='edit' %}<input type="hidden" name="action" value="{{ action }}">{% endif %}
+{% endmacro %}
+{% macro decision(key,caption) %}
+<form method="post">{{ meta(key) }}
+  <label>{{ caption }}<textarea name="reason" maxlength="3000" required rows="3"></textarea></label>
+  <button class="{{ 'er-secondary' if key in ('return','release') else '' }}">{{ actions[key] }}</button>
+</form>
+{% endmacro %}
+{% block review %}
+<header class="er-head rt-head">
+  <div><h1 data-problem-math>{{ versions[task.draft].title }}</h1><p>{{ kinds[record.kind] }}　{{ record.uid }}　{{ record.msc|join(' · ') }}</p></div>
+  <div class="er-row"><span class="er-badge">{{ releases[edition.review if edition else 'snapshot'] }}</span><a href="/audit-problems/{{ record.uid }}">试读原稿 ↗</a>
+  {% if edition %}<a href="/problems/{{ record.uid }}?edition=original">主库第 {{ base }} 版 ↗</a>{% endif %}</div>
+</header>
+{% if assigned %}
+<nav class="rt-jump" aria-label="审校步骤">
+  {% if editable %}<a href="#revision">修订题目</a><a href="#confirm">送审检查</a>{% endif %}
+  <a href="#compare">修改对比</a><a href="#manuscript">已保存版本</a><a href="#events">审校记录</a>
+</nav>
+{% if not error and last %}
+  {% if editable and last.action=='save' %}
+    <p class="rt-status" role="status">已保存草稿 · 修订 {{ task.draft }}。送审前可继续修改。</p>
+  {% elif task.state in ('review','ready','released') %}
+    <p class="rt-status" role="status">修订 {{ task.draft }} · {{ '已提交复核，正文已锁定。' if task.state=='review' else '已完成独立复核，等待发布员批准。' if task.state=='ready' else '已批准入库。' }}
+      {{ voters|length }} / 2 人通过。 <a href="{{ tasks_url }}">返回我的审校 →</a></p>
+  {% endif %}
+{% endif %}
+{% endif %}
+{% if corrections %}
+<section class="er-card">
+  <h2>读者纠错 · {{ corrections|length }}</h2>
+  {% for case in corrections[:5] %}<p><a href="/staff/problem-corrections/{{ case.id }}">{{ '已采纳' if case.state=='accepted' else '待核对' }} · {{ case.id }}</a></p>{% endfor %}
+  <a href="/staff/problem-corrections?scope=draft&amp;state=&amp;q={{ record.uid|urlencode }}">查看本题全部试读稿纠错 →</a>
+</section>
+{% endif %}
+{% if error %}
+<section class="er-card er-alert" role="alert"><b>操作未完成 · {{ error.message }}</b>
+  {% if recovery %}<label>此稿未保存。请先复制以下文字，再核对最新版本。<textarea readonly rows="6">{{ recovery }}</textarea></label>
+  {% elif submitted %}<p>本次编辑尚未保存，内容保留在下方表单内。</p>{% endif %}
+</section>
+{% endif %}
+<div class="er-columns er-detail rt-detail{{ ' rt-owned' if assigned else '' }}">
+  <aside>
+    <section class="er-card">
+      <div class="er-row"><span class="er-badge er-{{ task.state }}">{{ states[task.state] }}</span>
+        <span>主审 · {{ '@'+owner if owner else '待分配' }}</span></div>
+      <p>{{ '修订 ' ~ task.draft if task.draft else '尚未改稿' }}{% if task.state in ('review','ready','released') %} · {{ voters|length }} / 2 人通过{% endif %}</p>
+      {% for vote in voters %}<p>✓ @{{ vote.handle }}　{{ vote.reason }}</p>{% endfor %}
+      {% if editor and task.state=='open' %}<form method="post">{{ meta('claim') }}<button>认领题目</button></form>{% endif %}
+      {% if publisher and task.state!='released' %}
+      <form method="post">{{ meta('assign') }}
+        <label>指定主审<select required name="target"><option value="">选择审校员</option>
+          {% for name in editors if name!=owner %}<option value="{{ name }}">@{{ name }}</option>{% endfor %}</select></label>
+        <label>分配说明<textarea required name="reason" maxlength="3000" rows="2"></textarea></label>
+        <p>改派后须重新送审，旧稿与复核记录保留。</p><button>分配审校</button>
+      </form>{% endif %}
+      {% if editor and assigned and task.state in ('editing','returned') %}
+        <details><summary>放回待领队列</summary>{{ decision('release','交接说明') }}</details>
+      {% endif %}
+    </section>
+    <section class="er-card"><h2>原始质量清单</h2>
+      <p><i class="er-grade er-{{ record.grade }}">{{ record.grade }}</i>{{ grades[record.grade] }} · 第 {{ record.batch }} 批</p>
+      {% for point in record.pending %}<div class="er-stat">{{ point }}</div>{% else %}<p>未标记缺口，仍需人工复核。</p>{% endfor %}
+      {% if record.kind=='candidate' %}<p>外部来源 · {{ record.origin }} · {{ record.credit }}。请核对出处、授权和重复风险。</p>{% endif %}
+    </section>
+    <section class="er-card" id="events"><h2>审校记录</h2>
+      {% for event in history %}
+      <div class="er-log"><small><time datetime="{{ event.created }}">{{ local_time(event.created) }} 北京时间</time></small><b>{{ actions[event.action] }} · @{{ event.handle or '已关闭账号' }}</b>
+        {% if event.assigned %}→ @{{ event.assigned }}{% endif %}
+        <small>修订 {{ event.number }}</small>{{ event.reason }}</div>
+      {% else %}<p>等待主审接手。</p>{% endfor %}
+    </section>
+  </aside>
+  <div class="er-main">
+    {% if editable and handoff and handoff.action=='assign' %}
+    <section class="er-card rt-instruction"><b>分配说明 · @{{ handoff.handle or '已关闭账号' }}</b><p>{{ handoff.reason }}</p></section>
+    {% endif %}
+    {% if advice and advice.action=='return' and task.state in ('returned','editing') %}
+    <section class="er-card er-alert rt-instruction"><b>退回意见 · @{{ advice.handle or '已关闭账号' }}</b><p>{{ advice.reason }}</p></section>{% endif %}
+    {% if task.draft and latest.base!=base and task.state!='released' %}
+    <section class="er-card er-alert">主库版本已经更新。请与最新主库版本比较，重新修订并送审。</section>{% endif %}
+    {% if editable %}
+    <section class="er-card" id="revision">
+      <div class="er-stat"><h2>修订题目</h2><small data-save-state role="status">{{ '有未保存的修改' if submitted else '基于修订 ' ~ task.draft if task.draft else '基于试读原稿' }}</small></div>
+      <form method="post" data-review-form {% if submitted %}data-unsaved{% endif %} autocomplete="off">{{ meta('edit') }}
+        <input type="hidden" name="base" value="{{ base }}">
+        <label>题目标题<input name="title" data-private-draft-field required maxlength="300" value="{{ latest.title }}"></label>
+        <div class="er-stat"><label for="rt-body">Markdown 正文</label>
+          <button type="button" data-preview-toggle aria-expanded="false" aria-controls="rt-preview" class="er-secondary" hidden>预览排版</button></div>
+        <textarea id="rt-body" required name="markdown" data-mi="markdown" rows="13" maxlength="24000" data-private-draft-field>{{ latest.markdown }}</textarea>
+        <section id="rt-preview" class="problem-section" aria-label="当前输入预览" hidden>
+          <small>当前输入预览 · 仅供核对</small><h3 data-preview-title></h3>
+          <div class="er-prose" data-preview-body></div><p data-math-warning role="alert" hidden>部分公式无法排版，请核对源码。</p>
+        </section>
+        <label>供读者核对的来源与定位<textarea name="source" data-private-draft-field rows="2" maxlength="2000" placeholder="文献、版本、页码或定理编号，入库后将展示">{{ latest.source|default('') }}</textarea></label>
+        <label>本次修订说明（仅审校团队可见）<textarea name="reason" data-private-draft-field rows="2" maxlength="3000">{{ submitted.get('reason',draft_reason) }}</textarea></label>
+        <fieldset id="confirm"><legend>送审前逐项确认 <span data-check-count></span></legend>
+          {% for key,label in checks.items() %}<label class="er-check"><input type="checkbox" name="{{ key }}" value="yes" {% if submitted.get(key)=='yes' %}checked{% endif %}>{{ label }}</label>{% endfor %}
+        </fieldset>
+        <p>保存草稿后可对比版本。送审须填写来源与说明、勾选全部核对项，送审后正文锁定。</p>
+        <div class="er-row rt-actions"><button class="er-secondary" name="action" value="save">保存草稿</button>
+          <button name="action" value="submit">提交复核</button></div>
+      </form>
+    </section>{% endif %}
+    <section class="er-card" id="compare">
+      <h2>修改对比</h2>
+      <form class="er-row" method="get">
+        {% if request.query_params.get('mine')=='1' %}
+        <input type="hidden" name="mine" value="1">
+        {% for k in ['state','q','page'] if request.query_params.get(k) %}<input type="hidden" name="{{ k }}" value="{{ request.query_params[k] }}">{% endfor %}
+        {% endif %}
+        {% for key,val in [('left',left),('right',right)] %}
+        <select name="{{ key }}" aria-label="{{ '对比基准' if key=='left' else '目标版本' }}">
+          {% for number,entry in versions.items() %}<option value="{{ number }}" {% if number==val %}selected{% endif %}>{{ entry.label }}</option>{% endfor %}
+        </select>{% if loop.first %}→{% endif %}{% endfor %}
+        <button class="er-secondary">对比版本</button>
+      </form>
+      {% if changes %}<div class="er-diff" tabindex="0" aria-label="逐行修改">
+        {% for line in changes %}<code class="{{ 'er-del' if line.startswith('-') else 'er-add' if line.startswith('+') else '' }}">{{ line }}</code>{% endfor %}
+      </div>{% else %}<p>所选版本没有文字差异。</p>{% endif %}
+    </section>
+    <section class="er-card problem-section" id="manuscript">
+      <small>{{ versions[right].label }}{% if right!=task.draft %} · <a href="{{ root }}/{{ task.uid }}">回到最新修订</a>{% endif %}</small>
+      <h2 data-problem-math>{{ versions[right].title }}</h2>
+      {% if versions[right].source %}<p>来源 · {{ versions[right].source }}</p>{% endif %}
+      <div class="er-prose" data-problem-math data-problem-statement-source>{{ versions[right].markdown }}</div>
+      <p data-math-warning hidden>部分公式无法排版，请核对源码。</p>
+    </section>
+    {% if task.state in ('review','ready') and right==task.draft %}
+    <section class="er-card"><h2>独立复核与批准</h2>
+      <p>两名主审之外的专家分别复核，另由一名发布员批准入库。批准后对校内已验证会员可见。</p>
+      {% if task.state=='review' and editor and not conflicted %}
+        <p class="rt-status"><a href="/staff/peer-review/{{ task.uid }}?draft={{ task.draft }}">对照修改前后并填写复核意见 →</a></p>
+      {% endif %}
+      {% if voted %}<p>你已复核此版本。</p>{% endif %}
+      {% if publisher and task.state=='ready' %}
+        <p class="rt-status"><a href="/staff/publication/{{ task.uid }}?draft={{ task.draft }}&amp;revision={{ task.revision }}">查看两份复核意见并最终审核 →</a></p>
+      {% elif not assigned and publisher and (not editor or voted) %}{{ decision('return','退回原因与修改建议') }}{% endif %}
+    </section>{% endif %}
+  </div>
+</div>
+{% endblock %}

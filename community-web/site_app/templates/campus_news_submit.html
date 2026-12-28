@@ -1,0 +1,74 @@
+{% extends "campus_news_verify.html" if blocked else "base.html" %}
+{% block title %}新闻投稿 · Mathesis{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/campus-news.css?v=1">
+<link rel="stylesheet" href="/static/campus-news-submit.css?v=1">
+{% if not blocked %}<script defer src="/static/campus-news-submit.js?v=1"></script>{% endif %}
+{% endblock %}
+{% block body %}
+<article class="cn cn-submit">
+  <nav class="cn-crumb" aria-label="面包屑"><a href="/">首页</a> / <a href="/news">数学新闻</a> / 投稿</nav>
+  <header>
+    <div>
+      <h1>投稿</h1>
+      <p>投稿由编辑审核后发布。请附原始来源链接。</p>
+    </div>
+  </header>
+  {% if blocked %}
+  <p class="cn-notice cn-warn" role="alert">你的邮箱还没有验证，投稿暂时不能提交。 <a class="cn-button" href="/verify">去验证邮箱</a></p>
+  {% elif saved and not saved.duplicate %}
+  <p class="cn-notice" role="status">稿件编号 {{ saved.newsId }} · {{ message }} <a href="/account/posts#my-news">查看投稿状态</a></p>
+  {% elif message %}
+  <p class="cn-notice cn-warn" role="alert">{{ message }}</p>
+  {% endif %}
+  <form method="post" action="/account/news">
+    {% if not blocked %}
+    <input type="hidden" name="intentId" value="{{ intent }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% endif %}
+    <fieldset{% if blocked %} disabled{% endif %}>
+      <legend class="ac-sr">新闻稿件</legend>
+      <label>标题
+        <input type="text" name="title" value="{{ title }}" maxlength="200" placeholder="一句话说清这条新闻讲什么" required>
+      </label>
+      <div class="cn-sources">
+        <label>原始来源链接
+          <input type="text" inputmode="url" autocapitalize="none" spellcheck="false" name="sourceUrl" value="{{ sourceUrl }}" placeholder="https://" required>
+        </label>
+        <label>来源名称
+          <input type="text" name="sourceName" value="{{ sourceName }}" placeholder="期刊、机构或个人主页" required>
+        </label>
+      </div>
+      <label>摘要
+        <textarea name="summary" maxlength="1000" placeholder="两三句话概括" required>{{ summary }}</textarea>
+      </label>
+      <div class="cn-copy">
+        <label>正文
+          <textarea name="body" maxlength="50000" placeholder="转述原文要点，不要直接复制" aria-describedby="cn-help" required data-mi="markdown">{{ body }}</textarea>
+        </label>
+        <p id="cn-help" class="cn-hint">支持公式与图片，和讨论楼层同一套写法。{% if not blocked %}
+          <button type="button" data-picture-open aria-expanded="false" aria-controls="cn-picture" hidden>插入图片</button>{% endif %}
+        </p>
+        {% if not blocked %}
+        <div id="cn-picture" hidden>
+          <label>图片链接
+            <input type="text" inputmode="url" placeholder="https://" autocapitalize="none" spellcheck="false" data-picture-url>
+          </label>
+          <div class="cn-buttons">
+            <button class="cn-button" type="button" data-picture-add>加载并插入</button>
+            <button class="cn-button" type="button" data-picture-cancel>不添加</button>
+            <button class="cn-button" type="button" data-picture-remove hidden>移除图片</button>
+            <span class="cn-hint" role="status">点击加载后，浏览器会访问该图片链接。</span>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+      <div class="cn-buttons">
+        <button class="cn-button cn-primary" type="submit">提交给编辑</button>
+        <a class="cn-button" href="/news">取消</a>
+        <span class="cn-hint">提交后可在「{% if blocked %}我的帖子{% else %}<a href="/account/posts">我的帖子</a>{% endif %}」里看到状态。</span>
+      </div>
+    </fieldset>
+  </form>
+</article>
+{% endblock %}

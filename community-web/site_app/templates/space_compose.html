@@ -1,0 +1,76 @@
+{% extends "space_activity.html" %}
+{% set composing = true %}
+{% set private_draft_kind = '空间记录' %}
+{% set private_draft_recovery = true %}
+{% set tools_label = '记录格式' %}
+{% block action %}
+<div class="sn-actions">
+  <a href="{{ activity }}">讨论与进展</a>
+  <button class="ac-btn solid" type="submit" form="record-editor">发布到空间</button>
+</div>
+{% endblock %}
+
+{% block inbox %}
+<div class="sa sn sa-compose" data-room="{{ url }}">
+  <form id="record-editor" class="rs-grid sn-editor" method="post" action="{{ url }}/compose" data-record-editor>
+    {{ token() }}
+    <section class="ib-box">
+      <div class="rs-between">
+        <a class="rs-question" href="/problems/{{ room.uid|urlencode }}"><span>关联题目 {{ room.uid.removeprefix('op-2026-') }}</span><span data-problem-math>{{ edition.title }}</span></a>
+        <small>发布后组内可见</small>
+      </div>
+      <div class="rs-inputs">
+        <label>记录类型
+          <select name="action" data-entry-kind>
+            {% for key,label in [('discuss','证明讨论'),('progress','研究进展'),('paper','分享论文')] if key != 'paper' or papers %}
+            <option value="{{ key }}" {% if kind == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        {% if papers %}
+        <label data-entry-paper>论文库
+          <select name="paper"><option value="">选择要分享的论文</option>
+            {% for ref,title in papers.items() %}<option value="{{ ref }}">{{ title }}</option>{% endfor %}
+          </select>
+        </label>
+        {% endif %}
+        {% if members %}
+        <label data-mention-label hidden>提及成员
+          <select data-pick-mention>
+            <option value="">@ 选择成员</option>
+            {% for m in members %}<option value="{{ m.handle }}">@{{ m.handle }} · {{ m.nickname }}</option>{% endfor %}
+          </select>
+        </label>
+        {% endif %}
+      </div>
+      {% if reply %}<p>已填入作者的用户名。保留 @提及 即可在发布时提醒对方。<a href="{{ activity }}?entry={{ reply }}" target="_blank" rel="noopener">查看原记录 ↗</a></p>{% endif %}
+    </section>
+    <section class="ib-box">
+      {% include "_space_note_tools.html" %}
+      <div class="sn-columns">
+        <section>
+          <div class="rs-between"><h2><label for="entry-body">正文</label></h2><small>Markdown</small></div>
+          <textarea required id="entry-body" name="body" maxlength="3000" rows="12" data-private-draft-field
+                    placeholder="写下证明思路、研究进展或论文导读，支持 Markdown 和 LaTeX" data-mi="markdown">{{ source }}</textarea>
+        </section>
+        <section>
+          <div class="rs-between"><h2>实时预览</h2>
+            <button type="button" data-expand hidden aria-pressed="false">展开预览</button>
+          </div>
+          <div class="sc-prose rs-note" data-preview></div>
+          <small role="status" data-preview-status></small>
+          <noscript>启用脚本可实时预览。仍可直接发布，分享论文时请选定论文。</noscript>
+        </section>
+      </div>
+      <p data-record-error role="alert" class="rs-warn" hidden></p>
+      <div class="rs-between sn-footer">
+        <small>用 @用户名 提醒已加入的成员，最多 12 人</small>
+        <div class="sn-actions">
+          <small data-length></small>
+          <button class="ac-btn solid" type="submit">发布到空间</button>
+        </div>
+      </div>
+    </section>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ evidence.label }} · 数学社区{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/problem-page.css">{% endblock %}
+{% block body %}
+<article class="problem-page">
+  <header class="problem-header"><p class="problem-breadcrumb"><a href="{{ return_href }}">返回 {{ question.uid }}</a> / 受控原文</p><h1>{{ evidence.label }}</h1></header>
+  <dl><dt>所属问题</dt><dd>{{ question.uid }}</dd><dt>当前试读版本</dt><dd>第 {{ release.version }} 版</dd><dt>证据范围</dt><dd>{{ evidence.role }}</dd><dt>定位说明</dt><dd>{{ question.locator }}</dd><dt>文件类型</dt><dd>{{ evidence.kind }}（{% if evidence.kind == 'TeX' %}转义纯文本，不编译{% else %}本地受控文件{% endif %}）</dd></dl>
+  {% if unavailable %}<p class="problem-notice">原文文件暂不可用或未通过完整性核对。此处仅保留书目信息与定位说明，请稍后重试或联系站务。</p>
+  {% else %}<p>行号对应本归档所附文件；空白行保留。目标行仅用于定位，不代表数学语义已获审校。</p>
+    <ol class="problem-source-lines">{% for line in tex_lines %}<li value="{{ line.number }}"{% if line.target %} aria-current="location"{% endif %}>{% if line.target %}<strong>{% endif %}<pre>{{ line.text }}</pre>{% if line.target %}</strong>{% endif %}</li>{% endfor %}</ol>
+  {% endif %}
+  <p><a href="{{ return_href }}">返回题目、前置知识与其他证据</a></p>
+</article>
+{% endblock %}

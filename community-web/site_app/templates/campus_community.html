@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}{{ item.name }} · 专题 · 数学社区{% endblock %}
+{% block head %}
+{% include "_campus_discussion_assets.html" %}
+<link rel="stylesheet" href="/static/campus-communities.css?v=1">
+{% if study %}
+<link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+<script defer src="/static/vendor/katex/katex.min.js"></script>
+<script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
+{% endif %}
+{% endblock %}
+{% block body_class %}campus-community{% endblock %}
+{% block body %}
+{% set communityPage = true %}
+{% set pageSizes = (10,20) %}
+{% set filtered = kind != 'all' or contribution != 'all' %}
+<div class="ct ct-list cc">
+  <nav class="ct-crumb" aria-label="面包屑"><a href="/">首页</a> / <a href="/communities">专题</a> / {{ item.name }}</nav>
+  <header class="ct-head">
+    <h1>{{ item.name }}</h1>
+    <p>{{ item.description }} {{ {'activity':'主题按最近活动排序。','new':'最新发表的主题排在前面。','floors':'按公开楼层数从多到少排列。'}[sort] }}</p>
+    <div class="cc-actions">
+      <form action="{{ path }}/follow" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="action" value="{{ 'unfollow' if following else 'follow' }}">
+        <button type="submit">{{ '取消关注专题' if following else '关注专题' }}</button>
+      </form>
+      <a class="ct-primary" href="{{ path }}/compose">在这个专题发表主题</a>
+    </div>
+  </header>
+  {% if study %}
+  <section class="focus-reading">
+    <div><h2>从一道题开始</h2><a href="/problems?field={{ area }}">查看 {{ studyCount }} 道题 →</a></div>
+    {% for row in study %}
+    <a href="{{ '/audit-problems/' if row.draft and row.draft.kind!='existing' else '/problems/' }}{{ row.problemUid|urlencode }}">
+      <span>{{ row.problemUid }}</span> <b data-problem-math>{{ row.title }}</b>
+    </a>
+    {% endfor %}
+    <p>试读题目按数学分类关联。讨论时请附题号和来源。</p>
+  </section>
+  {% endif %}
+  <div class="discussion-controls">
+    <nav class="mode" aria-label="专题排序">
+      {% for value,label in sorts.items() %}
+      <a href="{{ sortLinks[value] }}"{% if sort == value %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <form id="ct-filter" action="{{ path }}" method="get">
+      <input type="hidden" name="sort" value="{{ sort }}">
+      <select name="status" aria-label="状态筛选" data-ct-submit>
+        {% for value,label in [('all','全部状态'),('published','已公开'),('pending','我的待审')] %}
+        <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <noscript><button type="submit">筛选</button></noscript>
+    </form>
+  </div>
+  <details class="cc-filter"{% if filtered %} open{% endif %}>
+    <summary>{{ '已筛选' if filtered else '筛选' }}主题类型与研究贡献</summary>
+    <div>
+      <select form="ct-filter" name="kind" aria-label="主题类型">
+        {% for value,label in kinds.items() %}
+        <option value="{{ value }}"{% if kind == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <select form="ct-filter" name="researchContributionKind" aria-label="研究贡献">
+        <option value="all">全部贡献</option>
+        {% for value,label in contributions.items() %}
+        <option value="{{ value }}"{% if contribution == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button form="ct-filter">筛选</button>
+      {% if filtered %}<a href="{{ path }}">清除筛选</a>{% endif %}
+      <p>研究贡献分类由作者自选，不表示数学审核。</p>
+    </div>
+  </details>
+  {% if expired %}
+  <p class="state error">列表已更新，请<a href="{{ refreshHref }}">刷新列表</a>。</p>
+  {% elif not rows %}
+  <p class="state empty">{% if nextHref %}本页内容已不可见，可以继续查看下一页。{% elif filtered %}没有符合筛选条件的主题。 <a href="{{ path }}">查看全部主题</a>{% elif status == 'pending' %}你在这个专题还没有待审主题。{% elif pageLinks %}本页已没有可见主题。 <a href="{{ refreshHref }}">刷新列表</a>{% else %}这个专题还没有公开主题。{% endif %}</p>
+  {% else %}
+  <div class="ct-table">
+    <div class="ct-row ct-columns" aria-hidden="true"><span>主题</span><span>作者</span><span>楼层</span><span>最近活动</span></div>
+    {% for topic in rows %}
+    {% set tag = tags.get(topic.id) %}
+    <div class="ct-row" data-topic-id="{{ topic.id }}">
+      <div class="cc-subject">
+        {% if topic.id in pins %}<span class="ct-tag">置顶</span>{% endif %}
+        {% if topic.pending %}<span class="ct-tag">本人待审</span>{% endif %}
+        {% if topic.highlight in ('amber','teal','indigo') %}<span class="ct-tag cc-{{ topic.highlight }}">高亮</span>{% endif %}
+        <a class="ct-title" href="{{ '/account/topics/' ~ topic.id ~ '/history' if topic.pending else '/discussions/' ~ topic.id ~ '?window=1' }}">{{ topic.title }}</a>
+        {% if topic.topic_kind and topic.topic_kind != 'discussion' %}<span class="ct-tag">{{ kinds.get(topic.topic_kind, '未标注') }}</span>{% endif %}
+        {% if topic.contribution %}<span class="ct-tag">{{ contributions[topic.contribution] }}</span>{% endif %}
+        {% if tag %}<span class="ct-tag">{{ tag.parent.name }}{% if tag.child %} / {{ tag.child.name }}{% endif %}</span>{% endif %}
+      </div>
+      <span>{{ '我' if topic.pending else topic.author }}</span>
+      <span>{% if topic.pending %}—{% else %}{{ topic.floors }}<span class="ct-unit"> 楼</span>{% endif %}</span>
+      {% if topic.activity %}<time datetime="{{ topic.activity }}" title="{{ topic.activity }}">{{ topic.activity[:10] }}</time>{% else %}<span>时间待核对</span>{% endif %}
+      {% if topic.pending %}<div class="ct-tools"><a href="/account/posts">我的帖子</a></div>
+      {% else %}{% include "_campus_topic_actions.html" %}{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if rows or pageLinks %}{% include "_campus_topic_pager.html" %}{% endif %}
+</div>
+{% endblock %}

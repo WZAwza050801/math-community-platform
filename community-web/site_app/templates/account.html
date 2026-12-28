@@ -18,6 +18,7 @@
         <li><a href="/account/posts">我的发表</a></li>
         {% if correctionSupported | default(false) %}<li><a href="/account/corrections">我的楼层更正</a></li>{% endif %}
         {% if bookmarksSupported | default(false) %}<li><a href="/account/bookmarks">我的收藏</a></li>{% endif %}
+        <li><a href="/account/notes">研究笔记</a></li>
         {% if followingSupported | default(false) %}<li><a href="/account/following">关注动态</a></li>{% endif %}
         <li><a href="/communities">选择专题发表主题</a></li>
         {% if viewer.emailVerified %}<li><a href="/account/news">投稿新闻</a></li>{% endif %}
@@ -30,6 +31,7 @@
         <li><a href="/account/messages">私信{% if viewer.unreadMessages %}（{{ viewer.unreadMessages }} 条未读）{% endif %}</a></li>
         <li><a href="/account/message-reports">我举报的私信</a></li>
         <li><a href="/account/reports">我的举报</a></li>
+        <li><a href="/account/contact">我的反馈</a></li>
         <li><a href="/account/moderation-actions">我的处理记录</a></li>
         <li><a href="/account/reputation">风评与申诉</a></li>
       </ul>
@@ -79,7 +81,7 @@
     <button type="button" data-recent-clear hidden>清空最近阅读</button>
   </section>
   <footer class="account-home__footer" data-private-session-part>
-    <p>支持联系 {{ supportEmail }}。{% if demoFixtures and not campusTrial %}演示环境不会向外发送邮件。{% endif %}</p>
+    <p><a href="/contact">联系站务</a>。{% if demoFixtures and not campusTrial %}演示环境不会向外发送邮件。{% endif %}</p>
     <form method="post" action="/logout"><button type="submit">退出这一台设备</button></form>
   </footer>
 </article>

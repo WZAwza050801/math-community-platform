@@ -2,12 +2,13 @@
   document.querySelectorAll('[data-mention-panel]').forEach(panel => {
     const form = panel.closest('form');
     const input = form.querySelector('textarea[name="sourceMarkdown"]');
+    const editingInput = window.EditorVisual?.get(form)?.inputElement || input;
     const options = panel.querySelector('[data-mention-options]');
     const status = panel.querySelector('[data-mention-status]');
     let timer, detectTimer, controller, generation = 0, active = -1, candidates = [], token, composing = false;
-    input.setAttribute('aria-autocomplete', 'list');
-    input.setAttribute('aria-controls', 'mention-options');
-    input.setAttribute('aria-expanded', 'false');
+    editingInput.setAttribute('aria-autocomplete', 'list');
+    editingInput.setAttribute('aria-controls', 'mention-options');
+    editingInput.setAttribute('aria-expanded', 'false');
 
     function close() {
       generation += 1;
@@ -15,14 +16,14 @@
       clearTimeout(detectTimer);
       if (controller) controller.abort();
       panel.hidden = true;
-      input.setAttribute('aria-expanded', 'false');
-      input.removeAttribute('aria-activedescendant');
+      editingInput.setAttribute('aria-expanded', 'false');
+      editingInput.removeAttribute('aria-activedescendant');
       candidates = [];
       active = -1;
     }
     function queueDetect() {
       close();
-      detectTimer = setTimeout(() => { if (!composing && document.activeElement === input) detect(); }, 0);
+      detectTimer = setTimeout(() => { if (!composing && document.activeElement === editingInput) detect(); }, 0);
     }
     function currentToken() {
       if (input.selectionStart !== input.selectionEnd) return null;
@@ -37,8 +38,8 @@
     function highlight(index) {
       active = index;
       [...options.children].forEach((element, i) => element.setAttribute('aria-selected', String(i === index)));
-      if (index >= 0) input.setAttribute('aria-activedescendant', 'mention-option-' + index);
-      else input.removeAttribute('aria-activedescendant');
+      if (index >= 0) editingInput.setAttribute('aria-activedescendant', 'mention-option-' + index);
+      else editingInput.removeAttribute('aria-activedescendant');
     }
     function insert(index) {
       const item = candidates[index], current = currentToken();
@@ -77,13 +78,13 @@
             options.append(option);
           });
           panel.hidden = false;
-          input.setAttribute('aria-expanded', 'true');
+          editingInput.setAttribute('aria-expanded', 'true');
           status.textContent = candidates.length ? '选择用户以插入主页链接；公开后每篇最多提醒 50 位用户。' : '没有匹配的用户。';
           highlight(candidates.length ? 0 : -1);
         } catch (error) {
           if (generation !== currentGeneration || error.name === 'AbortError') return;
           panel.hidden = false;
-          input.setAttribute('aria-expanded', 'true');
+          editingInput.setAttribute('aria-expanded', 'true');
           status.textContent = '用户候选暂时不可用，可继续输入。';
         }
       }, 300);
@@ -91,20 +92,20 @@
     input.addEventListener('compositionstart', () => { composing = true; close(); });
     input.addEventListener('compositionend', () => { composing = false; queueDetect(); });
     input.addEventListener('input', event => { if (!composing && !event.isComposing) queueDetect(); });
-    input.addEventListener('click', detect);
-    input.addEventListener('keyup', event => {
+    editingInput.addEventListener('click', detect);
+    editingInput.addEventListener('keyup', event => {
       if (['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key) || event.isComposing) return;
       if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) detect();
     });
-    input.addEventListener('keydown', event => {
+    editingInput.addEventListener('keydown', event => {
       if (panel.hidden || composing || event.isComposing) return;
       if (event.key === 'Escape') { event.preventDefault(); close(); }
       else if (candidates.length && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
         event.preventDefault();
         highlight((active + (event.key === 'ArrowDown' ? 1 : -1) + candidates.length) % candidates.length);
       } else if (event.key === 'Enter' && active >= 0) { event.preventDefault(); insert(active); }
-    });
-    input.addEventListener('blur', () => { setTimeout(() => { if (document.activeElement !== input) close(); }, 120); });
+    }, true);
+    editingInput.addEventListener('blur', () => { setTimeout(() => { if (document.activeElement !== editingInput) close(); }, 120); });
     form.addEventListener('editor-preview-open', close);
     form.addEventListener('editor-surface-change', close);
   });

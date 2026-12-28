@@ -2,33 +2,84 @@
 {% block title %}{{ item.problemUid }} · 数学社区{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
-<link rel="stylesheet" href="/static/problem-page.css">
+{% if catalogInfo %}{% include "_library_assets.html" %}<link rel="stylesheet" href="/static/campus-corrections.css?v=1"><link rel="stylesheet" href="/static/campus-problems.css?v=1">
+{% else %}<link rel="stylesheet" href="/static/problem-page.css">{% endif %}
 <script defer src="/static/vendor/katex/katex.min.js"></script>
 <script defer src="/static/problem-math.js?v=ff654ec8127f"></script>
 {% endblock %}
+{% block body_class %}{% if not catalogInfo %}read-page {% endif %}read-problem{% endblock %}
 {% block body %}
 {% set internal = request.app.state.internal_archive | default(false) %}
-{% set research = request.app.state.lookup_research_index(item.problemUid) if internal else none %}
-{% set editorial = request.app.state.lookup_editorial(item.problemUid, item.statement) if request.app.state.lookup_editorial is defined else none %}
-<article class="problem-page">
+{% set review_links = not (request.app.state.campus_trial_members | default(false)) or (viewer and 'archive_editor' in viewer.roles) %}
+{% set edition = item.trialEdition | default(none) %}
+{% set research = request.app.state.lookup_research_index(item.problemUid) if internal and not edition else none %}
+{% set editorial = request.app.state.lookup_editorial(item.problemUid, item.statement) if not edition and request.app.state.lookup_editorial is defined else none %}
+<article class="{{ 'op op-detail' if catalogInfo else 'problem-page' }}">
+  {% set revised = catalogInfo and catalogInfo.revision and request.query_params.get('edition')!='original' %}
+  {% if catalogInfo %}
+  <nav class="op-crumb" aria-label="面包屑"><a href="/">首页</a> / <a href="/problems">开放问题</a> / {{ item.problemUid }}</nav>
+  <header class="op-hero">
+    <div class="op-topline">
+      <span class="op-uid">{{ item.problemUid }}</span>
+      <a class="op-discuss" href="/internal/problems/{{ item.problemUid | urlencode }}/discuss" aria-label="围绕这个问题发起讨论">发起讨论</a>
+    </div>
+    <h1 data-problem-math>{{ catalogInfo.revision.title if revised else item.title }}</h1>
+    {% if catalogInfo.revision %}
+    <div class="lib-note">
+      {% if revised %}修订试读稿 · AI 初审 {{ catalogInfo.revision.grade }} · 待专家审定
+      <a href="?edition=original">对照原稿</a>
+      <p>待核对　{{ catalogInfo.revision.pending|join('、') or '专家意见' }}　<a href="#problem-correction">反馈修订稿</a></p>
+      {% else %}原试读稿有已知待改项。<a href="?edition=revised">阅读修订稿</a>{% endif %}
+    </div>
+    {% endif %}
+    <div class="op-meta">
+      <span class="op-badge">{{ '人工已审' if edition.review == 'reviewed' else '待核对 · 试读' }}</span>
+      {% if catalogInfo.directions %}{% set first = catalogInfo.directions[0] %}
+      <span class="op-badge">{{ first.branch_zh or first.name_zh or first.code }}</span>{% endif %}
+      <span>{% if revised %}原稿{% endif %}第 {{ edition.version }} 版{% if catalogInfo.date %} · 更新于 {{ catalogInfo.date }}{% endif %}</span>
+      {% if not revised and request.app.state.audit_reading_count | default(0) %}
+      <a href="/audit-problems/{{ item.problemUid | urlencode }}">对照 AI 初审稿（待专家审定）</a>
+      {% endif %}
+      <a href="/problems/{{ item.problemUid | urlencode }}/correction?version={{ edition.version }}">{{ "报告原稿错误" if revised else "报告题目错误" }}</a>
+      <a href="/account/notes?uid={{ item.problemUid | urlencode }}">添加笔记</a>
+      <a href="/account/spaces?uid={{ item.problemUid | urlencode }}">一起研究</a>
+      <a href="/account/share/{{ 'original' if catalogInfo.revision and not revised else 'problem' }}/{{ item.problemUid | urlencode }}">分享题目</a>
+      {% if favoriteCsrf %}
+      <form method="post" action="/account/bookmarks/problems/save">
+        <input type="hidden" name="csrf" value="{{ favoriteCsrf }}">
+        <input type="hidden" name="problemUid" value="{{ item.problemUid }}">
+        <button class="op-badge" name="action" value="{{ 'remove' if favoriteSaved else 'save' }}">{{ '取消收藏' if favoriteSaved else '收藏题目' }}</button>
+      </form>
+      {% endif %}
+    </div>
+  </header>
+  {% include "_inline_correction.html" %}
+  {% include "_reading_tools.html" %}
+  <div class="op-layout">
+  {% else %}
   <p class="problem-breadcrumb"><a href="/problems">{{ '内部研究索引' if internal else '开放问题' }}</a><span aria-hidden="true"> / </span><span>问题详情</span></p>
   <header class="problem-header">
     <div class="problem-eyebrow"><span class="problem-eyebrow-mark"></span> {{ 'RESEARCH INDEX' if internal else 'OPEN PROBLEMS' }} <span class="problem-eyebrow-slash">/</span> {{ '内部记录' if internal else '问题档案' }}</div>
     {% set display_title = editorial.title if editorial and not editorial.damaged_title else item.title %}
-    {% set title_macros = request.app.state.lookup_title_macros(item.problemUid, display_title) if internal and request.app.state.lookup_title_macros is defined else {} %}
+    {% set title_macros = request.app.state.lookup_title_macros(item.problemUid, display_title) if not edition and internal and request.app.state.lookup_title_macros is defined else {} %}
     <h1 data-problem-math{% if title_macros %} data-problem-title-macros="{{ title_macros | tojson | forceescape }}" title="标题公式使用关联论文中已记录的记号定义"{% endif %}>{{ display_title }}</h1>
     <div class="problem-meta"><span class="problem-status">{{ item.overallStatusLabel }}</span><span class="problem-meta-label">档案编号 <strong>{{ item.problemUid }}</strong></span></div>
+    {% if edition %}<p>第 {{ edition.version }} 版 · {{ '人工已审' if edition.review == 'reviewed' else '待核对 · 试读' }} · <a href="/problems/{{ item.problemUid | urlencode }}/correction?version={{ edition.version }}">报告题目错误</a> · <a href="/account/share/problem/{{ item.problemUid | urlencode }}">分享题目</a></p>{% endif %}
   </header>
   <div class="problem-workspace">
   <nav class="problem-toc" aria-label="本页目录">
     <p>本页目录</p>
     <a href="#problem-statement"><span>01</span>问题陈述</a>
     {% if item.assumptions %}<a href="#problem-assumptions"><span>02</span>假设</a>{% endif %}
+    {% if trialArchive and trialArchive.index_only %}<a href="/papers/{{ trialArchive.paper_ref }}?uid={{ item.problemUid | urlencode }}"><span>↗</span>原文对照</a>{% elif trialArchive and not trialArchive.unavailable %}<a href="#problem-preparation"><span>03</span>前置知识</a><a href="#problem-evidence"><span>↗</span>论文定位</a>{% endif %}
     <a href="#problem-sources"><span>↗</span>来源</a>
-    <a href="#problem-timeline"><span>◷</span>时间线</a>
+    {% if trialArchive and not trialArchive.unavailable %}
+    <a href="/problems/{{ item.problemUid | urlencode }}/progress"><span>◷</span>研究进展</a>
+    {% else %}<a href="#problem-timeline"><span>◷</span>时间线</a>{% endif %}
     {% if item.discussions %}<a href="#problem-discussions"><span>↗</span>相关讨论</a>{% endif %}
   </nav>
   <div class="problem-layout">
+  {% endif %}
   <div class="problem-main">
   {% if item.scopeKind == "special_case" %}
   <p class="problem-notice">这是特例，不改变原题总体状态。</p>
@@ -38,7 +89,7 @@
   {% if editorial %}<p class="problem-muted">{% if editorial.source_primary %}原始陈述 · 待整理和数学核对{% if not editorial.damaged_title %} · 标题为机器生成{% endif %}{% elif editorial.source_exact_partial %}源文逐字整理 · 部分公式排版{% if editorial.source_exact_paragraphs %} · 自动分段{% endif %} · 待数学核对{% if editorial.source_exact_machine_title %} · 标题为机器生成{% endif %}{% elif editorial.source_baseline %}源文整理 · 公式排版待完善{% if editorial.source_baseline_paragraphs %} · 自动分段{% endif %} · 待数学核对{% if editorial.source_baseline_machine_title %} · 标题为机器生成{% endif %}{% elif editorial.manual_source_format or editorial.provenance.startswith('L188 source-faithful manual formatting') %}人工排版稿 · 待数学核对{% elif editorial.agent_editorial %}逐条编写稿（代理）· 待数学核对{% elif editorial.status == 'pending_review' %}机器整理稿 · 待数学核对{% else %}阅读整理稿 · 待数学核对{% endif %}</p>{% endif %}
   {% if internal %}<p class="problem-muted">正文中的研究状态反映资料记录时点，最新进展尚待核对。</p>{% endif %}
   {% if research and research.source_symbol_hint %}<p class="problem-notice">原始陈述包含图形字符，可能是正常文字，也可能影响数学符号；请对照原始论文核对，原文已保留。</p>{% endif %}
-  {% if internal and request.app.state.lookup_editorial is defined and not editorial %}<p class="problem-notice">暂无与当前原文匹配的可靠阅读稿，以下显示原始陈述。</p>{% endif %}
+  {% if not edition and internal and request.app.state.lookup_editorial is defined and not editorial %}<p class="problem-notice">暂无与当前原文匹配的可靠阅读稿，以下显示原始陈述。</p>{% endif %}
   {% if editorial and editorial.source_primary %}<p class="problem-notice">{% if editorial.control_issue %}机器稿含不可见控制字符{% if editorial.suspected_tex_tab %}，疑似公式转义受损{% endif %}{% if editorial.suspected_tex_newline %}，并有疑似公式换行损坏{% endif %}{% else %}机器稿含疑似公式换行损坏{% endif %}，可能损坏公式，先显示原始陈述。机器稿源码已保留，可展开对照；原始陈述也可能需要排版。{% if editorial.machine_findings %} 机器核对另有疑点。{% endif %}{% if editorial.source_damaged %} 原始陈述也含控制字符或疑似转义损坏，请核对来源。{% endif %}</p>{% endif %}
   {% if editorial and not editorial.source_primary and (editorial.machine_findings or editorial.math_audit_problem) %}<p class="problem-notice">{% if editorial.machine_findings %}机器核对发现疑点。{% endif %}{% if editorial.math_audit_problem %} 部分公式需要检查。{% endif %}请对照原始陈述。</p>{% endif %}
   {% if editorial and not editorial.source_primary and editorial.math_audit_missing %}<p class="problem-notice">当前稿尚无与本版渲染器匹配的公式检查记录，请对照原文。</p>{% endif %}
@@ -47,8 +98,8 @@
   {% if editorial and not editorial.source_primary and editorial.suspected_tex_newline %}<p class="problem-notice">阅读稿含疑似公式换行损坏，请对照原文。</p>{% endif %}
   {% if research and research.source_findings %}<div class="problem-notice"><strong>来源对照需复核</strong>{% for finding in research.source_findings %}<p>{{ finding.summary }}（论文 {{ finding.arxiv }}，{{ finding.location }}；记录时间 {{ finding.created_at }}{% if finding.stale %}；旧稿第 {{ finding.revision }} 版的线索，当前稿需重新核对{% endif %}）</p>{% endfor %}</div>{% endif %}
   {% if research and research.incomplete_macro_cache %}<p class="problem-notice">阅读稿曾依据缺少外部输入的论文缓存展开公式宏；固定版本源码及相关定义已留存，但当前稿的公式含义仍需对照来源核查。</p>{% elif research and research.unpinned_macro_history %}<p class="problem-notice">阅读稿曾依据论文缓存展开公式宏，相关修订未记录固定版本源码包证据；公式含义仍需对照来源核查。</p>{% endif %}
-  {% if internal and request.app.state.lookup_editorial is defined %}<p><a href="/internal/editorial/{{ item.problemUid | urlencode }}">对照原文并参与审校</a></p>{% endif %}
-  <div class="problem-prose" data-problem-math data-problem-statement-source>{{ editorial.markdown if editorial and not editorial.source_primary else item.statement }}</div>
+  {% if internal and review_links and request.app.state.lookup_editorial is defined %}<p><a href="/internal/editorial/{{ item.problemUid | urlencode }}">对照原文并参与审校</a></p>{% endif %}
+  <div class="problem-prose" data-problem-math data-problem-statement-source>{{ catalogInfo.revision.markdown if revised else editorial.markdown if editorial and not editorial.source_primary else item.statement }}</div>
   <p class="problem-math-warning" data-math-warning hidden>部分公式或定界符需要检查，已保留源码，请查阅原始资料。</p>
   {% if editorial %}<details class="problem-source"><summary>{{ '查看受损机器稿源码' if editorial.source_primary else '查看阅读稿源码' }}</summary><pre>{{ editorial.markdown }}</pre></details>{% endif %}
   <details class="problem-source"><summary>{{ '查看原始陈述' if editorial else '查看陈述源码' }}</summary><pre>{{ item.statement }}</pre></details>
@@ -57,18 +108,60 @@
   <section class="problem-section" aria-labelledby="problem-assumptions"><div class="problem-section-heading"><div><span class="problem-section-index">02</span><h2 id="problem-assumptions">假设</h2></div></div>
   <div class="problem-prose" data-problem-math>{{ item.assumptions }}</div><p class="problem-math-warning" data-math-warning hidden>部分公式或定界符需要检查，已保留源码，请查阅原始资料。</p></section>
   {% endif %}
+  {% if trialArchive and trialArchive.unavailable %}<section class="problem-section"><h2>论文定位与前置知识</h2><p class="problem-notice">归档证据与当前试读版本未能完成绑定核对，暂不显示原文或前置知识。</p></section>{% endif %}
+  {% if trialArchive and not trialArchive.unavailable and not trialArchive.index_only %}
+  <section class="problem-section" aria-labelledby="problem-preparation"><h2 id="problem-preparation">前置知识</h2><p class="meta">以下是本题归档中的阅读建议和已知关联，不是经过核实的正式先修边。</p>{% if trialArchive.prerequisites %}<ul>{% for skill in trialArchive.prerequisites %}<li><h3>{{ skill.skill }}</h3><p>{{ skill.notes }}</p></li>{% endfor %}</ul>{% else %}<p>暂无前置知识记录。</p>{% endif %}</section>
+  <section class="problem-section" aria-labelledby="problem-evidence"><h2 id="problem-evidence">论文定位与证据</h2>
+    <p><a href="/papers/{{ trialArchive.paper_ref }}">主论文：{{ trialArchive.question.paper_title }}</a> · <a href="/papers">全部主论文</a></p>
+    <dl><dt>当前试读版本</dt><dd>第 {{ trialArchive.release.version }} 版</dd><dt>文献时点</dt><dd>{{ trialArchive.question.source_status }}（后续情况待核）</dd><dt>阅读版本</dt><dd>{{ trialArchive.question.edition }}</dd><dt>定位说明</dt><dd>{{ trialArchive.question.locator }}</dd></dl>
+    <ul class="problem-sources">{% for evidence in trialArchive.evidence %}<li><strong>{{ evidence.role }} · {{ evidence.kind }}</strong><p>{{ evidence.label }}</p>{% if evidence.page %}<p>已核目标：PDF 第 {{ evidence.page }} 页</p>{% elif evidence.line_start %}<p>已核目标：TeX 第 {{ evidence.line_start }}{% if evidence.line_end != evidence.line_start %}–{{ evidence.line_end }}{% endif %} 行</p>{% endif %}{% if evidence.available %}<p><a href="{{ evidence.read_href }}">查阅受控原文</a></p>{% else %}<p>文件暂不可用或未通过完整性核对；仅保留书目信息与定位说明。</p>{% endif %}</li>{% endfor %}</ul>
+    {% if not trialArchive.evidence %}<p>暂无原文证据记录。</p>{% endif %}
+  </section>
+  {% endif %}
+  {% set source_section %}
   <section class="problem-section" aria-labelledby="problem-sources"><div class="problem-section-heading"><div><span class="problem-section-index">参考</span><h2 id="problem-sources">来源</h2></div></div>
   <ul class="problem-sources">
+    {% if catalogInfo and catalogInfo.expert_source %}
+    <li>第 {{ catalogInfo.expert_source.version }} 版审校来源 · {{ catalogInfo.expert_source.source }}
+      <a href="/audit-problems/{{ item.problemUid }}">查看审校原稿与署名</a>
+      {% if request.app.state.expert_index is defined and item.problemUid in request.app.state.expert_index %}
+        {% set record = request.app.state.expert_index[item.problemUid] %}
+        {% if record.kind == 'candidate' %}据 {{ record.origin }} 整理并改写 · {{ record.credit }}{% endif %}
+      {% endif %}
+    </li>
+    {% endif %}
     {% for source in item.sources %}
     {% set sourceLink = source.pageHref | default(source.safeHref) %}
     {% set sourceTitle = research.source_titles.get(source.id, source.title) if research else source.title %}
-    <li>{% if sourceLink %}<a href="{{ sourceLink }}" data-problem-math>{{ sourceTitle }}</a>{% else %}<span data-problem-math>{{ sourceTitle }}</span>{% endif %}，{{ source.locator }}{% if source.href and not source.safeHref %}；地址（不可直接打开）：{{ source.href }}{% endif %}</li>
+    <li>{% if sourceLink %}<a href="{{ sourceLink }}" data-problem-math>{{ sourceTitle }}</a>{% else %}<span data-problem-math>{{ sourceTitle }}</span>{% endif %}{% if catalogInfo %}{% if source.locator %}<div>{{ source.locator }}</div>{% endif %}{% else %}，{{ source.locator }}{% endif %}{% if source.href and not source.safeHref %}；地址（不可直接打开）：{{ source.href }}{% endif %}</li>
     {% endfor %}
   </ul>
-  {% if not item.sources %}<p class="problem-muted">暂无来源记录。</p>{% endif %}
+  {% if not item.sources and not (catalogInfo and catalogInfo.expert_source) %}<p class="problem-muted">暂无来源记录。</p>{% endif %}
   </section>
+  {% endset %}
+  {% if catalogInfo %}
+  <section class="problem-section" aria-labelledby="problem-discussions">
+    <h2 id="problem-discussions">关联讨论</h2>
+    {% if originFloor %}
+    <p><a href="/discussions/{{ originFloor.topicId }}?postNumber={{ originFloor.postNumber }}#post-{{ originFloor.postNumber }}">返回讨论第 {{ originFloor.postNumber }} 楼</a></p>
+    {% endif %}
+    {% if catalogInfo.discussions %}
+    <div class="op-thread op-columns"><span>主题</span><span>楼层</span><span>最近活动</span></div>
+    {% for link in catalogInfo.discussions %}
+    <div class="op-thread">
+      <a href="/discussions/{{ link.topic_id }}{% if link.post_number %}?postNumber={{ link.post_number }}#post-{{ link.post_number }}{% endif %}">{{ link.title }}</a>
+      <span>{% if link.post_number %}第 {{ link.post_number }} 楼{% else %}主题{% endif %}</span>
+      <span>{{ link.activity_date or '—' }}</span>
+    </div>
+    {% endfor %}
+    {% else %}<p class="problem-muted">还没有关联讨论。</p>{% endif %}
+  </section>
+  {% else %}{{ source_section }}{% endif %}
   <section class="problem-section" aria-labelledby="problem-timeline"><div class="problem-section-heading"><div><span class="problem-section-index">记录</span><h2 id="problem-timeline">时间线</h2></div></div>
-  <p class="meta">事件记录的接纳状态不等于原题总体已核验；请同时查看范围和后续更正。</p>
+  {% if trialArchive and not trialArchive.unavailable %}
+  <p><a href="/problems/{{ item.problemUid | urlencode }}/progress">研究进展与证据 →</a></p>
+  {% endif %}
+  {% if not catalogInfo or item.events %}<p class="meta">事件记录的接纳状态不等于原题总体已核验；请同时查看范围和后续更正。</p>{% endif %}
   <ol class="problem-timeline">
     {% for event in item.events %}
     <li id="event-{{ event.id }}">
@@ -87,25 +180,62 @@
       {% if event.supersededByIds %}<p>后续更正或撤回：{{ event.supersededByIds | join("、") }}</p>{% endif %}
     </li>
     {% endfor %}
+    {% if catalogInfo and catalogInfo.date %}<li class="op-released"><time>{{ catalogInfo.date }}</time>发布第 {{ edition.version }} 版试读稿</li>{% endif %}
   </ol>
-  {% if not item.events and not (research and research.events) %}<p class="problem-muted">暂无事件记录。</p>{% endif %}
+  {% if not item.events and not (research and research.events) and not (catalogInfo and catalogInfo.date) %}<p class="problem-muted">暂无事件记录。</p>{% endif %}
   {% if research and research.events %}
   <h3>原研究库索引事件（待核对）</h3>
   <p class="meta">这些是源库记录，不能直接视为人工核验或当前结论。</p>
-  <ul>{% for event in research.events %}<li>{{ event.year or '年份未注明' }} · {{ {'proposed_at_paper':'论文中提出', 'solved_in_paper':'论文中解决', 'background_known_open':'论文背景中记为开放'}.get(event.kind, event.kind) }}{% if event.source_card %} · 题卡 <a href="/internal/cards/{{ event.source_card | urlencode }}">{{ event.source_card }}</a>{% endif %}{% if event.source_url %} · <a href="{{ event.source_url }}">来源</a>{% endif %}</li>{% endfor %}</ul>
+  <ul>{% for event in research.events %}<li>{{ event.year or '年份未注明' }} · {{ {'proposed_at_paper':'论文中提出', 'solved_in_paper':'论文中解决', 'background_known_open':'论文背景中记为开放'}.get(event.kind, event.kind) }}{% if event.source_card %} · 题卡 {% if review_links %}<a href="/internal/cards/{{ event.source_card | urlencode }}">{{ event.source_card }}</a>{% else %}{{ event.source_card }}{% endif %}{% endif %}{% if event.source_url %} · <a href="{{ event.source_url }}">来源</a>{% endif %}</li>{% endfor %}</ul>
   {% endif %}
   </section>
   </div>
+  {% if catalogInfo %}
+  <aside class="op-aside" aria-label="问题信息">
+    {{ source_section }}
+    {% if trialArchive and trialArchive.index_only %}
+    <section>
+      <h2>主论文</h2>
+      <a href="/papers/{{ trialArchive.paper_ref }}?uid={{ item.problemUid | urlencode }}" data-problem-math>{{ trialArchive.question.paper_title }}</a>
+      <p><a href="/papers">全部论文 →</a></p>
+    </section>
+    {% endif %}
+    {% if hasReadingGraph | default(false) %}
+    <section>
+      <h2>阅读准备</h2>
+      <a href="/mathlib-graph/{{ item.problemUid | urlencode }}">前置知识图谱 →</a>
+    </section>
+    {% endif %}
+    <section>
+      <h2>编目信息</h2>
+      <p>{{ item.overallStatusLabel }}</p>
+      {% if catalogInfo.date %}<p>更新：{{ catalogInfo.date }}</p>{% endif %}
+      {% for direction in catalogInfo.directions %}
+      <p><a href="/problems?direction={{ direction.code | urlencode }}">MSC {{ direction.code }}</a> {{ direction.name_zh or direction.name_en or '' }}</p>
+      {% endfor %}
+    </section>
+    {% if catalogInfo.related %}
+    <section>
+      <h2>相关问题</h2>
+      <p>同一 MSC 分类</p>
+      {% for other in catalogInfo.related %}
+      <a class="op-related" href="/problems/{{ other.uid | urlencode }}"><span class="op-uid">{{ other.uid }}</span><span data-problem-math>{{ other.title }}</span></a>
+      {% endfor %}
+    </section>
+    {% endif %}
+  </aside>
+  {% else %}
   <aside class="problem-aside" aria-label="问题信息">
   <div class="problem-aside-kicker">ABOUT THIS PROBLEM</div>
   <div class="problem-aside-title">关于这道问题</div>
     <dl><dt>编号</dt><dd>{{ item.problemUid }}</dd><dt>当前状态</dt><dd>{{ item.overallStatusLabel }}</dd></dl>
     <p>状态以已记录的证据和核验为准。</p>
+    {% if edition %}<p><a href="/internal/problems/{{ item.problemUid | urlencode }}/discuss">围绕这个问题发起讨论</a></p>{% endif %}
     {% if research %}
     {% if research.discussion_ready %}<p><a href="/internal/problems/{{ item.problemUid | urlencode }}/discuss">围绕这个问题发起讨论</a></p>{% endif %}
     <h2>原库索引</h2>
-    <dl><dt>原库状态</dt><dd>{{ {'open':'记录为开放', 'solved':'记录为已解决'}.get(research.source_status, research.source_status or '未记录') }}（待核对）</dd><dt>记录状态</dt><dd>{{ {'draft':'未审核', 'blocked':'受限待复核'}.get(research.review_state, research.review_state or '未记录') }}</dd><dt>代表卡条目类型</dt><dd>{{ {'real_open':'开放问题', 'solved_in_paper':'论文中解决', 'background_open':'背景中的开放问题', 'future_application':'未来应用方向', 'method_obstruction':'方法障碍', 'uncertain':'类型待核对'}.get(research.rep_label, research.rep_label or '未记录') }}</dd><dt>论文时点</dt><dd>{{ {'open_at_paper_time':'论文发表时开放', 'solved_in_paper':'论文中解决', 'background_known_open':'背景中记为开放', 'not_a_proposition':'非独立命题'}.get(research.rep_paper_status, research.rep_paper_status or '未记录') }}</dd><dt>代表题卡</dt><dd><a href="/internal/cards/{{ research.rep_card | urlencode }}">{{ research.rep_card }}</a>{% if research.rep_flagged %}（需人工复核）{% endif %}</dd><dt>关联题卡</dt><dd><a href="/internal/cards?canonical={{ item.problemUid | urlencode }}">{{ research.card_count }} 张</a></dd></dl>
-    {% if research.external_status %}
+    <dl><dt>原库状态</dt><dd>{{ {'open':'记录为开放', 'solved':'记录为已解决'}.get(research.source_status, research.source_status or '未记录') }}（待核对）</dd><dt>记录状态</dt><dd>{{ {'draft':'未审核', 'blocked':'受限待复核'}.get(research.review_state, research.review_state or '未记录') }}</dd><dt>代表卡条目类型</dt><dd>{{ {'real_open':'开放问题', 'solved_in_paper':'论文中解决', 'background_open':'背景中的开放问题', 'future_application':'未来应用方向', 'method_obstruction':'方法障碍', 'uncertain':'类型待核对'}.get(research.rep_label, research.rep_label or '未记录') }}</dd><dt>论文时点</dt><dd>{{ {'open_at_paper_time':'论文发表时开放', 'solved_in_paper':'论文中解决', 'background_known_open':'背景中记为开放', 'not_a_proposition':'非独立命题'}.get(research.rep_paper_status, research.rep_paper_status or '未记录') }}</dd><dt>代表题卡</dt><dd>{% if review_links %}<a href="/internal/cards/{{ research.rep_card | urlencode }}">{{ research.rep_card }}</a>{% else %}{{ research.rep_card }}{% endif %}{% if research.rep_flagged %}（需人工复核）{% endif %}</dd><dt>关联题卡</dt><dd>{% if review_links %}<a href="/internal/cards?canonical={{ item.problemUid | urlencode }}">{{ research.card_count }} 张</a>{% else %}{{ research.card_count }} 张{% endif %}</dd></dl>
+    {% if review_links and research.external_status %}
     <h2>外部状态（Left to Solve）</h2>
     <p class="meta">来自 lefttosolve.com 的外部快照，仅供内部参考；不代表人工数学审核结论。</p>
     <ul>{% for status in research.external_status %}<li data-problem-math>{{ status.title or status.lts_id }}：{{ status.status_kind_label }}{% if status.solved %} · 已有被接受的 Lean 证明{% endif %}{% if status.claimed %} · 有待审阅的解答主张{% endif %}{% if status.live_agents %} · {{ status.live_agents }} 个代理正在攻{% endif %}{% if status.difficulty is not none %} · 难度 {{ status.difficulty }}{% endif %}{% if status.fields %} · {{ status.fields | join("、") }}{% endif %} · 核对 {{ status.checked_at }}</li>{% endfor %}</ul>
@@ -145,6 +275,7 @@
   {% endif %}
   </aside>
   </div>
+  {% endif %}
   </div>
 </article>
 {% endblock %}

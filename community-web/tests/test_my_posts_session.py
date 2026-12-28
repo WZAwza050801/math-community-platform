@@ -35,6 +35,7 @@ def test_my_posts_renders_owner_guard_and_only_owner_receives_pending_content(cl
     client.post('/login', data={'email': 'lin.an@campus.example', 'password': 'fixture-password'})
     page = client.get('/account/posts')
     assert page.status_code == 200 and 'no-store' in page.headers['cache-control']
+    assert '<article class="wrap reading"' in page.text
     assert 'PRIVATE-SUBMISSION-TITLE' in page.text and 'PRIVATE-REVIEW-REASON' in page.text
     assert 'data-private-owner="lin-an"' in page.text
     assert 'data-private-session-status' in page.text and 'data-private-draft-recover' in page.text

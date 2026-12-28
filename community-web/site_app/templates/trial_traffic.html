@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}访问统计 · 站务工作台{% endblock %}
+{% block head %}
+{% include "_private_session_head.html" %}
+<link rel="stylesheet" href="/static/trial-traffic.css">
+{% endblock %}
+{% block body %}
+{% set private_label = '访问统计' %}
+{% set private_reopen = '/staff/traffic' %}
+{% include "_private_session_status.html" %}
+<article class="wrap traffic" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}" data-private-session-check="/api/v1/trial-staff-access?role=staff">
+  <a href="/staff/workbench">← 站务工作台</a>
+  <div class="traffic-top">
+    <h1>访问统计</h1>
+    <span>北京时间 {{ stats.updated }}　<a href="/staff/traffic?days={{ stats.days }}&amp;offset={{ stats.offset }}">刷新</a></span>
+  </div>
+  {% include "_trial_traffic_today.html" %}
+  <section class="traffic-history" aria-labelledby="daily-title">
+    <div class="traffic-top">
+      <h2 id="daily-title">每日明细</h2>
+      <nav aria-label="统计范围">
+        {% for span in [7, 30] %}
+        <a href="/staff/traffic?days={{ span }}" {% if stats.days == span and not stats.offset %}aria-current="page"{% endif %}>近 {{ span }} 天</a>
+        {% endfor %}
+      </nav>
+    </div>
+    <table aria-label="按北京时间倒序排列的每日统计">
+      <thead>
+        <tr>
+          <th scope="col">日期</th>
+          <th scope="col">访客数<small>浏览量</small></th>
+          <th scope="col">新注册<small>完成验证</small></th>
+          <th scope="col">登录人数<small>登录次数</small></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in stats.rows %}
+        <tr>
+          <th scope="row"><time datetime="{{ row.day }}">{{ row.day[5:] }}<small>{{ row.day[:4] }} 年</small></time></th>
+          <td><span class="traffic-bar" aria-hidden="true"><i style="width:{{ (row.visitors * 100 / stats.peak) | round(2) }}%"></i></span>{{ row.visitors }}<small>{{ row.views }}</small></td>
+          <td>{{ row.registrations }}<small>{{ row.verified }}</small></td>
+          <td>{{ row.logins }}<small>{{ row.successes }}</small></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if stats.has_older or stats.offset %}
+    <nav class="traffic-pager" aria-label="翻看其他日期">
+      {% if stats.has_older %}<a href="/staff/traffic?days={{ stats.days }}&amp;offset={{ stats.offset + stats.days }}">← 更早 {{ stats.days }} 天</a>{% endif %}
+      {% if stats.offset %}<a href="/staff/traffic?days={{ stats.days }}&amp;offset={{ stats.offset - stats.days }}">较新 {{ stats.days }} 天 →</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+  <div class="traffic-notes">
+    <p>从 {{ stats.started }} 开始采集，首日只含上线后的访问。每天按北京时间零点切换。</p>
+    <p>访客按浏览器当天首次打开网页估算。刷新只增加浏览量，换设备、清除或禁用 Cookie 可能重复计数。站务页、接口和健康检查不计入。</p>
+    <p>新注册按账号创建日统计，完成验证按邮箱验证日统计。同一账号当天多次成功登录只算一人，失败尝试不计入。</p>
+  </div>
+</article>
+{% endblock %}
