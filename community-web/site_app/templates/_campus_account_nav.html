@@ -105,6 +105,7 @@
     {% if 'archive_publisher' in viewer.roles %}{{ navitem('/staff/publication','待发布','check') }}{{ navitem('/staff/releases','已发布题目','book') }}{% endif %}
     {{ navitem('/staff/question-bank','题库管理','layers') }}
     {{ navitem('/staff/bank-progress','审校进度','stats') }}
+    {% if 'staff' in viewer.roles or 'role_admin' in viewer.roles or 'archive_publisher' in viewer.roles %}{{ navitem('/staff/reviewer-workload','审校排期','clock') }}{% endif %}
     {% endif %}
     {% if 'staff' in viewer.roles or 'archive_editor' in viewer.roles or 'archive_publisher' in viewer.roles %}
     {{ navitem('/staff/problem-corrections','题卡纠错队列','check') }}

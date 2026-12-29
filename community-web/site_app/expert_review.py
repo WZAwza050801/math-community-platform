@@ -8,7 +8,7 @@ from fastapi import Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from site_app import bank_progress, expert_batch, peer_review, publication, release_history
+from site_app import bank_progress, expert_batch, expert_workload, peer_review, publication, release_history
 from site_app.campus_audit_reading import GRADES, KINDS
 from site_app.campus_roles import MANAGER
 from site_app.contact import _form
@@ -40,6 +40,7 @@ def _task_filters(request):
     state = params.get('state', '')
     raw = params.get('page', '1')
     return dict(state=state if state in TASK_STATES else '', q=params.get('q','').strip()[:120],
+                late='1' if params.get('late')=='1' else '',
                 page=max(1, int(raw)) if raw.isdecimal() and len(raw)<7 else 1)
 
 
@@ -53,6 +54,8 @@ def _task_url(values, uid=None):
 
 def _personal(db, request, user):
     filters = _task_filters(request)
+    dates = expert_workload.pending(db,request.app.state.expert_snapshot,expert_workload.today(),owner=user['forum_user_id'])
+    late = sum(d['status']=='late' for d in dates.values())
     q = filters['q'].casefold()
     counts = Counter()
     rows = []
@@ -72,6 +75,8 @@ def _personal(db, request, user):
         item = request.app.state.expert_index[task['uid']]
         if q and q not in ' '.join([task['uid'],item['key'],item['title'],task['title'] or '',*item['msc']]).casefold():
             continue
+        if filters['late'] and dates.get(task['uid'],{}).get('status')!='late':
+            continue
         counts[''] += 1
         counts[task['state']] += 1
         if not filters['state'] or filters['state']==task['state']:
@@ -83,7 +88,7 @@ def _personal(db, request, user):
     def href(uid=None, **changes):
         return _task_url({**filters, **changes},uid)
 
-    return dict(rows=rows[(page-1)*SIZE:page*SIZE], counts=counts, filters=filters, task_states=TASK_STATES,
+    return dict(rows=rows[(page-1)*SIZE:page*SIZE], counts=counts, filters=filters, task_states=TASK_STATES,dates=dates,late_count=late,
                 href=href, page=page, pages=pages, total=len(rows), personal=True)
 
 
@@ -94,7 +99,7 @@ def admissions(request):
 
 def _context(user, root=ROOT):
     roles = roles_of(user)
-    return dict(root=root, tasks_url=TASKS, local_time=_local_time, releases=RELEASES, states=STATES, grades=GRADES, kinds=KINDS, checks=CHECKS, actions=ACTIONS,
+    return dict(root=root, tasks_url=TASKS, can_schedule=expert_workload.access(user), local_time=_local_time, releases=RELEASES, states=STATES, grades=GRADES, kinds=KINDS, checks=CHECKS, actions=ACTIONS,
                 staff_role=REVIEW if REVIEW in roles else PUBLISH, editor=REVIEW in roles,
                 publisher=PUBLISH in roles, me=user['forum_user_id'], csrf=user['csrf'], intent=_new_intent())
 
@@ -210,7 +215,8 @@ def _detail(db,request,user,uid,left,right):
     last = history[0] if history else None
     reason = last['reason'] if last and last['action']=='save' and last['actor']==me else ''
     back = _task_url(_task_filters(request)) if request.query_params.get('mine')=='1' else TASKS
-    return dict(tasks_url=back, handoff=handoff, advice=advice, draft_reason=reason, last=last,
+    deadline = expert_workload.pending(db,request.app.state.expert_snapshot,expert_workload.today(),uid=uid).get(uid)
+    return dict(tasks_url=back, deadline=deadline, handoff=handoff, advice=advice, draft_reason=reason, last=last,
                 task=task,record=item,edition=edition,owner=owner[0] if owner else None,corrections=corrections,
                 assigned=me==task['owner'],conflicted=me in people or me==task['owner'],voted=me in people,
                 editors=editors,voters=voters,history=history,latest=latest,versions=versions,left=left,right=right,
@@ -247,6 +253,7 @@ def _peer_page(request, uid, draft, left, opinion=False, error=None, form=None):
 def install(app):
     from site_app.campus_library import Library
     app.state.campus_library = Library(app.state.expert_index)
+    expert_workload.install(app,_context)
     publication.install(app,_context)
     release_history.install(app,_context)
     @app.get(peer_review.ROOT,include_in_schema=False)

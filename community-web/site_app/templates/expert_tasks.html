@@ -9,10 +9,15 @@
   <a class="rt-find" href="/staff/question-bank?state=open">去认领题目 →</a>
 </header>
 <form method="get" class="er-row rt-search" role="search">
+  {% if filters.late %}<input type="hidden" name="late" value="1">{% endif %}
   {% if filters.state %}<input type="hidden" name="state" value="{{ filters.state }}">{% endif %}
   <input name="q" type="search" maxlength="120" aria-label="搜索我的审校任务" placeholder="题号、题名或 MSC" value="{{ filters.q }}">
   <button>搜索</button>{% if filters.q %}<a href="{{ href(q='',page=1) }}">清除</a>{% endif %}
 </form>
+<div class="er-row">
+  <a class="er-badge{% if late_count %} er-returned{% endif %}" href="{{ href(late='1',state='',q='',page=1) }}">逾期任务 {{ late_count }}</a>
+  {% if filters.late %}<a href="{{ root }}">取消逾期筛选 ×</a>{% endif %}
+</div>
 <nav class="rt-tabs" aria-label="任务进度">
   {% for key,label in task_states.items() %}
   <a href="{{ href(state=key,page=1) }}" {% if filters.state==key %}aria-current="page"{% endif %}>{{ label }} <b>{{ counts[key] }}</b></a>
@@ -28,6 +33,8 @@
       <div>
         <div class="er-row"><span class="er-badge er-{{ task.state }}">{{ states[task.state] }}</span>
           <small>{{ task.uid }}</small>
+          {% set clock = dates.get(task.uid) %}
+          {% if clock and clock.due %}<span class="er-badge{% if clock.status=='late' %} er-returned{% endif %}">{{ '已逾期' if clock.status=='late' else '今天截止' if clock.status=='today' else '截止' }} · {{ clock.due }}</span>{% endif %}
         </div>
         <h2 data-problem-math>{{ task.title or item.title }}</h2>
         {% if editable and task.note %}<p class="rt-note">{{ task.note }}</p>{% endif %}
@@ -47,6 +54,7 @@
   {% if page>1 %}<a href="{{ href(page=page-1) }}">← 上一页</a>{% endif %}
   <span>{{ page }} / {{ pages }}</span>{% if page<pages %}<a href="{{ href(page=page+1) }}">下一页 →</a>{% endif %}
 </nav>
+{% elif filters.late and not late_count %}<div class="rt-empty"><h2>没有逾期任务</h2><a href="{{ root }}">查看我的全部任务 →</a></div>
 {% elif filters.state or filters.q %}
 <div class="rt-empty"><h2>没有符合条件的任务</h2><a href="{{ root }}">查看我的全部任务</a></div>
 {% else %}

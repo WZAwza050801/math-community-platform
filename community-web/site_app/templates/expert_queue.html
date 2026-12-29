@@ -4,6 +4,7 @@
 <header class="er-head">
   <div><h1>题库管理</h1><p>共 {{ size }} 道题，按初审风险排序。审校进度与当前发布版本分别显示。</p></div>
   <a class="rt-find" href="{{ board_url }}">题库质量与审校进度 →</a>
+  {% if can_schedule %}<a class="rt-find" href="/staff/reviewer-workload">审校排期 →</a>{% endif %}
   <span class="er-badge">{{ '审校员 · 发布员' if editor and publisher else '审校员' if editor else '发布员' if publisher else '只读' }}　@{{ viewer.handle }}</span>
 </header>
 {% if receipt %}

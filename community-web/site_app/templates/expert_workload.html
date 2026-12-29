@@ -1,0 +1,97 @@
+{% extends "expert_base.html" %}
+{% block title %}审校工作量与排期 · Mathesis{% endblock %}
+{% block review %}
+<div class="wl">
+<header class="er-head">
+  <div><h1>审校工作量与排期</h1><p>北京时间 {{ day }}　·　截止日当天结束后计为逾期。</p></div>
+  <a class="rt-find" href="#schedule">{{ '设置截止日与提醒' if publisher else '查看任务排期' }} ↓</a>
+</header>
+{% if receipt %}
+<section class="er-card bank-result" role="status">
+  {% if receipt.action=='remind' %}已向 {{ receipt.recipients }} 位主审发送站内提醒，涉及 {{ receipt.count }} 道题。
+  {% elif receipt.action=='deadline' %}已为 {{ receipt.count }} 道题设置截止日 {{ receipt.due }}。未发送提醒。
+  {% else %}已清除 {{ receipt.count }} 道题的截止日。{% endif %}
+</section>
+{% endif %}
+<section class="er-card wl-team">
+  <div class="wl-heading"><h2>人员工作量</h2><small>全库 · 按逾期数和待修订数排序</small></div>
+  <p>待修订包括主审修订中和退回待改。送审、投票按本人累计操作次数统计，其他数字按题目计。</p>
+  {% if people %}
+  <ul class="wl-people">
+  {% for person in people %}
+    {% set load=person.load %}
+    <li>
+      <div class="wl-heading">
+        <strong>@{{ person.handle }}</strong>
+        {% if not person.active %}<span class="er-badge er-returned">当前不可接收</span>{% endif %}
+        <a href="/staff/question-bank?owner={{ person.handle|urlencode }}">负责 {{ load['total'] }} 题 →</a>
+      </div>
+      <div class="wl-quick">
+        {% for key,name in [('pending','待修订'),('late','已逾期'),('today','今天截止')] %}
+        <a href="{{ href(owner=person.handle,q='',status='' if key=='pending' else key,page=1) }}#schedule" {% if key=='late' and load.late %}class="wl-hot"{% endif %}>
+          <span>{{ name }}</span><b>{{ load[key] }}</b>
+        </a>
+        {% endfor %}
+      </div>
+      <small>退回待改 {{ load.returned }}　复核中 {{ load.review }}　待发布 {{ load.ready }}　已入库 {{ load.released }}</small>
+      <small>本人累计送审 {{ load.submit }} 次　独立复核通过票 {{ load.agree }} 次</small>
+    </li>
+  {% endfor %}
+  </ul>
+  {% else %}<p class="wl-empty">暂无已验证的审校员。开通审校员权限后，即使尚未分配任务也会列在这里。</p>{% endif %}
+</section>
+<section class="er-card" id="schedule">
+  <div class="wl-heading"><h2>任务排期</h2><span class="er-badge">{{ '发布员' if publisher else '只读视图' }}</span></div>
+  <p>只列出仍需主审修改的题目。保存草稿保留截止日，送审或更换主审后本轮排期结束，退回时可重新设置。</p>
+  <form method="get" class="wl-filter" action="{{ root }}#schedule">
+    <input type="hidden" name="status" value="{{ filters.status }}">
+    <input name="owner" aria-label="主审账号" placeholder="主审 @用户名" maxlength="64" value="{{ filters.owner }}">
+    <input type="search" name="q" aria-label="题目" placeholder="题号或题名" maxlength="120" value="{{ filters.q }}">
+    <button>筛选</button><a href="{{ root }}#schedule">重置</a>
+  </form>
+  <nav class="bank-releases" aria-label="截止状态">
+    {% for key,label in statuses.items() %}
+    <a href="{{ href(status=key,page=1) }}#schedule" data-due="{{ key }}" {% if filters.status==key %}aria-current="page"{% endif %}>{{ label }} <b>{{ counts[key] }}</b></a>
+    {% endfor %}
+  </nav>
+  {% if rows %}
+  {% if publisher %}
+  <form class="wl-actions" method="post" action="{{ href(suffix='/preview') }}" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="intent" value="{{ intent }}">
+    <div class="wl-controls">
+      <label>操作<select name="action">{% for value,label in scheduling.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+      <label>截止日期（仅设置时填写）<input type="date" name="due"></label>
+      <button>预览所选任务 →</button>
+    </div>
+    <p>每批最多 25 题。只向逾期主审发送站内通知，每人每题每天限一次，确认后才发送。</p>
+  {% endif %}
+  <ul class="wl-list">
+  {% for task in rows %}
+    <li>
+      {% if publisher %}<input type="checkbox" name="pick.{{ task.uid }}" value="{{ task.token }}" aria-label="选择 {{ task.uid }}" {% if not task.editable %}disabled{% endif %}>{% endif %}
+      <div>
+        <small>{{ task.uid }}　·　@{{ task.handle }}　·　{{ states[task.state] }}</small>
+        {% if publisher or editor %}<a href="/staff/expert-review/{{ task.uid }}">{{ task.title }}</a>
+        {% else %}<strong>{{ task.title }}</strong>{% endif %}
+        {% if not task.editable %}<small>主审当前不可接收，请核对权限或重新分配。</small>{% endif %}
+      </div>
+      <div class="wl-date">
+        <span class="er-badge{% if task.status=='late' %} er-returned{% endif %}">{{ statuses[task.status] }}{% if task.due %} · {{ task.due }}{% endif %}</span>
+        {% if task.reminded %}<small>{{ '今天已提醒' if task.reminded==day else '上次提醒 ' ~ task.reminded }}</small>{% endif %}
+      </div>
+    </li>
+  {% endfor %}
+  </ul>
+  {% if publisher %}<button>预览所选任务 →</button></form>{% endif %}
+  <nav class="er-row er-pages" aria-label="翻页">
+    {% if page>1 %}<a href="{{ href(page=page-1) }}#schedule">← 上一页</a>{% endif %}
+    <span>共 {{ total }} 题　{{ page }} / {{ pages }}</span>
+    {% if page<pages %}<a href="{{ href(page=page+1) }}#schedule">下一页 →</a>{% endif %}
+  </nav>
+  {% else %}
+  <p class="wl-empty">暂无符合条件的任务。<a href="/staff/question-bank?state=open">查看待认领题目 →</a></p>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

@@ -17,7 +17,8 @@
   <section class="traffic-overview" aria-label="权限与题库">
     <div class="traffic-top"><h2>权限与题库</h2><a href="/problems">查看题库 →</a></div>
     {% if request.app.state.expert_index | default(false) %}<a class="station-action" href="/staff/question-bank">题库管理 →</a>
-    <a class="station-action" href="/staff/bank-progress">题库质量与审校进度 →</a>{% endif %}
+    <a class="station-action" href="/staff/bank-progress">题库质量与审校进度 →</a>
+    <a class="station-action" href="/staff/reviewer-workload">审校人员工作量与排期 →</a>{% endif %}
     {% if 'role_admin' in viewer.roles %}<a class="station-action" href="/staff/users">管理用户与权限 →</a>
     <a class="station-action" href="/staff/audit">查看操作审计 →</a>{% endif %}
     <p>已验证成员 {{ overview.members }} 人</p>

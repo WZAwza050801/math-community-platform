@@ -1,0 +1,47 @@
+{% extends "expert_base.html" %}
+{% block title %}核对排期与提醒 · Mathesis{% endblock %}
+{% block review %}
+<div class="wl wl-review">
+{% if error %}
+<section class="er-card" role="alert">
+  <h1>操作未执行</h1><p>{{ error.message }}</p>
+  <a href="{{ back }}#schedule">返回任务排期 →</a>
+</section>
+{% else %}
+{% set action=selection.action %}
+<section class="er-card">
+  <h1>{{ '核对逾期提醒' if action=='remind' else '核对截止日设置' if action=='deadline' else '核对要清除的截止日' }}</h1>
+  <p>{{ recipients }} 位主审　·　{{ items|length }} 道题　·　北京时间 {{ day }}</p>
+  <div class="wl-summary">
+    {% if action=='remind' %}
+    <b>确认后将发送 {{ recipients }} 条站内通知</b>
+    <p>每位主审收到一条汇总消息，可从「消息通知」打开自己的逾期任务。通知仅含日期和数量，不发送邮件。</p>
+    {% elif action=='deadline' %}
+    <b>统一截止到 {{ selection.due }} 当天结束</b>
+    <p>{% if selection.due<day %}该日期已过，所选任务将立即显示为逾期。{% endif %}设置日期不会发送通知。</p>
+    {% else %}
+    <b>移除本轮截止日</b><p>这些题目将回到未排期状态，保留审校内容和历史记录。</p>
+    {% endif %}
+  </div>
+  <ul class="wl-list">
+  {% for task in items %}
+    <li>
+      <div><small>{{ task.uid }}　·　@{{ task.handle }}</small><strong>{{ task.title }}</strong></div>
+      <div class="wl-date">原截止日 {{ task.due or '未设置' }}</div>
+    </li>
+  {% endfor %}
+  </ul>
+  <form method="post" action="{{ apply_url }}" class="wl-commit" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="intent" value="{{ selection.intentId }}">
+    <input type="hidden" name="action" value="{{ action }}">
+    <input type="hidden" name="due" value="{{ selection.due }}">
+    <input type="hidden" name="seal" value="{{ seal }}">
+    {% for uid,token in selection.picks %}<input type="hidden" name="pick.{{ uid }}" value="{{ token }}">{% endfor %}
+    <label class="er-check"><input type="checkbox" name="confirm" value="yes" required>我已核对主审、题目和截止日期，确认{{ scheduling[action] }}。</label>
+    <div class="wl-heading"><a href="{{ back }}#schedule">取消并返回</a><button>确认{{ scheduling[action] }}</button></div>
+  </form>
+</section>
+{% endif %}
+</div>
+{% endblock %}

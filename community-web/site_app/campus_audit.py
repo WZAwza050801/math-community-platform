@@ -23,7 +23,8 @@ ACTIONS = {
     'correction': ('题目纠错', {'transfer':'从反馈转入', 'take':'开始审校', 'propose':'提交修订',
                                'reject':'驳回', 'approve':'审核通过', 'publish':'发布修订'}),
     'reading': ('阅读版纠错', {'take':'开始审校', 'accept':'采纳', 'reject':'驳回', 'confirm':'确认处理'}),
-    'expert': ('专家审校', {**EXPERT, 'rollback':'回滚版本'}),
+    'expert': ('专家审校', {**EXPERT, 'rollback':'回滚版本', 'deadline':'设置截止日',
+                      'clear_due':'清除截止日', 'remind':'发送逾期提醒'}),
     'link': ('关联讨论', {'add':'添加'}),
     'link_change': ('关联讨论', {'withdraw':'撤下', 'restore':'恢复', 'correct':'更正'}),
     'event': ('研究进展', {'add':'添加'}),
@@ -63,7 +64,8 @@ def _entry(row):
     def delta(field):
         return [LABELS.get(role, '其他权限') for role in json.loads(row[field] or '[]')]
     return dict(row, title=title, result=choices.get(row['action'], '已处理'),
-                object_label=OBJECTS.get(row['area'],'单号'), related_label=RELATED.get(row['area']),
+                object_label=OBJECTS.get(row['area'],'单号'), related_label='主审' if row['area']=='expert' and
+                row['action'] in ('deadline','clear_due','remind') else RELATED.get(row['area']),
                 time=datetime.fromisoformat(row['occurred_at']).astimezone(LOCAL).strftime('%Y-%m-%d %H:%M:%S'),
                 grants=delta('granted'), revokes=delta('revoked'))
 

@@ -36,6 +36,13 @@ CREATE TABLE IF NOT EXISTS expert_rollbacks(
  FOREIGN KEY(uid,version) REFERENCES trial_release_events(uid,version),
  FOREIGN KEY(uid,target) REFERENCES trial_release_events(uid,version)
 );
+CREATE TABLE IF NOT EXISTS expert_schedule_events(
+ id INTEGER PRIMARY KEY, uid TEXT NOT NULL REFERENCES expert_tasks(uid), cycle INTEGER NOT NULL REFERENCES expert_events(id),
+ owner TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL CHECK(action IN ('deadline','clear_due','remind')),
+ due TEXT, day TEXT NOT NULL, created TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS expert_schedule_task ON expert_schedule_events(uid,owner,id);
+CREATE UNIQUE INDEX IF NOT EXISTS expert_reminder_day ON expert_schedule_events(uid,owner,day) WHERE action='remind';
 """
 
 

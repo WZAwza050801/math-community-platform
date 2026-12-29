@@ -1,0 +1,35 @@
+.wl { font-variant-numeric: tabular-nums; }
+.wl #schedule { scroll-margin-top: 78px; }
+.wl .wl-heading,.wl .wl-controls,.wl .wl-filter { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.wl .wl-heading { justify-content:space-between; }
+.er .wl .wl-heading h2 { margin:0; }
+.wl .wl-people, .wl .wl-list { list-style:none; padding:0; margin:16px 0; }
+.wl .wl-people { display:grid; gap:18px 28px; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); }
+.wl .wl-people li { border-top:1px solid var(--er-line); padding:15px 0 0; min-width:0; }
+.wl .wl-people li strong { overflow-wrap:anywhere; }
+.wl .wl-quick { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:10px 0; }
+.wl .wl-quick a { padding:9px 10px; background:var(--er-wash); border-radius:7px; font-size:13px; }
+.wl .wl-quick .wl-hot { background:var(--er-pink); color:var(--er-red); }
+.wl .wl-quick b { display:block; font-size:23px; line-height:1.4; }
+.wl .wl-filter { margin:16px 0; }
+.wl .wl-filter input { flex:1 1 160px; min-width:0; }
+.wl .wl-controls,.wl .wl-summary { background:var(--er-wash); padding:14px; border-radius:8px; margin:15px 0 8px; align-items:flex-end; }
+.wl .wl-controls label { display:grid; gap:5px; font-size:13px; flex:1 1 180px; min-width:0; }
+.wl .wl-controls select,.wl .wl-controls input { width:100%; min-width:0; box-sizing:border-box; height:44px; }
+.wl .wl-list li { list-style:none; display:flex; flex-wrap:wrap; gap:8px 15px; align-items:center; border-top:1px solid var(--er-line); padding:16px 0; }
+.wl .wl-list li > div:first-of-type { flex:1 1 240px; min-width:0; }
+.wl .wl-list li > div:first-of-type :is(a,strong) { display:block; margin-top:4px; font-weight:600; }
+.wl .wl-date { text-align:right; font-size:13px; }
+.wl .wl-list input[type=checkbox] { width:20px; height:20px; accent-color:var(--er-accent); margin:0; }
+.wl .wl-commit .er-check { margin:16px 0; }
+.wl.wl-review { max-width:820px; margin:16px auto; }
+.wl .wl-empty { padding:20px 0 8px; }
+@media(max-width:650px) {
+  .er .wl .bank-releases { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .wl .wl-filter input { flex:1 1 100%; }
+  .wl .wl-list li > div:first-of-type { flex-basis:calc(100% - 42px); }
+  .wl .wl-actions .wl-date { padding-left:35px; }
+  .wl .wl-date { text-align:left; }
+  .wl .wl-controls button,.wl .wl-commit button { width:100%; }
+  .wl .wl-quick a { padding:8px; }
+}

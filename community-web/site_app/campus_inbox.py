@@ -48,6 +48,12 @@ def shared_link(body):
 
 def problem_notice(conn, request, row):
     event, _, rest = (row['event_key'] or '').partition(':')
+    if event == 'expert-due':
+        from site_app.expert_actions import eligible
+        user = conn.execute('SELECT * FROM users WHERE forum_user_id=?',(row['user_id'],)).fetchone()
+        if getattr(request.app.state,'expert_index',None) and eligible(user) and may_read_candidates(conn,request):
+            return dict(pageHref='/staff/review-tasks?late=1',pageLabel='查看逾期任务')
+        return {}
     if event == 'contact-reply' and re.fullmatch('ct-[a-f0-9]{24}', rest):
         if conn.execute("SELECT 1 FROM contact_cases WHERE id=? AND user_id=? AND state='replied'",
                         (rest, row['user_id'])).fetchone():
@@ -106,6 +112,8 @@ def notification_details(conn, request, row):
             data.update(sender=post['sender'], pageLabel=post['title'], body=actions.get(row['body'], row['body']))
     elif (row['event_key'] or '').startswith(('room:', 'spacejoin:', 'joined:', 'space-mention:', 'space-assign:', 'space-review:')):
         data.update(sender='研究空间', **problem_notice(conn, request, row))
+    elif (row['event_key'] or '').startswith('expert-due:'):
+        data.update(sender='审校提醒', **problem_notice(conn, request, row))
     elif (row['event_key'] or '').startswith('contact-reply:'):
         data.update(**problem_notice(conn, request, row))
     elif (row['event_key'] or '').startswith('friend:'):
