@@ -546,13 +546,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             period = request.query_params.get('period', 'latest')
             field = request.query_params.get('field', '')
             with _conn(request) as conn:
-                listing = news_list(conn, _origin(request), cursor=cursor, limit=6,
-                                    period='all' if period == 'latest' else period,
-                                    latest=period == 'latest' and not date, selected_date=date, kind=kind,
-                                    field=field, include_problems=may_read_candidates(conn, request))
                 from site_app.news_threads import attach_activity
                 from site_app.writes import _optional_user
-                attach_activity(conn, listing['items'], _optional_user(conn, request))
+                user = _optional_user(conn, request)
+                include = may_read_candidates(conn, request)
+                if period in ('hot', 'personal') and not date:
+                    from site_app.news_discovery import ranked_list
+                    listing = ranked_list(conn, _origin(request), user, period, kind, field, cursor, include)
+                else:
+                    listing = news_list(conn, _origin(request), cursor=cursor, limit=6,
+                                        period='all' if period == 'latest' else period,
+                                        latest=period == 'latest' and not date, selected_date=date, kind=kind,
+                                        field=field, include_problems=include)
+                attach_activity(conn, listing['items'], user)
             return _page(request, 'campus_news_list.html', {
                 'listing': listing, 'period': period, 'selected_date': date, 'kind': kind,
                 'today': datetime.now(NEWS_TIMEZONE).date().isoformat(),
@@ -854,6 +860,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                                           include_research=include_research), request.query_params)
                     from site_app.news_threads import attach_activity
                     attach_activity(conn, [article['item']], user)
+                    from site_app.news_discovery import related
+                    article['related'] = related(conn, article['item'], include_research)
                     article['watching'] = bool(user and conn.execute(
                         'SELECT 1 FROM news_watches WHERE news_id=? AND user_id=?',
                         (article['item']['id'], user['forum_user_id'])).fetchone())

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}数学新闻 · Mathesis{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/campus-news.css?v=4">
+<link rel="stylesheet" href="/static/campus-news.css?v=5">
 <script defer src="/static/news-actions.js?v=1"></script>
 <script defer src="/static/campus-news.js?v=1"></script>
 {% endblock %}
@@ -21,10 +21,10 @@
     <a href="/account/news">我的投稿</a>
   </nav>
   <div class="cn-toolbar">
-    <nav class="cn-tabs" aria-label="新闻时间范围">
+    <nav class="cn-tabs" aria-label="新闻排序与时间范围">
       {% for key, label in tabs.items() %}
       <a href="{{ tabLinks[key] }}"{% if not selected_date and period == key %} aria-current="page"{% endif %}
-         title="{{ '按本站发布时间排序' if key == 'latest' else '按北京时间归档' }}">{{ label }}</a>
+         title="{{ label }}">{{ label }}</a>
       {% endfor %}
     </nav>
     <details class="cn-archive">
@@ -55,7 +55,15 @@
     </form>
   </div>
   {% if selected_date or period not in tabs or kind != 'all' or field %}
-  <p class="cn-active">{{ selected_date or periods[period] }} · {{ kinds[kind] }} · {{ fields.get(field, '全部领域') }} · {{ listing.total }} 条　<a href="/news">清除筛选</a></p>
+  <p class="cn-active">{{ selected_date or tabs.get(period, periods.get(period)) }} · {{ kinds[kind] }} · {{ fields.get(field, '全部领域') }} · {{ listing.total }} 条　<a href="/news">清除筛选</a></p>
+  {% endif %}
+  {% if period in ('hot', 'personal') and listing.total %}
+  <p class="cn-explain">
+    {% if period == 'personal' and listing.personalized %}根据你的研究方向、点赞、收藏和评论关注推荐，其余按热度与发布时间排列。
+    {% elif period == 'personal' %}暂时没有匹配的新闻，先看看{{ '热门内容' if listing.hasHeat else '近期发布' }}。点赞或收藏感兴趣的文章，可改善推荐。
+    {% elif listing.hasHeat %}按点赞数、参与评论的人数和发布时间综合排序。
+    {% else %}当前还没有公开互动，暂按发布时间排列。{% endif %}
+  </p>
   {% endif %}
   <div class="cn-results" role="table" aria-label="数学新闻">
     <div class="cn-columns" role="row">
@@ -64,7 +72,13 @@
     <div role="rowgroup" data-news-rows>
       {% for item in listing['items'] %}
       <div class="cn-row" role="row">
-        <div role="cell"><a class="cn-title" href="/news/{{ item.slug | urlencode }}{{ detailQuery }}">{{ item.title }}</a>{% if item.automatic %}<p class="focus-authors">{{ item.summary }}</p>{% endif %}
+        <div role="cell">
+          {% if item.rank %}<div class="cn-rank">
+            {% if period == 'hot' %}<span class="cn-number" aria-label="第 {{ item.rank }} 名">{{ '%02d' | format(item.rank) }}</span>{% endif %}
+            {% if item.subject %}<span>{{ item.subject }}</span>{% endif %}
+            {% if item.reason %}<span class="cn-match">{{ item.reason }}</span>{% endif %}
+          </div>{% endif %}
+          <a class="cn-title" href="/news/{{ item.slug | urlencode }}{{ detailQuery }}">{{ item.title }}</a>{% if item.automatic %}<p class="focus-authors">{{ item.summary }}</p>{% endif %}
           {% if item.commentCount is defined %}
           {% include "_news_actions.html" %}
           {% if item.lastReply %}<div class="cn-activity">

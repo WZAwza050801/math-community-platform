@@ -251,3 +251,40 @@ def test_news_toolbar_uses_first_floor_and_private_bookmarks(reader):
     assert 'data-news-topic' not in client.get(archive).text
     assert client.post(like, json={'desired': True}, headers=headers).status_code == 404
     assert client.put(save, json={}, headers=headers).status_code == 404
+
+
+def test_news_discovery_rank_personal_and_visibility(reader):
+    from site_app.news_threads import initialize
+
+    client, out = reader
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        initialize(db)
+        db.execute("""UPDATE users SET research_areas='["math.AG"]' WHERE forum_user_id='member'""")
+        topic = db.execute("SELECT topic_id FROM news_threads WHERE news_id='arxiv-2612.10007'").fetchone()[0]
+    hot = '/news?period=hot'
+    personal = '/news?period=personal'
+    assert '暂按发布时间排列' in client.get(hot).text
+    page = client.get(personal).text
+    assert '匹配你的研究方向' in page and page.index('有界线性算子') < page.index('素数分布')
+    more = unescape(re.search(r'data-news-more href="([^"]+)"', page)[1])
+    assert 'period=personal' in more and client.get(more).text.count('class="cn-title"') == 2
+    client.cookies.set('session', 'peer')
+    assert client.get(more).status_code == 409
+    assert '匹配你的研究方向' not in client.get(personal).text
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        db.execute("INSERT INTO likes(user_id,topic_id,post_number) VALUES('peer',?,1)", (topic,))
+    assert '与你互动过的新闻相关' in client.get(personal).text
+    page = client.get(hot).text
+    assert page.index('傅里叶变换') < page.index('素数分布')
+    assert '第 1 名' in page
+    assert '傅里叶变换' not in client.get(hot + '&field=math.AG').text
+    article = client.get('/news/arxiv-2612.10007?period=hot').text
+    assert 'href="/news?period=hot"' in article
+    related = article.split('aria-label="相关推荐"')[1].split('</aside>')[0]
+    assert '数论' in related and '傅里叶变换' not in related
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        db.execute("UPDATE news SET state='withdrawn' WHERE id='arxiv-2612.10007'")
+        db.execute("UPDATE news SET source_url='javascript:bad' WHERE id='arxiv-2612.10001'")
+    for url in (hot, personal, '/news/arxiv-2612.10002'):
+        page = client.get(url).text
+        assert '傅里叶变换' not in page and '素数分布' not in page

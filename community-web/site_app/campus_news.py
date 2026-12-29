@@ -14,7 +14,7 @@ from site_app.trial_editions import current
 
 FIELDS = {**{key: value['label'] for key, value in RESEARCH_FIELDS.items()},
           **{f'math.{key}': label for key, label in SUBJECTS.items()}}
-TABS = {'latest': '最新', 'week': '本周', 'all': '全部'}
+TABS = {'latest': '最新', 'hot': '热门排行', 'personal': '为你推荐', 'week': '本周', 'all': '全部'}
 
 
 def select_field(conn, rows, field, include_problems):

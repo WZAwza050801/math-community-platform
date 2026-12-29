@@ -38,4 +38,12 @@
     {% if discussionUrl %}<a class="cn-button" href="{{ discussionUrl }}">相关讨论</a>{% endif %}
     <a class="cn-back" href="{{ backUrl }}">返回新闻</a>
   </nav>
+  {% if newsArticle and newsArticle.related %}
+  <aside class="cn-related" aria-label="相关推荐">
+    <div><h2>相关推荐</h2><a href="/news?period=personal">为你推荐 ↗</a></div>
+    {% for rec in newsArticle.related %}
+    <a href="/news/{{ rec.slug | urlencode }}"><span>{{ rec.reason }}</span><bdi>{{ rec.title }}</bdi></a>
+    {% endfor %}
+  </aside>
+  {% endif %}
 </article>

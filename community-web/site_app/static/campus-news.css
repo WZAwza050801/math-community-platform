@@ -125,3 +125,18 @@
   .cn .cn-tools { gap:2px 12px; }
   .cn .cn-tools :is(button,summary,.cn-count) { min-height:40px; }
 }
+
+.cn .cn-explain { color:var(--muted); font-size:13px; margin:0 0 14px; line-height:1.7; }
+.cn .cn-rank { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; font-size:12px; margin-bottom:5px; }
+.cn .cn-number { font:600 16px/1.3 Georgia,serif; font-variant-numeric:tabular-nums; }
+.cn .cn-row:nth-child(-n+3) .cn-number, .cn .cn-match { color:var(--accent); }
+.cn .cn-related { border-top:1px solid var(--line); margin-top:24px; padding-top:18px; }
+.cn .cn-related > div { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+.cn .cn-related h2 { font-size:16px; font-weight:600; color:var(--ink); }
+.cn .cn-related > div a { color:var(--accent); font-size:13px; }
+.cn .cn-related > a { display:grid; grid-template-columns:8em 1fr; gap:12px; padding:8px 0; font-size:14px; line-height:1.6; }
+.cn .cn-related span { color:var(--muted); font-size:12px; }
+@media (max-width:620px) {
+  .cn .cn-related > a { grid-template-columns:1fr; gap:2px; }
+  .cn .cn-tabs a { padding-inline:5px; min-height:34px; }
+}
