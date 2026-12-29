@@ -127,6 +127,8 @@ async def lifespan(app: FastAPI):
             conn.executescript(identity_schema)
             from site_app import audit_store
             audit_store.initialize(conn)
+            from site_app import news_threads
+            news_threads.initialize(conn)
             app.state.page_counter = PageCounter(settings.db_path)
             app.state.browse_slots = asyncio.Semaphore(6)
     if settings.demo_fixtures:
@@ -574,6 +576,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if getattr(request.app.state, 'trial_release_selection', None):
             from site_app.campus_news import article_context
 
+            with _conn(request) as conn:
+                thread = conn.execute("""SELECT m.topic_id FROM news_threads m JOIN news n ON n.id=m.news_id
+                    JOIN topics t ON t.id=m.topic_id JOIN communities c ON c.id=t.community_id
+                    JOIN posts p ON p.topic_id=t.id AND p.post_number=1
+                    WHERE n.slug=? AND t.state='published' AND t.visibility='public'
+                    AND c.visibility='public' AND p.state='published'""", (slug,)).fetchone()
+            if thread and _forum_ok(request):
+                return page_discussion(thread['topic_id'], request, window=1)
             return _page(request, 'campus_news_detail.html', article_context(item, request.query_params))
         return _page(request, "news_detail.html", {"item": item})
 
@@ -830,6 +840,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # W8-12 二级标签：没挂标签时 topicTags 为 None，模板整块不渲染。
             from site_app.taxonomy import topic_tags
             topic_tags_view = topic_tags(conn, topic_id)
+            article = None
+            if campus:
+                linked = conn.execute("""SELECT n.slug FROM news_threads m JOIN news n ON n.id=m.news_id
+                    JOIN posts p ON p.topic_id=m.topic_id AND p.post_number=1 AND p.state='published'
+                    WHERE m.topic_id=?""", (topic_id,)).fetchone()
+                if linked:
+                    from site_app.campus_news import article_context
+                    article = article_context(news_detail(conn, _origin(request), linked['slug'],
+                                                          include_research=include_research), request.query_params)
         for post in item["posts"]:
             post["html"] = render_blocks(post["blocks"])
             post['pageHref'] = floor_path(topic_id, post['postNumber'])
@@ -839,6 +858,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             post["reportIntent"] = "floor-report-" + secrets.token_hex(4)
             post['moderationIntent'] = 'floor-moderation-' + secrets.token_hex(8)
         response = _page(request, "discussion.html", {"item": item, "reportCsrfSupported": True,
+                                                        "newsArticle": article, "commentIntent": secrets.token_hex(16),
+                                                        "canComment": bool(user and user["email_verified"]),
                                                         "blockCsrfSupported": True, "correctionSupported": True,
                                                         'bookmarkAvailable': True, 'bookmarkState': bookmark_state, 'replyLocked': reply_locked,
                                                         'recommendations': recommendations, 'nextRecommendHref': next_recommend_href,

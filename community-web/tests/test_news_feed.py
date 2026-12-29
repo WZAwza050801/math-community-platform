@@ -21,10 +21,14 @@ def test_empty_source_day_uses_distinct_recent_papers_and_keeps_actual_source_da
 
     database = tmp_path / "news.sqlite"
     init_db(database)
+    from site_app.news_threads import initialize
+    with closing(connect(database)) as conn, conn:
+        initialize(conn)
     assert fill_editions(database, Feed(), first, second, 1) == {"added": 2, "daysBelowTarget": 0}
     assert fill_editions(database, Feed(), first, second, 1) == {"added": 0, "daysBelowTarget": 0}
 
     with closing(connect(database)) as conn, conn:
+        assert conn.execute("SELECT count(*) FROM news_threads").fetchone()[0] == 2
         rows = conn.execute(
             "SELECT id, source_published_on, edition_on FROM news ORDER BY edition_on"
         ).fetchall()

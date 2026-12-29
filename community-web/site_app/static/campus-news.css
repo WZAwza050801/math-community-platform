@@ -90,3 +90,8 @@
   .cn .cn-actions { gap: 8px; }
   .cn .cn-actions .cn-button { font-size: 13px; padding: 6px 9px; }
 }
+
+.cn-comment { display:grid; gap:12px; margin:24px 0; }
+.cn-comment label { font-weight:600; }
+.cn-comment textarea { box-sizing:border-box; width:100%; min-width:0; padding:14px; resize:vertical; border-radius:10px; border:1px solid var(--line, #8694a7); color:inherit; background:transparent; font:inherit; line-height:1.75; }
+.cn-comment button { justify-self:end; cursor:pointer; }

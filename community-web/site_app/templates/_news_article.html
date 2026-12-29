@@ -1,0 +1,40 @@
+<article {% if newsArticle %}id="post-1" data-discussion-projection {% endif %}class="cn cn-detail">
+  <nav class="cn-crumb" aria-label="面包屑"><a href="/">首页</a> / <a href="{{ backUrl }}">数学新闻</a> / {{ item.title | truncate(26, true, '…') }}</nav>
+  <header>
+    <div>
+      <h1>{{ item.title }}</h1>
+      <p>
+        {% if newsArticle %}<span>1 楼 · 新闻正文</span>{% endif %} <span class="cn-badge">{{ item.sourceName }}</span>
+        <a href="/account/share/news/{{ item.slug | urlencode }}">分享新闻 ↗</a>
+        {% if item.archiveDate %}<a href="/news?date={{ item.archiveDate }}" title="查看当天归档"><time datetime="{{ item.archiveDate }}">{{ item.archiveDate }}</time></a>{% endif %}
+        {% if item.byline %} · {{ item.byline }}{% endif %}
+        · 阅读约 {{ minutes }} 分钟
+      </p>
+      {% if item.automatic or item.sourcePublishedOn or item.updatedDate or item.publishedDate != item.archiveDate %}
+      <p class="cn-dates">
+        {% if item.automatic and '自动收录' not in item.byline %}<span>自动收录 · 预印本</span>{% endif %}
+        {% if item.sourcePublishedOn %}<span>原文 {{ item.sourcePublishedOn }}</span>{% endif %}
+        {% if item.publishedDate %}<span>本站发布 <time datetime="{{ item.publishedAt }}">{{ item.publishedDate }}</time></span>{% endif %}
+        {% if item.updatedDate %}<span>更新 <time datetime="{{ item.updatedAt }}">{{ item.updatedDate }}</time></span>{% endif %}
+      </p>
+      {% endif %}
+    </div>
+  </header>
+  <div class="cn-body">
+    {% if item.imageUrl %}<img src="{{ item.imageUrl }}" alt="" referrerpolicy="no-referrer">{% endif %}
+    {% if item.automatic %}
+    <p class="focus-notice">预印本题录由 arXiv 元数据生成，收录不代表同行评审。请核对原始来源和版本记录。</p>
+    {% for line in feedLines if line.strip() %}<p>{{ line }}</p>{% endfor %}
+    {% else %}
+    {{ articleHtml | safe }}
+    {% endif %}
+  </div>
+  <nav class="cn-actions" aria-label="来源及关联内容">
+    <a class="cn-button" href="{{ item.sourceUrl }}" rel="noopener noreferrer">查看原始来源</a>
+    {% for uid in item.problemUids %}
+    <a class="cn-button" href="/problems/{{ uid | urlencode }}" title="{{ uid }}">相关问题{% if not (loop.first and loop.last) %} {{ uid }}{% endif %}</a>
+    {% endfor %}
+    {% if discussionUrl %}<a class="cn-button" href="{{ discussionUrl }}">相关讨论</a>{% endif %}
+    <a class="cn-back" href="{{ backUrl }}">返回新闻</a>
+  </nav>
+</article>

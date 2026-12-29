@@ -128,3 +128,43 @@ def test_order_date_and_linked_field_use_released_articles(reader):
     with closing(connect(out / 'index.sqlite')) as db, db:
         db.execute("UPDATE problems SET statement='unmatched' WHERE problem_uid='a'")
     assert '没有符合条件' in client.get('/news?field=harmonic-analysis').text
+
+
+def test_article_thread_lifecycle(reader):
+    from site_app.news_threads import initialize
+    from site_app.writes import _publish_news
+
+    client, out = reader
+    path = '/news/synthetic-news'
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        initialize(db)
+        initialize(db)
+        assert db.execute('SELECT count(*) FROM news_threads').fetchone()[0] == 8
+        topic = db.execute("SELECT topic_id FROM news_threads WHERE news_id='synthetic-news'").fetchone()[0]
+        assert db.execute("SELECT topic_id FROM news WHERE id='synthetic-news'").fetchone()[0] == 601
+    page = client.get(path)
+    assert page.text.count('id="post-1"') == 1 and '1 楼 · 新闻正文' in page.text
+    assert '相关讨论' in page.text and '发布评论' in page.text
+    reply = f'/discussions/{topic}/reply'
+    response = client.post(reply, data={'writeCsrf': 'member', 'intentId': 'news-comment-12345',
+                                       'sourceMarkdown': '如何理解误差估计？'})
+    assert response.status_code == 200 and 'id="post-2"' in response.text, response.text[-600:]
+    client.cookies.set('session', 'peer')
+    response = client.post(reply, data={'writeCsrf': 'peer', 'intentId': 'news-comment-23456',
+                                        'postNumber': '2', 'excerpt': '如何理解误差估计？',
+                                        'sourceMarkdown': '请参见第二节的证明。'})
+    assert 'id="post-3"' in response.text
+    assert '请参见第二节的证明。' in client.get(path).text
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        db.execute("UPDATE topics SET reply_locked_at='2026-12-28' WHERE id=?", (topic,))
+    assert '发布评论' not in client.get(path).text
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        _publish_news(db, 'synthetic-news', {'expectedVersion': 1}, withdraw=True)
+    assert client.get(path).status_code == 404
+    assert client.get(f'/discussions/{topic}').status_code == 404
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        db.execute("UPDATE news SET body='修订稿正文' WHERE id='synthetic-news'")
+        _publish_news(db, 'synthetic-news', {'expectedVersion': 2}, withdraw=False)
+        assert db.execute('SELECT source_markdown FROM posts WHERE topic_id=? AND post_number=1',
+                          (topic,)).fetchone()[0] == '修订稿正文'
+    assert 'id="post-3"' in client.get(path).text and '发布评论' not in client.get(path).text

@@ -216,6 +216,8 @@ def fill_editions(path: Path, source: Arxiv, first: date, last: date, target: in
             short += counts[key] < target
             print(f"{key}: {counts[key]} public (+{len(selection)})", flush=True)
         if added:
+            from site_app.news_threads import sync
+            sync(conn)
             reindex(conn)
     return {"added": added, "daysBelowTarget": short}
 

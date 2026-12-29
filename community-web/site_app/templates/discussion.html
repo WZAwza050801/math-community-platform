@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% from "topic_kind.html" import topic_kind %}
 {% from "research_contribution_kind.html" import research_kind %}
-{% block title %}{{ item.topic.title }} · 数学社区{% endblock %}
+{% block title %}{{ item.topic.title }} · {{ '数学新闻 · Mathesis' if newsArticle else '数学社区' }}{% endblock %}
 {% block body_class %}{{ "ct-page" if campusUI else "discussion-page" }}{% endblock %}
 {% block head %}
+{% if newsArticle %}<link rel="stylesheet" href="/static/campus-news.css?v=2">{% endif %}
 {% if campusUI %}{% include "_campus_discussion_assets.html" %}{% endif %}
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
 <link rel="stylesheet" href="/static/discussion-window.css?v=l184-bo">
@@ -22,6 +23,13 @@
 {% endblock %}
 {% block body %}
 <div class="{{ 'ct ct-detail' if campusUI else 'wrap reading discussion-shell' }}" {% if guardSignature %}data-discussion-guard="{{ guardSignature }}" data-discussion-viewer="{{ guardViewer }}"{% endif %} data-recent-topic="{{ item.topic.id }}" data-recent-owner="{{ viewer.handle if viewer else '' }}" data-recent-floor="{% if item.targetState == 'visible' and item.targetPostNumber %}{{ item.targetPostNumber }}{% elif item.posts %}{{ item.posts[0].postNumber }}{% endif %}">
+  {% if newsArticle %}
+  {% if item.targetPostNumber == 1 %}<a id="target-floor" tabindex="-1"></a>{% endif %}
+  {% with item=newsArticle.item, backUrl=newsArticle.backUrl, minutes=newsArticle.minutes,
+          articleHtml=newsArticle.articleHtml, feedLines=newsArticle.feedLines, discussionUrl=newsArticle.discussionUrl %}
+    {% include "_news_article.html" %}
+  {% endwith %}
+  {% else %}
   <nav class="crumb discussion-crumb" aria-label="面包屑">
     <a href="/">首页</a>
     <span aria-hidden="true">/</span>
@@ -29,11 +37,12 @@
     <span aria-hidden="true">/</span>
     <span aria-current="page">{{ item.topic.title }}</span>
   </nav>
+  {% endif %}
   <div class="discussion-layout">
     <header class="thread-head"{% if item.topic.highlight %} data-highlight="{{ item.topic.highlight }}"{% endif %}>
       <div class="thread-heading">
         {% if not campusUI %}<p class="thread-kicker">讨论 {{ item.topic.id }}</p>{% endif %}
-        <h1>{{ item.topic.title }}</h1>
+        {% if newsArticle %}<h2 id="comments">评论 · {{ floorCount - 1 }}</h2>{% else %}<h1>{{ item.topic.title }}</h1>{% endif %}
         {% if campusUI %}
         <div class="ct-meta">
           {% if campusUI and viewer %}<a class="ct-tag" href="/account/share/discussion/{{ item.topic.id }}">分享讨论</a>{% endif %}
@@ -145,7 +154,7 @@
       </div>{% endif %}
 
       <div class="thread" role="region" aria-label="讨论楼层">
-      {% for post in item.posts %}
+      {% for post in item.posts if not newsArticle or post.postNumber != 1 %}
       {% if item.targetState == 'visible' and item.targetPostNumber == post.postNumber %}<a class="floor-target" id="target-floor" tabindex="-1"></a>{% endif %}
       <section class="floor" id="post-{{ post.postNumber }}">
         <div class="floor-body">
@@ -303,8 +312,19 @@
       {% endfor %}
       </div>
       {% if campusUI %}
+      {% if newsArticle and not replyLocked %}
+      {% if canComment %}
+      <form class="cn-comment" method="post" action="/discussions/{{ item.topic.id }}/reply" data-discussion-projection>
+        <input type="hidden" name="writeCsrf" value="{{ bookmarkState.csrf }}">
+        <input type="hidden" name="intentId" value="{{ commentIntent }}">
+        <label for="news-comment">发表评论</label>
+        <textarea rows="4" id="news-comment" name="sourceMarkdown" placeholder="写下你的看法或问题，支持 Markdown 和数学公式" required></textarea>
+        <button class="ct-primary" type="submit">发布评论</button>
+      </form>
+      {% else %}<p class="state">登录并验证邮箱后可发表评论。</p>{% endif %}
+      {% endif %}
       <div class="ct-bottom">
-        {% if not replyLocked %}<a class="ct-primary" href="/discussions/{{ item.topic.id }}/reply">回复这个主题</a>{% endif %}
+        {% if not replyLocked %}<a class="ct-primary" href="/discussions/{{ item.topic.id }}/reply">{{ '打开完整回复编辑器' if newsArticle else '回复这个主题' }}</a>{% endif %}
         <span>共 {{ floorCount }} 楼</span>
         {% if item.previousHref or item.nextHref %}
         <nav class="discussion-pager" aria-label="楼层分页">
