@@ -16,6 +16,10 @@
 .wl .wl-controls,.wl .wl-summary { background:var(--er-wash); padding:14px; border-radius:8px; margin:15px 0 8px; align-items:flex-end; }
 .wl .wl-controls label { display:grid; gap:5px; font-size:13px; flex:1 1 180px; min-width:0; }
 .wl .wl-controls select,.wl .wl-controls input { width:100%; min-width:0; box-sizing:border-box; height:44px; }
+.er .wl form.wl-actions, .er .wl form.wl-commit { display:block; }
+.er .wl .wl-controls label:has(select[name=target]) { flex-basis:266px; }
+.er .wl .wl-controls label:has(input[name=reason]) { flex-basis:238px; }
+.er .wl .wl-actions > button { display:block; margin-left:auto; }
 .wl [data-field][hidden],.wl .wl-picks[hidden] { display:none; }
 .wl .wl-picks { margin:16px 0 12px; font-size:14px; }
 .wl .wl-picks label { display:flex; gap:10px; align-items:center; min-height:36px; cursor:pointer; }
