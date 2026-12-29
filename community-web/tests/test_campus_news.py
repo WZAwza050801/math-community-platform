@@ -235,6 +235,10 @@ def test_news_toolbar_uses_first_floor_and_private_bookmarks(reader):
         assert 'data-news-copy href="/news/synthetic-news"' in html
     assert '关于零点分布' in client.get('/account/bookmarks').text
     assert client.get('/account/share/news/synthetic-news').status_code == 200
+    from site_app.campus_inbox import shared_link
+    assert client.get('/account/share/news/arxiv-2612.10001').status_code == 200
+    assert shared_link('分享了数学新闻\n/news/arxiv-2612.10001\n标题') == '/news/arxiv-2612.10001'
+    assert shared_link('分享了数学新闻\n/news/..\n标题') is None
     client.cookies.set('session', 'peer')
     html = client.get(archive).text
     assert '点赞</span><b>1</b>' in html and '已收藏</span>' not in html

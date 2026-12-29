@@ -42,6 +42,7 @@ def shared_link(body):
     path = rest.partition('\n')[0]
     if first.startswith('分享了') and re.fullmatch(
             r'/(?:problems/[A-Za-z0-9_-]{1,80}|papers/[A-Za-z0-9_-]{1,200}|discussions/[1-9][0-9]{0,17}'
+            r'|news/(?:[A-Za-z0-9_-]{1,200}|arxiv-[0-9]{4}\.[0-9]{4,5})'
             r'|s/[a-f0-9]{32}|account/spaces/[a-f0-9]{24}(?:/board|/document/read)?)', path):
         return path
 

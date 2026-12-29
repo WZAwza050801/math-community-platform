@@ -73,7 +73,8 @@ def excerpt(markdown):
 
 def source(conn, request, user, kind, ref):
     actor = user['forum_user_id']
-    if kind not in LABELS or not re.fullmatch(r'[A-Za-z0-9_-]{1,200}', ref):
+    arxiv_news = kind == 'news' and re.fullmatch(r'arxiv-[0-9]{4}\.[0-9]{4,5}', ref)
+    if kind not in LABELS or not (arxiv_news or re.fullmatch(r'[A-Za-z0-9_-]{1,200}', ref)):
         unavailable()
     archive = getattr(request.app.state, 'trial_research_archive', None)
     item = dict(kind=kind, ref=ref, label=LABELS[kind], private=kind in ('room','board','document'))
