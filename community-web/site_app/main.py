@@ -901,6 +901,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if item["aliasUsed"]:
             suffix = f"?{urlencode(origin_floor)}" if origin_floor else ""
             return RedirectResponse(f"/problems/{item['problemUid']}{suffix}", status_code=302)
+        if catalog_info:
+            from site_app.research_metadata_l188 import readable_title
+            for source in item["sources"]:
+                source["title"] = readable_title(source["title"])
         for source in item["sources"]:
             source["pageHref"] = _source_page_href(source["safeHref"], item["problemUid"], origin_floor)
         for event in item["events"]:

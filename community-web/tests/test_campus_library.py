@@ -6,6 +6,28 @@ from test_trial_catalog_reading import reading
 from test_expert_review import BASE, desk, visit, post, ready
 
 
+def test_campus_reading_assets(desk):
+    client,_ = desk
+    home = visit(client,'reader','/')
+    assert 'id="home-hero-title"' in home and 'campus-reading.css' in home
+    for url in ('/problems/a','/audit-problems/added-id'):
+        page = visit(client,'reader',url)
+        assert 'campus-reading.css' in page and 'campus-reading.js' in page
+        assert 'class="math-scroll-note" hidden' in page
+        assert 'data-problem-statement-source' in page and 'problem-math.js' in page
+    assert 'campus-reading.js' not in visit(client,'reader','/problems')
+
+
+def test_paper_math_display_keeps_original_title(desk):
+    client,folder=desk
+    title = 'Metric $&amp;#92;mathbb{R}$'
+    with closing(connect(folder/'index.sqlite')) as db,db:
+        db.execute("INSERT INTO sources VALUES('math-title','a',?,'p.1','')",(title,))
+    assert r'Metric $\mathbb{R}$' in visit(client,'reader','/problems/a')
+    with closing(connect(folder/'index.sqlite')) as db:
+        assert db.execute("SELECT title FROM sources WHERE id='math-title'").fetchone()[0]==title
+
+
 def test_join_search_and_filters(desk):
     client, _ = desk
     content = visit(client,'reader','/problems')

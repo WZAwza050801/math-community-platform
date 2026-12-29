@@ -1,0 +1,134 @@
+/* Keep the orbit visible behind the headline and quiet behind the copy. */
+.cover #orbit {
+  mask-image: linear-gradient(100deg, transparent 12%, #0003 42%, #000 71%);
+  transform: translateX(8%);
+}
+.cover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, #00315d52, transparent 22%),
+    radial-gradient(ellipse at 23% 41%, #00336694 0%, #003c714d 35%, transparent 63%);
+}
+.cover .intro h1 { line-height: 1.04; letter-spacing: -.015em; }
+.cover .kicker { letter-spacing: .06em; }
+.cover .kicker em { letter-spacing: normal; font-size: 1.18em; }
+.cover .lead { max-width: 31em; text-wrap: balance; line-break: strict; }
+.cover .actions a { min-height: 48px; }
+.cover .foot { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+
+/* Reading hierarchy shared by the member pages. */
+.campus-account #content { line-break: strict; }
+.campus-account #content :is(h1,h2,h3) { text-wrap: balance; }
+.campus-account #content :is(a,summary) { text-underline-offset: .2em; text-decoration-thickness: 1px; }
+.campus-account #content :is(time,.op-count,.op-date,.op-meta,.aud-status) { font-variant-numeric: tabular-nums; }
+.campus-account #content :is(.floor-prose,.cn-body,.er-prose,.problem-prose) { overflow-wrap: anywhere; }
+.campus-account #content :is(.home-hero h1,.lib-daily h3,.op-hero h1) {
+  font-family: var(--reading-face);
+  font-weight: 600;
+  letter-spacing: .012em;
+  text-wrap: balance;
+}
+.campus-account .home-hero__lead { text-wrap: balance; line-height: 1.8; }
+.campus-account .lib-start .lib-daily { padding: 18px 20px; border-radius: 0 8px 8px 0; }
+.campus-account .lib-daily h3 { font-size: clamp(1.2rem,2vw,1.5rem); line-height: 1.55; }
+.campus-account .lib-daily h3 a { color: var(--ink); text-decoration: none; }
+.campus-account .lib-daily h3 a:hover { color: var(--accent); text-decoration: underline; }
+.campus-account .op .op-results .op-row > a { font-size: 1rem; line-height: 1.65; }
+.campus-account .op .op-match { font-size: .85rem; line-height: 1.65; }
+.campus-account .op .op-results .op-row > a:hover { text-decoration: underline; }
+.campus-account .op .op-hero h1 { margin-block: .35em; }
+.campus-account .op .op-hero .lib-note { line-height: 1.85; border-radius: 0 6px 6px 0; }
+.campus-account .op .op-hero .op-meta { row-gap: 8px; }
+.campus-account .op .problem-main { padding: clamp(20px,2.6vw,40px); }
+.campus-account .op .problem-prose { max-width: 42em; margin-inline: auto; font-size: 1.0625rem; }
+.campus-account .op .problem-prose.lib-large { font-size: 1.25rem; }
+.campus-account .op .problem-prose .problem-paragraph { font-size: inherit; text-wrap: pretty; }
+.campus-account .op .problem-prose-heading {
+  font-size: 1.09em;
+  line-height: 1.55;
+  margin-block: 1.65em .55em;
+  padding-inline-start: .7em;
+  border-inline-start: 3px solid var(--cyan-deep);
+}
+.campus-account .op .problem-prose-heading:first-child { margin-top: .6em; }
+.campus-account .op .problem-prose .problem-math-inline .katex { white-space: nowrap; }
+.campus-account .op .problem-prose .problem-paragraph + .problem-paragraph { margin-top: .95em; }
+.campus-account #content .op :is(.problem-prose-heading,#problem-statement) { scroll-margin-top: 132px; }
+.campus-account .op .lib-tools { box-shadow: 0 3px 10px #11142008; }
+.campus-account .op .lib-tools select { text-overflow: ellipsis; }
+.campus-account .op .lib-tools a { display: inline-flex; align-items: center; min-height: 36px; }
+
+/* Give wide expressions a single scroll container. Never scale mathematical glyphs. */
+.campus-account #content .op .problem-prose .problem-math-display .katex-display {
+  width: max-content;
+  min-width: 100%;
+  max-width: none;
+  overflow: visible;
+  margin: 0;
+}
+.campus-account #content .problem-math-display {
+  display: block;
+  max-width: 100%;
+  margin-block: .85em;
+  padding-block: .5em;
+  overflow-x: auto;
+}
+.campus-account #content .problem-prose :is(.problem-math-display,.problem-math-inline.is-wide) {
+  overscroll-behavior-inline: contain;
+  scrollbar-color: var(--muted) var(--soft);
+  scroll-margin-block: 11rem 2rem;
+}
+.campus-account #content .problem-prose .problem-math-inline.is-wide {
+  display: block;
+  width: 100%;
+  margin-block: .4em;
+  padding-block: .35em;
+}
+.campus-account .problem-prose [data-formula-scroll] { background: var(--soft); border-radius: 5px; }
+.campus-account .problem-prose [data-formula-scroll]:focus-visible { outline-offset: 2px; }
+.campus-account .math-scroll-note { color: var(--muted); font-size: .85rem; margin-block: 8px; }
+.campus-account .op .problem-math-fallback { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 680px) {
+  .cover #orbit { transform: translate(12%,-12%); mask-image: linear-gradient(165deg,#000 20%,#0003 43%,transparent 60%); }
+  .cover .intro h1 { font-size: 12vw; margin-block: .42em .5em; }
+  .cover .kicker em { display: block; margin-left: 0; }
+  .cover .lead { line-height: 1.78; }
+  .cover .limits { flex-flow: row wrap; gap: 6px 20px; }
+  .cover .limits span:last-child { flex-basis: 100%; }
+  .cover #motion, .cover header a { min-height: 40px; display: inline-flex; align-items: center; }
+  .cover #motion[hidden] { display: none; }
+  .campus-account .home-hero { min-height: 0; }
+  .campus-account .home-hero__content { padding: 32px 20px; }
+  .campus-account .home-hero__lead span { display: block; }
+  .campus-account .lib-start .lib-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .campus-account .lib-start .lib-tabs a { display: grid; place-items: center; min-height: 42px; padding: 4px; text-align: center; }
+  .campus-account .op.op-index .lib-tabs { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .campus-account .op.op-index .lib-tabs a { grid-column: span 2; }
+  .campus-account .op.op-index .lib-tabs a:nth-last-child(-n+2) { grid-column: span 3; }
+  .campus-account .op .lib-tabs a { padding: 8px 4px; text-align: center; min-height: 40px; }
+  .campus-account .op.op-index .op-tabs a { padding-inline: 11px; min-height: 40px; font-size: .875rem; }
+  .campus-account .op .problem-main { padding: 20px 16px; }
+  .campus-account .op .problem-prose { font-size: 1rem; }
+  .campus-account .op .op-hero h1 { font-size: clamp(1.35rem,5.7vw,1.65rem); }
+  .campus-account .op .op-hero a.op-discuss { padding: 9px 14px; }
+  .campus-account .op .op-meta a { display: inline-flex; align-items: center; min-height: 36px; }
+  .campus-account .campus-body .op .lib-tools { display: grid; grid-template-columns: minmax(0,1fr) auto auto; padding: 7px; }
+  .campus-account .op .lib-tools select { width: 100%; }
+  .campus-account .op .lib-tools select[hidden] + button { justify-self: start; }
+  .campus-account .op .lib-tools button { font-size: .9rem; }
+  .campus-account .campus-body .op .lib-tools a { min-height: 40px; white-space: nowrap; }
+  .campus-account .campus-body .lib-search input { font-size: 16px; }
+  .campus-account .campus-body .lib-search :is(input,button) { min-height: 44px; }
+}
+@media (max-width: 370px) {
+  .campus-account .lib-start .lib-tabs { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .campus-account .lib-start .lib-search { display: grid; grid-template-columns: minmax(0,1fr); }
+  .campus-account .lib-start .lib-search input { width: 100%; }
+  .campus-account #content .op :is(.problem-prose-heading,#problem-statement) { scroll-margin-top: 174px; }
+  .campus-account .campus-body .op .lib-tools { grid-template-columns: 1fr auto; }
+  .campus-account .op .lib-tools select { grid-column: 1/-1; }
+}
