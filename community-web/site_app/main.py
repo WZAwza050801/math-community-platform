@@ -559,7 +559,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                         latest=period == 'latest' and not date, selected_date=date, kind=kind,
                                         field=field, include_problems=include)
                 attach_activity(conn, listing['items'], user)
+                from site_app.news_subscriptions import preferences
+                subscriptions = preferences(conn, user) if user else None
             return _page(request, 'campus_news_list.html', {
+                'subscriptions': subscriptions,
                 'listing': listing, 'period': period, 'selected_date': date, 'kind': kind,
                 'today': datetime.now(NEWS_TIMEZONE).date().isoformat(),
                 **archive_links(period, date, kind, field, cursor, listing['nextCursor']),
@@ -862,6 +865,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     attach_activity(conn, [article['item']], user)
                     from site_app.news_discovery import related
                     article['related'] = related(conn, article['item'], include_research)
+                    if user:
+                        from site_app.news_subscriptions import FIELDS, fields_for, preferences
+                        fields = fields_for(conn, {**article['item'],
+                                                  'problem_uids': json.dumps(article['item']['problemUids'])})
+                        article['fields'] = {code: FIELDS[code] for code in fields}
+                        article['subscriptions'] = preferences(conn, user)
                     article['watching'] = bool(user and conn.execute(
                         'SELECT 1 FROM news_watches WHERE news_id=? AND user_id=?',
                         (article['item']['id'], user['forum_user_id'])).fetchone())

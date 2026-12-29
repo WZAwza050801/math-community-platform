@@ -140,3 +140,23 @@
   .cn .cn-related > a { grid-template-columns:1fr; gap:2px; }
   .cn .cn-tabs a { padding-inline:5px; min-height:34px; }
 }
+
+.cn .cn-sub, .cn .cn-follow { font-size:13px; margin:0 0 18px; scroll-margin-top:88px; }
+.cn .cn-sub { padding:12px 14px; border-radius:9px; border:1px solid var(--line); }
+.cn-sub summary { font-weight:600; cursor:pointer; padding-block:4px; }
+.cn-sub summary span, .cn .cn-sub p { font-weight:400; color:var(--muted); margin:6px 0; }
+.cn-sub summary span { margin-left:10px; }
+.cn-choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(154px,100%),1fr)); gap:4px 10px; margin:12px 0; }
+.cn-choices label { display:flex; align-items:center; gap:6px; cursor:pointer; min-height:36px; }
+.cn-choices input { width:16px; height:16px; accent-color:var(--accent); }
+.cn-sub nav, .cn-follow { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+.cn-sub nav { margin-top:6px; }
+.cn .cn-sub nav a, .cn .cn-follow a { color:var(--accent); }
+.cn-sub nav a:last-child { margin-left:auto; }
+.cn .cn-follow button { background:transparent; border:1px solid var(--line); color:var(--accent); font:inherit; padding:6px 12px; border-radius:18px; cursor:pointer; }
+.cn .cn-follow button[aria-pressed=true], .cn .cn-follow button:hover { background:var(--tint); }
+@media (max-width:540px) {
+  .cn-choices { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .cn-choices input { flex-shrink:0; }
+  .cn-choices label { min-height:42px; }
+}

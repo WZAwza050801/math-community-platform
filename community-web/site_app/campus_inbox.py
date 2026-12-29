@@ -49,6 +49,12 @@ def shared_link(body):
 
 def problem_notice(conn, request, row):
     event, _, rest = (row['event_key'] or '').partition(':')
+    if event == 'news-field' and row['kind'] == 'news':
+        article = conn.execute("""SELECT n.slug,n.title FROM news n JOIN news_threads m ON m.news_id=n.id
+            WHERE m.topic_id=? AND n.state='published'""", (row['topic_id'],)).fetchone()
+        if article:
+            return dict(pageHref='/news/'+quote(article['slug'], safe=''), pageLabel=article['title'])
+        return {}
     if event == 'expert-due':
         from site_app.expert_actions import eligible
         user = conn.execute('SELECT * FROM users WHERE forum_user_id=?',(row['user_id'],)).fetchone()
@@ -99,7 +105,9 @@ def problem_notice(conn, request, row):
 def notification_details(conn, request, row):
     kind = row['kind']
     data = dict(when=local_time(row['created_at'], True), sender='站务小组')
-    if kind in ('mention', 'reply'):
+    if kind == 'news':
+        data.update(sender='数学新闻', **problem_notice(conn, request, row))
+    elif kind in ('mention', 'reply'):
         # inbox_page already checked publication, visibility and blocking in this transaction.
         post = conn.execute("""SELECT t.title, CASE WHEN p.anonymous THEN '匿名用户'
                                WHEN u.closed THEN '已注销用户' ELSE u.nickname END AS sender

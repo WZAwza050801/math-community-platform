@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 LEGACY_QUOTE_BODY = '有人引用了你的楼层并提出质疑。'
 VISIBLE_NOTIFICATION_SQL = """(n.kind <> 'mention_stale' AND (
-    NOT (n.kind IN ('reply','mention') OR (n.kind='legacy' AND n.body=?))
+    NOT (n.kind IN ('reply','mention','news') OR (n.kind='legacy' AND n.body=?))
     OR EXISTS (
         SELECT 1 FROM posts p JOIN topics t ON t.id=p.topic_id
         JOIN communities c ON c.id=t.community_id

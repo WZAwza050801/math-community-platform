@@ -20,6 +20,21 @@
       {% endif %}
     </div>
   </header>
+  {% if newsArticle and newsArticle.fields %}
+  <div class="cn-follow" id="article-fields">
+    {% for code,label in newsArticle.fields.items() %}
+    {% set following = code in newsArticle.subscriptions.selected %}
+    <form method="post" action="/account/news/subscriptions">
+      <input type="hidden" name="csrf" value="{{ newsArticle.subscriptions.csrf }}">
+      <input type="hidden" name="field" value="{{ code }}">
+      <input type="hidden" name="slug" value="{{ item.slug }}">
+      <input type="hidden" name="mode" value="{{ 'unfollow' if following else 'follow' }}">
+      <button type="submit" aria-pressed="{{ 'true' if following else 'false' }}" title="{{ '取消订阅' if following else '订阅新文章提醒' }}">{{ '已关注' if following else '＋ 关注' }} {{ label }}</button>
+    </form>
+    {% endfor %}
+    <a href="/news?manage=1#subscriptions">管理订阅</a>
+  </div>
+  {% endif %}
   <div class="cn-body">
     {% if item.imageUrl %}<img src="{{ item.imageUrl }}" alt="" referrerpolicy="no-referrer">{% endif %}
     {% if item.automatic %}

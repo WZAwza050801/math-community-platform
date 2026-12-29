@@ -4,7 +4,7 @@ import re
 from site_app.errors import ApiError
 from site_app.publication_notifications import LEGACY_QUOTE_BODY, VISIBLE_NOTIFICATION_SQL
 
-KINDS = {'all', 'reply', 'mention', 'review', 'system', 'problem'}
+KINDS = {'all', 'reply', 'mention', 'review', 'system', 'problem', 'news'}
 
 
 def inbox_page(conn, user_id: str, kind: str, unread: bool, after: str, limit: int = 30):
@@ -19,7 +19,7 @@ def inbox_page(conn, user_id: str, kind: str, unread: bool, after: str, limit: i
     where = 'n.user_id=? AND ' + VISIBLE_NOTIFICATION_SQL
     params = [user_id, LEGACY_QUOTE_BODY]
     if kind == 'system':
-        where += " AND n.kind NOT IN ('reply','mention','review')"
+        where += " AND n.kind NOT IN ('reply','mention','review','news')"
     elif kind == 'mention':
         where += " AND (n.kind='mention' OR n.event_key GLOB 'space-mention:*')"
     elif kind == 'problem':

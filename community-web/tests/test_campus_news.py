@@ -288,3 +288,49 @@ def test_news_discovery_rank_personal_and_visibility(reader):
     for url in (hot, personal, '/news/arxiv-2612.10002'):
         page = client.get(url).text
         assert '傅里叶变换' not in page and '素数分布' not in page
+
+
+def test_news_subscription_publish_read_withdraw_and_unfollow(reader):
+    from site_app.news_threads import initialize
+    from site_app.writes import _publish_news, _save_news
+
+    client, out = reader
+    url = '/account/news/subscriptions'
+    inbox = '/account/notifications?kind=news'
+    prefs = {'mode': 'replace', 'csrf': 'member', 'previous': '', 'field:math.NT': '1', 'field:math.AG': '1'}
+    assert client.post(url, data={**prefs, 'csrf': 'wrong'}).status_code == 403
+    assert client.post(url, data={**prefs, 'field:invalid': '1'}).status_code == 422
+    assert '已关注 2 个' in client.post(url, data=prefs).text
+    assert client.post(url, data=prefs).status_code == 409
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        initialize(db)
+        assert not db.execute("SELECT 1 FROM notifications WHERE kind='news'").fetchone()
+        staff = db.execute("SELECT * FROM users WHERE forum_user_id='staff'").fetchone()
+        article = dict(title='数论与代数几何专题', summary='学术报告', body='讨论相关结果',
+                       sourceName='编辑', sourceUrl='https://example.invalid/nt')
+        nid = _save_news(db, staff, article, None)['newsId']
+        assert not db.execute("SELECT 1 FROM notifications WHERE kind='news'").fetchone()
+        _publish_news(db, nid, {'expectedVersion': 1}, withdraw=False)
+        initialize(db)
+        _publish_news(db, nid, {'expectedVersion': 2}, withdraw=False)
+        alert, = db.execute("SELECT * FROM notifications WHERE kind='news'").fetchall()
+        assert alert['user_id'] == 'member'
+    assert article['title'] in client.get(inbox).text
+    resp = client.post('/account/notifications/' + alert['id'] + '/read',
+                       data={'csrf': 'member'}, follow_redirects=False)
+    assert resp.headers['location'] == '/news/' + nid
+    assert article['title'] not in client.get(inbox + '&unread=1').text
+    assert '已关注 数论' in client.get('/news/' + nid).text
+    client.cookies.set('session', 'peer')
+    assert article['title'] not in client.get(inbox).text and '已关注 0 个' in client.get('/news').text
+    client.cookies.set('session', 'member')
+    assert '订阅已保存' in client.post(url, data={'mode':'replace','previous':'math.AG,math.NT','csrf':'member'}).text
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        _publish_news(db, nid, {'expectedVersion': 3}, withdraw=True)
+        other = _save_news(db, staff, article, None)['newsId']
+        _publish_news(db, other, {'expectedVersion': 1}, withdraw=False)
+        assert db.execute("SELECT count(*) FROM notifications WHERE kind='news'").fetchone()[0] == 1
+    assert article['title'] not in client.get(inbox).text
+    single = dict(mode='follow', field='math.NT', slug=other, csrf='member')
+    assert '已关注 数论' in client.post(url, data=single).text
+    assert '＋ 关注 数论' in client.post(url, data={**single,'mode':'unfollow'}).text

@@ -4,7 +4,7 @@
 {% block title %}{{ item.topic.title }} · {{ '数学新闻 · Mathesis' if newsArticle else '数学社区' }}{% endblock %}
 {% block body_class %}{{ "ct-page" if campusUI else "discussion-page" }}{% endblock %}
 {% block head %}
-{% if newsArticle %}<link rel="stylesheet" href="/static/campus-news.css?v=5"><script defer src="/static/news-actions.js?v=1"></script>{% endif %}
+{% if newsArticle %}<link rel="stylesheet" href="/static/campus-news.css?v=6"><script defer src="/static/news-actions.js?v=1"></script>{% endif %}
 {% if campusUI %}{% include "_campus_discussion_assets.html" %}{% endif %}
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
 <link rel="stylesheet" href="/static/discussion-window.css?v=l184-bo">

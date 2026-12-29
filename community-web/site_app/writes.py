@@ -706,6 +706,18 @@ def install(app: FastAPI) -> None:
             return _run(conn, lambda: _submit_news(conn, user, payload,
                                                   allow_problem_refs=may_read_candidates(conn, request)))
 
+    @app.post("/account/news/subscriptions")
+    async def news_subscriptions(request: Request):
+        from site_app.news_subscriptions import update
+        if not getattr(request.app.state, 'trial_release_selection', None):
+            raise ApiError(404, 'not_found', '没有这个页面。')
+        form = await _body(request)
+        with _db(request) as conn:
+            user = _require_user(conn, request)
+            _check_staff_csrf(user, form)
+            target = _run(conn, lambda: update(conn, user, form))
+        return RedirectResponse(target, status_code=303, headers={'Cache-Control': 'private, no-store'})
+
     @app.post("/discussions/{topic_id}/news-watch")
     async def news_watch(request: Request, topic_id: int):
         from site_app.news_threads import watch
@@ -1612,6 +1624,8 @@ def install(app: FastAPI) -> None:
             item['kind'] = row['kind'] if row['kind'] in {'reply', 'mention', 'review'} else 'system'
             if item['kind'] == 'review':
                 item['pageHref'], item['pageLabel'] = _review_notification_target(row)
+            elif row['kind'] == 'news':
+                item['kind'] = 'news'
             elif item['topicId'] and item['postNumber']:
                 item['pageHref'] = floor_path(item['topicId'], item['postNumber'])
         response = _html(
@@ -4712,7 +4726,7 @@ def _publish_news(conn, news_id: str, payload: dict, *, withdraw: bool) -> dict:
     if changed != 1:
         raise ApiError(409, "version_conflict", "稿件已有新版本，请刷新后核对。")
     from site_app.news_threads import sync
-    sync(conn, news_id)
+    sync(conn, news_id, notify_ids=(news_id,) if current['state'] == 'draft' and not withdraw else ())
     _notify_changed_archive_problems(conn, previously_verified)
     reindex(conn)
     return {"newsId": news_id, "state": state, "version": current["version"] + 1}
@@ -5005,6 +5019,8 @@ def _close_account(conn, payload: dict, actor) -> dict:
     conn.execute('DELETE FROM contact_cases WHERE user_id = ?', (actor_id,))
     from site_app.academic_identity import erase as erase_identity
     erase_identity(conn, actor_id)
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='news_subscriptions'").fetchone():
+        conn.execute('DELETE FROM news_subscriptions WHERE user_id=?', (actor_id,))
     from site_app.trial_editions import installed as trial_editions_installed
     if trial_editions_installed(conn):
         conn.execute('DELETE FROM trial_correction_intents WHERE actor=?', (actor_id,))

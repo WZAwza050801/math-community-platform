@@ -11,10 +11,14 @@ def initialize(conn):
         news_id TEXT NOT NULL REFERENCES news(id) ON DELETE CASCADE,
         user_id TEXT NOT NULL REFERENCES users(forum_user_id) ON DELETE CASCADE,
         PRIMARY KEY(news_id,user_id))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS news_subscriptions(
+        user_id TEXT NOT NULL REFERENCES users(forum_user_id) ON DELETE CASCADE,
+        field TEXT NOT NULL, PRIMARY KEY(user_id,field))""")
+    conn.execute('CREATE INDEX IF NOT EXISTS news_subscriptions_field ON news_subscriptions(field,user_id)')
     sync(conn)
 
 
-def sync(conn, news_id=None):
+def sync(conn, news_id=None, *, notify_ids=()):
     # The feed CLI also runs against non-campus databases.
     if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='news_threads'").fetchone():
         return
@@ -30,6 +34,9 @@ def sync(conn, news_id=None):
             continue
         if topic is None:
             topic = _create(conn, row)
+            if row['id'] in notify_ids:
+                from site_app.news_subscriptions import notify
+                notify(conn, row, topic)
         else:
             # Never undo moderation, locking or an independent visibility change.
             changed = conn.execute("""UPDATE topics SET title=?,version=version+1,
