@@ -5066,6 +5066,7 @@ def _close_account(conn, payload: dict, actor) -> dict:
         conn.execute('DELETE FROM news_subscriptions WHERE user_id=?', (actor_id,))
         conn.execute('DELETE FROM news_delivery WHERE user_id=?', (actor_id,))
         conn.execute('DELETE FROM news_mail_tests WHERE user_id=?', (actor_id,))
+        conn.execute('DELETE FROM news_mail_log WHERE user_id=?', (actor_id,))
         conn.execute('DELETE FROM news_outbox WHERE user_id=?', (actor_id,))
     from site_app.trial_editions import installed as trial_editions_installed
     if trial_editions_installed(conn):

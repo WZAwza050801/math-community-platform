@@ -81,7 +81,7 @@ def _deliver(db, config, origin, uid):
     return send_message(config, build)
 
 
-def send_message(config, build):
+def send_message(config, build, *, diagnostic=False):
     phase = 'connect'
     try:
         with config.connection() as smtp:
@@ -103,7 +103,10 @@ def send_message(config, build):
             else:
                 code = getattr(exc, 'smtp_code', None)
             if code is not None:
-                return ('pending' if 400 <= code < 500 else 'failed'), type(exc).__name__
+                reason = type(exc).__name__
+                if diagnostic and isinstance(code, int) and 100 <= code <= 599:
+                    reason += f'/{code}'
+                return ('pending' if 400 <= code < 500 else 'failed'), reason
             return ('pending' if phase == 'connect' else 'uncertain'), type(exc).__name__
     return 'sent', ''
 

@@ -19,6 +19,13 @@ from site_app.welcome_mail import RETRY_SECONDS, send_message
 
 
 def initialize(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS news_mail_log(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, batch TEXT UNIQUE NOT NULL, previous_id INTEGER,
+        user_id TEXT NOT NULL REFERENCES users(forum_user_id) ON DELETE CASCADE,
+        frequency TEXT NOT NULL, started INTEGER NOT NULL, finished INTEGER,
+        articles INTEGER NOT NULL, attempt INTEGER NOT NULL, status TEXT NOT NULL,
+        reason TEXT NOT NULL DEFAULT '', retried INTEGER)""")
+    db.execute("CREATE INDEX IF NOT EXISTS mail_log_time ON news_mail_log(started)")
     db.execute("""CREATE TABLE IF NOT EXISTS news_mail_tests(
         user_id TEXT PRIMARY KEY REFERENCES users(forum_user_id) ON DELETE CASCADE,
         requested INTEGER NOT NULL)""")
@@ -68,7 +75,7 @@ def configure(db, user, form, available):
 
 def cancel_unwanted(db, actor):
     db.execute("""UPDATE news_outbox AS o SET status='cancelled',batch=NULL
-        WHERE user_id=? AND status IN ('pending','sending') AND NOT EXISTS (
+        WHERE user_id=? AND status IN ('pending','sending','failed') AND NOT EXISTS (
           SELECT 1 FROM news_delivery d JOIN news_subscriptions s ON s.user_id=d.user_id
           JOIN json_each(o.fields) f ON f.value=s.field
           WHERE d.user_id=o.user_id AND d.frequency=o.frequency)""", (actor,))
@@ -94,15 +101,20 @@ def claim(db, now):
         db.execute('BEGIN IMMEDIATE')
         db.execute("""UPDATE news_outbox SET status='uncertain',batch=NULL
                       WHERE status='sending' AND updated<=?""", (now-300,))
-        row = db.execute("""SELECT user_id,news_id,frequency,due,attempts FROM news_outbox
+        db.execute("""UPDATE news_mail_log SET status='uncertain',reason='interrupted',finished=?
+                      WHERE status='sending' AND started<=?""", (now, now-300))
+        row = db.execute("""SELECT user_id,news_id,frequency,due,attempts,batch FROM news_outbox
             WHERE status='pending' AND due<=? ORDER BY due,user_id,news_id LIMIT 1""", (now,)).fetchone()
         if not row:
             return None
         batch = secrets.token_hex(16)
-        db.execute("""UPDATE news_outbox SET status='sending',batch=?,updated=?,attempts=attempts+1
+        count = db.execute("""UPDATE news_outbox SET status='sending',batch=?,updated=?,attempts=attempts+1
             WHERE user_id=? AND frequency=? AND status='pending' AND due<=?
-              AND (frequency='daily' OR news_id=?)""",
-            (batch, now, row['user_id'], row['frequency'], now, row['news_id']))
+              AND batch IS ? AND (frequency='daily' OR news_id=?)""",
+            (batch, now, row['user_id'], row['frequency'], now, row['batch'], row['news_id'])).rowcount
+        db.execute("""INSERT INTO news_mail_log(batch,user_id,frequency,started,articles,attempt,status,previous_id)
+                      VALUES(?,?,?,?,?,?,'sending',(SELECT id FROM news_mail_log WHERE batch=?))""",
+                   (batch,row['user_id'],row['frequency'],now,count,row['attempts']+1,row['batch']))
         return batch, row['user_id'], row['frequency'], row['attempts']+1
 
 
@@ -130,6 +142,8 @@ def message(db, config, origin, batch, actor, frequency):
                            (batch, row['id']))
     if not entries:
         return
+    with db:
+        db.execute('UPDATE news_mail_log SET articles=? WHERE batch=?', (len(entries), batch))
     return compose(config, user['email'], digest(entries, origin, frequency))
 
 
@@ -216,16 +230,32 @@ def send_test(settings, actor, address, revision):
 
     config = CampusMail.from_settings(settings)
 
-    def build():
-        with closing(connect(settings.db_path)) as db:
+    batch = secrets.token_hex(16)
+    with closing(connect(settings.db_path)) as db:
+        with db:
+            db.execute("""INSERT INTO news_mail_log(batch,user_id,frequency,started,articles,attempt,status)
+                          VALUES(?,?,'test',?,0,1,'sending')""", (batch,actor,int(time.time())))
+
+        def build():
             user = db.execute("""SELECT email FROM users WHERE forum_user_id=?
                 AND email_verified=1 AND closed=0""", (actor,)).fetchone()
             if user and user['email'] == address:
                 letter, current = preview(db, actor, settings.public_origin)
                 if revision == current:
+                    with db:
+                        db.execute('UPDATE news_mail_log SET articles=? WHERE batch=?',
+                                   (len(letter['entries']), batch))
                     return compose(config, user['email'], letter)
 
-    return send_message(config, build)[0]
+        status, error = send_message(config, build, diagnostic=True)
+        with db:
+            finish(db, batch, status if status != 'pending' else 'failed', error, int(time.time()))
+        return status
+
+
+def finish(db, batch, status, reason, now):
+    db.execute("""UPDATE news_mail_log SET status=?,reason=?,finished=? WHERE batch=?""",
+               (status,reason,now,batch))
 
 
 def process_one(settings, config):
@@ -235,13 +265,14 @@ def process_one(settings, config):
             return False
         batch, actor, frequency, attempt = job
         status, error = send_message(config, lambda: message(
-            db, config, settings.public_origin, batch, actor, frequency))
+            db, config, settings.public_origin, batch, actor, frequency), diagnostic=True)
         if status == 'pending' and attempt > len(RETRY_SECONDS):
             status = 'failed'
         now = int(time.time())
         due = now + RETRY_SECONDS[attempt-1] if status == 'pending' else now
         with db:
-            db.execute("""UPDATE news_outbox SET status=?,updated=?,due=?,batch=NULL
+            finish(db, batch, status, error, now)
+            db.execute("""UPDATE news_outbox SET status=?,updated=?,due=?
                           WHERE batch=? AND status='sending'""", (status, now, due, batch))
         if error:
             logging.getLogger('uvicorn.error').warning('News mail %s (%s)', status, error)

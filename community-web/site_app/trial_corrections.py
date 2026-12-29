@@ -347,7 +347,8 @@ def _listing(conn, request, actor, *, staff=False):
 
 
 def install(app):
-    from site_app import campus_audit, campus_users
+    from site_app import campus_audit, campus_users, news_delivery_admin
+    news_delivery_admin.install(app)
     campus_users.install(app)
     campus_audit.install(app)
 

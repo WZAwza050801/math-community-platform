@@ -11,7 +11,7 @@
 <article class="fb audit" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}"
          data-private-session-check="/api/v1/trial-staff-access?role=role_admin">
   <nav aria-label="面包屑">{% if 'staff' in viewer.roles %}<a href="/staff/workbench">站务工作台</a> / {% endif %}
-    <a href="/staff/users">用户与权限</a> / 操作审计
+    <a href="/staff/users">用户与权限</a> / 操作审计 · <a href="/staff/news-mail">新闻邮件投递</a>
   </nav>
   <div class="fb-title"><h1>操作审计</h1><span class="fb-muted">仅权限管理员可见 · 北京时间</span></div>
   <p class="fb-muted">按操作所需岗位归类。专家退回记录在审校和发布两栏均可查。历史记录仅回填有时间和来源的操作。</p>

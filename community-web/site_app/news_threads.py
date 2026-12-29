@@ -32,7 +32,7 @@ def sync(conn, news_id=None, *, notify_ids=()):
         if not (row['state'] == 'published' and row['source_name'] and news_source_href(row['source_url'])):
             if topic:
                 conn.execute("""UPDATE news_outbox SET status='cancelled',batch=NULL
-                    WHERE news_id=? AND status IN ('pending','sending')""", (row['id'],))
+                    WHERE news_id=? AND status IN ('pending','sending','failed')""", (row['id'],))
             if topic and conn.execute("""UPDATE topics SET visibility='news_withdrawn',version=version+1
                     WHERE id=? AND visibility='public'""", (topic,)).rowcount:
                 reindex_topic(conn, topic)

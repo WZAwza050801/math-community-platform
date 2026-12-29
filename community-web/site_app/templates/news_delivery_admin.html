@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}新闻邮件投递 · Mathesis{% endblock %}
+{% block head %}
+{% include "_private_session_head.html" %}
+<link rel="stylesheet" href="/static/campus-feedback.css?v=1">
+<link rel="stylesheet" href="/static/campus-audit.css?v=1">
+{% endblock %}
+{% block body %}
+{% set private_label = '新闻邮件投递' %}{% set private_reopen = '/staff/news-mail' %}
+{% include "_private_session_status.html" %}
+<article class="fb audit" data-private-owner="{{ viewer.handle }}" data-private-label="{{ private_label }}"
+         data-private-session-check="/api/v1/trial-staff-access?role=role_admin">
+  <nav aria-label="面包屑">{% if 'staff' in viewer.roles %}<a href="/staff/workbench">站务工作台</a> / {% endif %}
+    <a href="/staff/audit">操作审计</a> / 新闻邮件投递</nav>
+  <div class="fb-title"><h1>新闻邮件投递</h1><a href="/staff/news-mail?frequency=daily">只看每日摘要 →</a></div>
+  {% if not enabled %}<p role="alert">邮件服务尚未开启，暂时无法重试。</p>{% endif %}
+  {% if request.query_params.get('queued') == '1' %}<p role="status">已重新排队。发送前会再次检查订阅和文章可见性。</p>{% endif %}
+  <p class="fb-muted">北京时间 · 每次发送记一条，多篇摘要合并计数。已提交表示邮件服务器已接收，实际到达请以收件箱为准。</p>
+  <form class="fb-card audit-filter" method="get" action="/staff/news-mail">
+    <label>投递日期<input type="date" name="day" value="{{ day }}"></label>
+    <label>邮件类型<select name="frequency"><option value="">全部类型</option>
+      {% for key,name in kinds.items() %}<option value="{{ key }}" {% if key == frequency %}selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select></label>
+    <label>发送状态<select name="status"><option value="">全部状态</option>
+      {% for key,name in states.items() %}<option value="{{ key }}" {% if key == status %}selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select></label>
+    <div class="fb-title"><a href="/staff/news-mail">清除筛选</a><button class="fb-primary">查询记录</button></div>
+  </form>
+  <section class="fb-card" aria-label="投递概览">
+    <div class="fb-title"><strong>{{ kinds.get(frequency,'全部邮件') }} · {{ day or '全部日期' }}</strong>
+      <span class="fb-muted">当前待发 {{ queue[0] }} 封{% if queue[1] %} · 最早计划 {{ stamp(queue[1]) }}{% endif %}</span></div>
+    <div class="audit-line">{% for key,label in states.items() %}<span>{{ label }}　<b>{{ counts.get(key,0) }}</b></span>{% endfor %}</div>
+  </section>
+  <div class="fb-title"><h2>投递记录 <span class="fb-muted">{{ total }} 条</span></h2><span class="fb-muted">展开查看详情</span></div>
+  <ol class="fb-list">
+  {% for item in rows %}
+    <li><details class="audit-entry">
+      <summary>
+        <span class="fb-title"><strong>{{ kinds[item.frequency] }} · @{{ item.handle }}</strong>
+          <time class="fb-muted">{{ stamp(item.started) }}</time></span>
+        <span class="audit-line"><span class="fb-tag" data-role="{{ 'archive_editor' if item.status=='sent' else 'archive_publisher' if item.status in ('failed','uncertain') else 'staff' }}">{{ states[item.status] }}</span>
+          <span>{{ item.articles }} 篇 · 第 {{ item.attempt }} 次尝试</span>
+          {% if item.reason %}<span>{{ item.reason }}</span>{% endif %}
+          {% if item.retried %}<span>已安排重试</span>{% endif %}
+        </span>
+      </summary>
+      <div class="audit-detail">
+        <div>记录 #{{ item.id }}{% if item.previous_id %} · 上一次 #{{ item.previous_id }}{% endif %}{% if item.finished %} · 结束于 {{ stamp(item.finished) }}{% endif %}</div>
+        {% if item.due %}计划重试于 {{ stamp(item.due) }}
+        {% elif item.retried %}管理员已于 {{ stamp(item.retried) }} 重新排队
+        {% elif item.status == 'uncertain' %}邮件可能已发出。为避免重复发送，已停用重试。
+        {% elif item.frequency == 'test' %}测试邮件只能由本人主动发送。
+        {% elif item.status == 'failed' and enabled and item.retryable %}
+        <form method="post" action="/staff/news-mail/{{ item.id }}/retry">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="fb-primary" type="submit">重新排队发送</button>
+        </form>
+        {% endif %}
+      </div>
+    </details></li>
+  {% else %}<li class="fb-card">暂无符合条件的投递记录。首次发送后会在这里显示。</li>{% endfor %}
+  </ol>
+  <nav class="fb-title" aria-label="分页">{% if previous %}<a href="{{ previous }}">上一页</a>{% endif %}
+    <span>第 {{ page }} / {{ pages }} 页</span>{% if more %}<a href="{{ more }}">下一页</a>{% endif %}</nav>
+</article>
+{% endblock %}

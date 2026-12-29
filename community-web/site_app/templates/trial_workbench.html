@@ -20,6 +20,7 @@
     <a class="station-action" href="/staff/bank-progress">题库质量与审校进度 →</a>
     <a class="station-action" href="/staff/reviewer-workload">审校人员工作量与排期 →</a>{% endif %}
     {% if 'role_admin' in viewer.roles %}<a class="station-action" href="/staff/users">管理用户与权限 →</a>
+    <a class="station-action" href="/staff/news-mail">新闻邮件投递 →</a>
     <a class="station-action" href="/staff/audit">查看操作审计 →</a>{% endif %}
     <p>已验证成员 {{ overview.members }} 人</p>
     <p>{% for label,n in overview.roles %}{{ label }} {{ n }} 人　{% endfor %}</p>

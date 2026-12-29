@@ -42,6 +42,7 @@ ACTIONS = {
     'notice': ('公告', {'create':'创建', 'save':'保存', 'publish':'发布', 'withdraw':'撤下'}),
     'tag': ('标签', {'create':'创建', 'retire':'停用', 'restore':'恢复'}),
     'tag_topic': ('主题标签', {'assign':'设置', 'clear':'清空'}),
+    'news_mail': ('新闻邮件', {'retry':'重新排队'}),
     'roles': ('账号权限', {'change':'调整'}),
 }
 OBJECTS = {'roles':'账号', 'expert':'题目', 'link':'题目', 'link_change':'题目', 'event':'题目',
