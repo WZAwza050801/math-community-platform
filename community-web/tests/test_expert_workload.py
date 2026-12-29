@@ -44,7 +44,10 @@ def selection(c,action='deadline',due=OLD,uids=(UID,)):
 
 
 def preview(c,*args,**kw):
-    html=send(c,selection(c,*args,**kw))
+    return confirmation_fields(send(c,selection(c,*args,**kw)))
+
+
+def confirmation_fields(html):
     html=html.split('class="wl-commit"',1)[1].split('</form>')[0]
     fields={k:unescape(v) for k,v in re.findall('type="hidden" name="([^"]+)" value="([^"]*)"',html)}
     return dict(fields,confirm='yes')
@@ -166,3 +169,143 @@ def test_stale_or_revoked_batch_never_partially_sends(scheduled):
         assert not db.execute("SELECT 1 FROM expert_schedule_events WHERE action='remind'").fetchone()
         db.execute("UPDATE users SET roles='[]' WHERE handle='pub'")
     send(c,data,True,404)
+
+
+def transfer(c,uids=(UID,),target='second'):
+    return dict(selection(c,'transfer','',uids),target=target,reason='调整工作量 & 补充文献')
+
+
+def test_transfer_load_preview_replay_and_deadline_reset(scheduled):
+    c,folder=scheduled
+    post(c,'first','a','claim',1)
+    post(c,'second','b','claim',1)
+    apply(c,uids=(UID,'a'))
+    stale=preview(c,'remind')
+    data=transfer(c,(UID,'a'))
+    page=send(c,data)
+    assert '@second' in page and '1 → 3' in page and page.count('1 → 0')==2
+    assert '原截止日 '+OLD in page and '原主审' in page
+    assert UID in visit(c,'owner',TASKS+'?late=1')
+    confirm=confirmation_fields(page)
+    location=send(c,confirm,True,303)
+    assert send(c,confirm,True,303)==location
+    assert '已将 2 道题转交给 @second' in visit(c,'pub',location)
+    assert '已将 2 道题转交给' not in visit(c,'both',location)
+    send(c,stale,True,409)
+    assert UID not in visit(c,'owner',TASKS)
+    assert UID in visit(c,'second',TASKS)
+    assert '没有逾期任务' in visit(c,'second',TASKS+'?late=1')
+    assert UID in visit(c,'pub',ROOT+'?status=unset&owner=second')
+    assert '调整工作量 &amp; 补充文献' in visit(c,'second',BASE+'/'+UID)
+    with closing(connect(folder/'index.sqlite')) as db:
+        events=db.execute("SELECT uid,actor,target,reason FROM expert_events WHERE intent LIKE 'transfer-%'").fetchall()
+        assert len(events)==2 and all(e['target']=='second' and e['actor']=='pub' for e in events)
+        assert db.execute("""SELECT count(*) FROM campus_audit_log WHERE area='expert' AND action='assign'
+                          AND related='second' AND role='archive_publisher'""").fetchone()[0]==2
+    back=confirmation_fields(send(c,transfer(c,target='owner')))
+    send(c,back,True,303)
+    assert UID in visit(c,'pub',ROOT+'?status=unset&owner=owner')
+
+
+def test_transfer_rejects_ineligible_tamper_and_stale_workload(scheduled):
+    c,folder=scheduled
+    data=transfer(c)
+    for who in ('reader','owner','other'):
+        send(c,data,False,404,who)
+    for target in ('reader','pub','nobody',''):
+        send(c,dict(data,target=target),False,422)
+    send(c,dict(data,target='owner'),False,409)
+    send(c,dict(data,reason=' '),False,422)
+    send(c,dict(data,csrf='invalid'),False,403)
+    send(c,dict(data,**{'pick.'+str(n):'x' for n in range(25)}),False,422)
+    old=confirmation_fields(send(c,data))
+    send(c,dict(old,confirm=''),True,422)
+    for k,v in [('reason','另一项操作'),('target','first'),('forecast','fake'),('pick.'+UID,'0')]:
+        send(c,{**old,k:v},True,409)
+    post(c,'second','a','claim',1)
+    send(c,old,True,409)
+    new=confirmation_fields(send(c,data))
+    with closing(connect(folder/'index.sqlite')) as db,db:
+        db.execute("UPDATE users SET email_verified=0 WHERE handle='second'")
+    send(c,new,True,409)
+    with closing(connect(folder/'index.sqlite')) as db,db:
+        db.execute("UPDATE users SET roles='[]' WHERE handle='pub'")
+    send(c,new,True,404)
+    assert UID in visit(c,'owner',TASKS)
+
+
+def test_transfer_returned_draft_preserves_history_requires_new_review(scheduled):
+    c,folder=scheduled
+    submit(c)
+    post(c,'first',UID,'agree',3)
+    post(c,'pub',UID,'return',4,reason='需要修改定义')
+    apply(c)
+    send(c,confirmation_fields(send(c,transfer(c))),True,303)
+    detail=visit(c,'second',BASE+'/'+UID)
+    assert '需要修改定义' in detail and '人工核验正文' in detail
+    post(c,'owner',UID,'save',5,409)
+    post(c,'owner',UID,'save',6,409)
+    submit(c,who='second',rev=6)
+    with closing(connect(folder/'index.sqlite')) as db:
+        assert tuple(db.execute("SELECT owner,state,draft FROM expert_tasks WHERE uid=?",(UID,)).fetchone())==('second','review',2)
+        assert [tuple(r) for r in db.execute("SELECT author,number FROM expert_drafts WHERE uid=? ORDER BY number",(UID,))]==[('owner',1),('second',2)]
+        assert [r[0] for r in db.execute("SELECT number FROM expert_votes WHERE uid=?",(UID,))]==[1]
+
+
+def test_transfer_conflict_aborts_whole_batch_and_recovers_revoked_owner(scheduled):
+    c,folder=scheduled
+    post(c,'first','a','claim',1)
+    def batch():
+        return confirmation_fields(send(c,transfer(c,('a',UID))))
+    saved=batch()
+    post(c,'owner',UID,'save',2,base='0',title='未送审标题',markdown='保留草稿',source='原稿')
+    send(c,saved,True,409)
+    old=batch()
+    apply(c)
+    send(c,old,True,409)
+    with closing(connect(folder/'index.sqlite')) as db,db:
+        db.execute("UPDATE users SET roles='[]' WHERE handle='owner'")
+    fresh=batch()
+    send(c,fresh,True,303)
+    assert '保留草稿' in visit(c,'second',BASE+'/'+UID)
+    assert '未送审标题' not in visit(c,'other',ROOT)
+    assert '还没有分配给你的题目' in visit(c,'first',TASKS)
+
+
+def test_transfer_write_failure_rolls_back_assignments_audit_and_receipt(scheduled,monkeypatch):
+    c,folder=scheduled
+    post(c,'first','a','claim',1)
+    fields=confirmation_fields(send(c,transfer(c,('a',UID))))
+    original=expert_workload.write_action
+    def stop_second(db,request,uid,form):
+        expert_workload.require(uid!=UID,'模拟第二题写入失败。')
+        original(db,request,uid,form)
+    monkeypatch.setattr(expert_workload,'write_action',stop_second)
+    send(c,fields,True,409)
+    with closing(connect(folder/'index.sqlite')) as db:
+        assert db.execute("SELECT owner FROM expert_tasks WHERE uid='a'").fetchone()[0]=='first'
+        assert not db.execute("SELECT 1 FROM expert_events WHERE intent LIKE 'transfer-%'").fetchone()
+        assert not db.execute("SELECT 1 FROM campus_audit_log WHERE related='second'").fetchone()
+        assert not db.execute("SELECT 1 FROM intents WHERE intent_id=?",(fields['intent'],)).fetchone()
+    monkeypatch.setattr(expert_workload,'write_action',original)
+    send(c,fields,True,303)
+
+
+def test_transfer_conflicting_publishers_and_locked_drafts(scheduled):
+    c,folder=scheduled
+    post(c,'first','a','claim',1)
+    post(c,'owner','b','claim',1)
+    old=confirmation_fields(send(c,transfer(c,('a',UID))))
+    submit(c)
+    send(c,old,True,409)
+    post(c,'first',UID,'agree',3)
+    post(c,'second',UID,'agree',4)
+    send(c,old,True,409)
+    assert UID not in visit(c,'pub',ROOT)
+    first=confirmation_fields(send(c,transfer(c,('a','b'))))
+    other=confirmation_fields(send(c,transfer(c,('a','b'),'both'),who='both'))
+    send(c,other,True,303,'both')
+    send(c,first,True,409)
+    with closing(connect(folder/'index.sqlite')) as db:
+        assert [r[0] for r in db.execute("SELECT owner FROM expert_tasks WHERE uid IN ('a','b')")]==['both','both']
+        assert db.execute("SELECT count(*) FROM expert_events WHERE intent LIKE 'transfer-%'").fetchone()[0]==2

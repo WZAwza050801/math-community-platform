@@ -10,7 +10,8 @@
   {% if release_history %}<link rel="stylesheet" href="/static/campus-history.css?v=1">{% endif %}
   {% if publication %}<link rel="stylesheet" href="/static/campus-publication.css?v=1">{% endif %}
   {% if workload %}
-    <link rel="stylesheet" href="/static/campus-workload.css?v=1">
+    <link rel="stylesheet" href="/static/campus-workload.css?v=2">
+    {% if publisher %}<script defer src="/static/campus-workload.js?v=1"></script>{% endif %}
   {% elif board %}
     <link rel="stylesheet" href="/static/campus-progress-board.css?v=1">
   {% elif record is defined or selection is defined or personal is defined or peer or publication %}

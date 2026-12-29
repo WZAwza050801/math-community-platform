@@ -1,5 +1,5 @@
 {% extends "expert_base.html" %}
-{% block title %}核对排期与提醒 · Mathesis{% endblock %}
+{% block title %}核对审校任务 · Mathesis{% endblock %}
 {% block review %}
 <div class="wl wl-review">
 {% if error %}
@@ -10,10 +10,19 @@
 {% else %}
 {% set action=selection.action %}
 <section class="er-card">
-  <h1>{{ '核对逾期提醒' if action=='remind' else '核对截止日设置' if action=='deadline' else '核对要清除的截止日' }}</h1>
+  <h1>{{ '核对批量转交' if action=='transfer' else '核对逾期提醒' if action=='remind' else '核对截止日设置' if action=='deadline' else '核对要清除的截止日' }}</h1>
   <p>{{ recipients }} 位主审　·　{{ items|length }} 道题　·　北京时间 {{ day }}</p>
   <div class="wl-summary">
-    {% if action=='remind' %}
+    {% if action=='transfer' %}
+    <b>接手人 @{{ selection.target }}　·　{{ items|length }} 道题</b>
+    <ul class="wl-changes">
+      {% for person in changes %}
+      <li><span>{{ '接手人' if loop.last else '原主审' }} @{{ person.handle }}</span><span>当前逾期 {{ person.late }}</span><b>待修订 {{ person.before }} → {{ person.after }}</b></li>
+      {% endfor %}
+    </ul>
+    <p>转交说明　{{ selection.reason }}</p>
+    <p>原截止日结束，接手人从未排期开始。保留草稿和历史意见，须由新主审重新送审。不会发送逾期提醒。</p>
+    {% elif action=='remind' %}
     <b>确认后将发送 {{ recipients }} 条站内通知</b>
     <p>每位主审收到一条汇总消息，可从「消息通知」打开自己的逾期任务。通知仅含日期和数量，不发送邮件。</p>
     {% elif action=='deadline' %}
@@ -26,7 +35,7 @@
   <ul class="wl-list">
   {% for task in items %}
     <li>
-      <div><small>{{ task.uid }}　·　@{{ task.handle }}</small><strong>{{ task.title }}</strong></div>
+      <div><small>{{ task.uid }}　·　@{{ task.handle }}{% if action=='transfer' %}　·　{{ states[task.state] }}{% endif %}</small><strong>{{ task.title }}</strong></div>
       <div class="wl-date">原截止日 {{ task.due or '未设置' }}</div>
     </li>
   {% endfor %}
@@ -36,9 +45,14 @@
     <input type="hidden" name="intent" value="{{ selection.intentId }}">
     <input type="hidden" name="action" value="{{ action }}">
     <input type="hidden" name="due" value="{{ selection.due }}">
+    {% if action=='transfer' %}
+    <input type="hidden" name="target" value="{{ selection.target }}">
+    <input type="hidden" name="reason" value="{{ selection.reason }}">
+    <input type="hidden" name="forecast" value="{{ selection.forecast }}">
+    {% endif %}
     <input type="hidden" name="seal" value="{{ seal }}">
     {% for uid,token in selection.picks %}<input type="hidden" name="pick.{{ uid }}" value="{{ token }}">{% endfor %}
-    <label class="er-check"><input type="checkbox" name="confirm" value="yes" required>我已核对主审、题目和截止日期，确认{{ scheduling[action] }}。</label>
+    <label class="er-check"><input type="checkbox" name="confirm" value="yes" required>我已核对{{ '原主审、接手人及排期变化' if action=='transfer' else '主审、题目和截止日期' }}，确认{{ scheduling[action] }}。</label>
     <div class="wl-heading"><a href="{{ back }}#schedule">取消并返回</a><button>确认{{ scheduling[action] }}</button></div>
   </form>
 </section>

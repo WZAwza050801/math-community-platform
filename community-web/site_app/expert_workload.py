@@ -1,4 +1,4 @@
-"""Workload, assignment-scoped deadlines and manually confirmed in-app reminders."""
+"""Reviewer workload, confirmed transfers, per-assignment deadlines and reminders."""
 from collections import Counter
 from datetime import date, datetime
 import hmac
@@ -13,18 +13,18 @@ from site_app import audit_store
 from site_app.campus_roles import MANAGER
 from site_app.contact import _form
 from site_app.errors import ApiError
-from site_app.expert_actions import eligible, require
+from site_app.expert_actions import eligible, require, write_action
 from site_app.expert_batch import SIZE
 from site_app.problem_editorial_store import digest
 from site_app.read_api import NEWS_TIMEZONE
-from site_app.trial_corrections import PUBLISH, _actor
+from site_app.trial_corrections import PUBLISH, _actor, _text
 from site_app.trial_editions import roles_of
 from site_app.writes import INTENT, _check_staff_csrf, _db, _html, _notify, _now, _remember, _replay
 
 
 ROOT = '/staff/reviewer-workload'
 BATCH = 'expert-schedule'
-ACTIONS = {'deadline':'设置截止日','clear_due':'清除截止日','remind':'发送逾期提醒'}
+ACTIONS = {'deadline':'设置截止日','clear_due':'清除截止日','remind':'发送逾期提醒','transfer':'批量转交'}
 STATUS = {'':'待修订','late':'已逾期','today':'今天截止','future':'未到期','unset':'未排期'}
 
 
@@ -132,13 +132,48 @@ def _overview(db,request,user):
                          (user['forum_user_id'],BATCH,token)).fetchone()
         if row:
             receipt = json.loads(row[0])
-    return dict(people=people,day=day,filters=params,statuses=STATUS,counts=counts,total=len(rows),receipt=receipt,
+    receivers = sorted((p for p in people if p['active']),
+                       key=lambda p:(p['load']['pending'],p['load']['late'],p['handle'].casefold()))
+    return dict(people=people,receivers=receivers,day=day,filters=params,statuses=STATUS,counts=counts,total=len(rows),receipt=receipt,
                 page=page,pages=pages,rows=rows[(page-1)*SIZE:page*SIZE],href=lambda **kw:_url(params,**kw))
+
+
+def _seal(request,who,payload):
+    value = json.dumps([BATCH,who,payload],sort_keys=True).encode()
+    return hmac.digest(request.app.state.settings.session_secret.encode(),value,'sha256').hex()
+
+
+def _handoff(db,request,form,payload,tasks,selected,commit):
+    target = payload['target']
+    editor = db.execute('SELECT * FROM users WHERE handle=?',(target,)).fetchone()
+    require(eligible(editor),'请选择仍有审校权限且已验证的接手人。',409 if commit else 422)
+    receiver = editor['forum_user_id']
+    outgoing = Counter(row['owner'] for row in selected)
+    require(receiver not in outgoing,'接手人已负责其中的题目，请取消勾选这些题目。')
+    handles = {row['owner']:row['handle'] for row in selected}
+    handles[receiver] = editor['handle']
+    current = Counter(row['owner'] for row in tasks.values())
+    late = Counter(row['owner'] for row in tasks.values() if row['status']=='late')
+    changes = [dict(handle=handle,before=current[owner],late=late[owner],
+                    after=current[owner]-outgoing[owner]+(len(selected) if owner==receiver else 0))
+               for owner,handle in handles.items()]
+    forecast = digest(json.dumps([receiver,changes]))
+    if not commit:
+        payload['forecast'] = forecast
+        return changes
+    require(forecast==payload['forecast'],'主审工作量或账号已变化，请重新预览。')
+    # Reuse single assignment so revision, history, audit and deadline cycles stay in sync.
+    for row in selected:
+        uid = row['uid']
+        single = dict(action='assign',revision=str(row['revision']),target=target,csrf=form['csrf'],
+                      reason=f"批量转交 · 原主审 @{row['handle']} · {payload['reason']}",
+                      intent='transfer-'+digest(payload['intentId']+'|'+uid))
+        write_action(db,request,uid,single)
 
 
 def _selection(request,form,who,commit):
     action = form.get('action')
-    require(action in ACTIONS,'请选择排期或提醒操作。',422)
+    require(action in ACTIONS,'请选择排期、提醒或转交操作。',422)
     intent = form.get('intent','')
     require(INTENT.fullmatch(intent),'请刷新后重新选择任务。',422)
     picks = sorted((k[5:],v) for k,v in form.items() if k.startswith('pick.'))
@@ -153,15 +188,20 @@ def _selection(request,form,who,commit):
         require(valid,'请选择有效的截止日期。',422)
     payload = dict(intentId=intent,action=action,picks=picks,due=due,day=today(),
                    snapshot=request.app.state.expert_snapshot)
-    value = json.dumps([BATCH,who,payload],sort_keys=True).encode()
-    seal = hmac.digest(request.app.state.settings.session_secret.encode(),value,'sha256').hex()
+    if not commit and not form.get('target') and not form.get('reason'):
+        fields.update(('target','reason'))
+    if action=='transfer':
+        fields.update(('target','reason','forecast'))
+        require(form.get('target'),'请选择接手人。',422)
+        require(form.get('reason','').strip(),'请填写转交说明。',422)
+        payload.update(target=_text(form,'target',64),reason=_text(form,'reason',300),forecast=form.get('forecast',''))
     if commit:
         fields.update(('seal','confirm'))
         require(form.get('confirm')=='yes','请先核对并勾选确认。',422)
-        require(hmac.compare_digest(form.get('seal','').encode(),seal.encode()),
+        require(hmac.compare_digest(form.get('seal','').encode(),_seal(request,who,payload).encode()),
                 '日期或操作已变化，请重新预览。')
     require(not form.keys()-fields,'表单字段无效。',422)
-    return payload,seal
+    return payload
 
 
 def _process(request,form,commit):
@@ -170,7 +210,7 @@ def _process(request,form,commit):
         user = _actor(db,request,PUBLISH)
         _check_staff_csrf(user,form)
         who = user['forum_user_id']
-        payload,seal = _selection(request,form,who,commit)
+        payload = _selection(request,form,who,commit)
         token,action,day = payload['intentId'],payload['action'],payload['day']
         if commit and _replay(db,who,BATCH,payload):
             return token
@@ -179,17 +219,24 @@ def _process(request,form,commit):
         recipients = Counter()
         for uid,version in payload['picks']:
             task = tasks.get(uid)
-            require(task and task['editable'] and task['token']==version,'任务、主审资格或排期已变化，请重新选择。')
+            require(task and task['token']==version,'任务或排期已变化，请重新选择。')
+            require(task['cycle'],'未找到分配记录，请核对题目。')
+            require(action=='transfer' or task['editable'],'原主审已无审校权限，仅可转交任务。')
             if action=='remind':
                 require(task['status']=='late',f'{uid} 尚未逾期。')
                 require(task['reminded']!=day,f'{uid} 今天已向当前主审发送提醒。')
-            else:
+            elif action!='transfer':
                 require((task['due'] or '')!=payload['due'],f'{uid} 的截止日没有变化。')
             task['title'] = task['title'] or request.app.state.expert_index[uid]['title']
             recipients[task['owner']] += 1
             selected.append(task)
+        changes = _handoff(db,request,form,payload,tasks,selected,commit) if action=='transfer' else None
         if not commit:
-            return user,dict(selection=payload,seal=seal,items=selected,recipients=len(recipients),day=day)
+            return user,dict(selection=payload,seal=_seal(request,who,payload),items=selected,
+                             recipients=len(recipients),day=day,changes=changes)
+        if action=='transfer':
+            _remember(db,who,BATCH,payload,dict(action=action,count=len(selected),target=payload['target']))
+            return token
         now = _now()
         for task in selected:
             due = task['due'] if action=='remind' else payload['due'] or None
@@ -221,7 +268,7 @@ def install(app,context):
         return _html(request,'expert_workload.html',data)
 
     async def schedule(request,commit):
-        form = await _form(request,max_bytes=12288,max_fields=SIZE+6)
+        form = await _form(request,max_bytes=12288,max_fields=SIZE+9)
         back = _url(_filters(request))
         try:
             result = await run_in_threadpool(_process,request,form,commit)

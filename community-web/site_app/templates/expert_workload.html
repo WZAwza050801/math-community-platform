@@ -4,11 +4,13 @@
 <div class="wl">
 <header class="er-head">
   <div><h1>审校工作量与排期</h1><p>北京时间 {{ day }}　·　截止日当天结束后计为逾期。</p></div>
-  <a class="rt-find" href="#schedule">{{ '设置截止日与提醒' if publisher else '查看任务排期' }} ↓</a>
+  <a class="rt-find" href="#schedule">{{ '排期、提醒与转交' if publisher else '查看任务排期' }} ↓</a>
 </header>
 {% if receipt %}
 <section class="er-card bank-result" role="status">
-  {% if receipt.action=='remind' %}已向 {{ receipt.recipients }} 位主审发送站内提醒，涉及 {{ receipt.count }} 道题。
+  {% if receipt.action=='transfer' %}已将 {{ receipt.count }} 道题转交给 @{{ receipt.target }}，原截止日已结束。
+    <a href="{{ href(owner=receipt.target,q='',status='unset',page=1) }}#schedule">查看接手人的未排期任务 →</a>
+  {% elif receipt.action=='remind' %}已向 {{ receipt.recipients }} 位主审发送站内提醒，涉及 {{ receipt.count }} 道题。
   {% elif receipt.action=='deadline' %}已为 {{ receipt.count }} 道题设置截止日 {{ receipt.due }}。未发送提醒。
   {% else %}已清除 {{ receipt.count }} 道题的截止日。{% endif %}
 </section>
@@ -61,20 +63,34 @@
     <input type="hidden" name="intent" value="{{ intent }}">
     <div class="wl-controls">
       <label>操作<select name="action">{% for value,label in scheduling.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
-      <label>截止日期（仅设置时填写）<input type="date" name="due"></label>
+      <label data-field="deadline">截止日期（仅设置时填写）<input type="date" name="due"></label>
+      <label data-field="transfer">接手人 · 按待修订数升序
+        <select name="target">
+          <option value="">{{ '选择审校员' if receivers else '暂无可接手的审校员' }}</option>
+          {% for person in receivers %}
+          <option value="{{ person.handle }}">@{{ person.handle }} · 待修订 {{ person.load.pending }} · 逾期 {{ person.load.late }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label data-field="transfer">转交说明（审校团队可见）<input name="reason" maxlength="300" placeholder="请填写转交原因或修订重点"></label>
       <button>预览所选任务 →</button>
     </div>
-    <p>每批最多 25 题。只向逾期主审发送站内通知，每人每题每天限一次，确认后才发送。</p>
+    <p data-field="transfer">每批最多转交 25 题。原截止日结束，保留历史稿件。接手人自己负责的题目不可选。</p>
+    <p data-field="remind">只向逾期主审发送站内通知，每人每题每天限一次，确认后才发送。</p>
+    <div class="wl-heading wl-picks" hidden>
+      <label><input type="checkbox" data-all> 全选本页可操作题目</label>
+      <small data-count aria-live="polite"></small>
+    </div>
   {% endif %}
   <ul class="wl-list">
   {% for task in rows %}
     <li>
-      {% if publisher %}<input type="checkbox" name="pick.{{ task.uid }}" value="{{ task.token }}" aria-label="选择 {{ task.uid }}" {% if not task.editable %}disabled{% endif %}>{% endif %}
+      {% if publisher %}<input type="checkbox" name="pick.{{ task.uid }}" value="{{ task.token }}" aria-label="选择 {{ task.uid }}" data-owner="{{ task.handle }}" data-eligible="{{ 1 if task.editable else 0 }}" data-remind="{{ 1 if task.status=='late' and task.reminded!=day else 0 }}" data-scheduled="{{ 1 if task.due else 0 }}">{% endif %}
       <div>
         <small>{{ task.uid }}　·　@{{ task.handle }}　·　{{ states[task.state] }}</small>
         {% if publisher or editor %}<a href="/staff/expert-review/{{ task.uid }}">{{ task.title }}</a>
         {% else %}<strong>{{ task.title }}</strong>{% endif %}
-        {% if not task.editable %}<small>主审当前不可接收，请核对权限或重新分配。</small>{% endif %}
+        {% if not task.editable %}<small>原主审当前不可接收，请选择批量转交。</small>{% endif %}
       </div>
       <div class="wl-date">
         <span class="er-badge{% if task.status=='late' %} er-returned{% endif %}">{{ statuses[task.status] }}{% if task.due %} · {{ task.due }}{% endif %}</span>
