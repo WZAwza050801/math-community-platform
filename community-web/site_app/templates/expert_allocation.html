@@ -1,0 +1,64 @@
+{% extends "expert_base.html" %}
+{% block title %}自动分配审校任务 · Mathesis{% endblock %}
+{% block head %}{{ super() }}<link rel="stylesheet" href="/static/campus-allocation.css?v=1">{% endblock %}
+{% block review %}
+<div class="alloc">
+<header class="er-head"><h1>{{ '核对分配方案' if preview else '自动分配审校任务' }}</h1>
+<a href="/staff/reviewer-workload">人员工作量与排期 →</a></header>
+{% if error %}<section class="er-card" role="alert">{{ error.message }} <a href="{{ root }}">返回重新分配</a></section>
+{% else %}
+{% if receipt %}<p class="er-card bank-result" role="status">已分配 {{ receipt.count }} 题给 {{ receipt.people }} 位审校员，操作完成时剩余 {{ receipt.remaining }} 题待认领。</p>{% endif %}
+<section class="er-card">
+<div class="alloc-stats">
+{% for label,value in ([('全库',total),('待认领',available),('可分配',count),('跨方向补位',fallback),('剩余待认领',available-count)] if preview else [('全库',total),('待认领',available),('已验证审校员',people|length)]) %}
+<div>{{ label }}<b>{{ value }}</b></div>
+{% endfor %}
+</div>
+<p>只分配待认领题。优先安排匹配人选少的题目，再交给预计待修订数最少的同方向审校员。待修订包括修订中和退回待改。</p>
+{% if not people %}<p class="er-alert">暂无已验证的审校员。开通审校员权限并完成邮箱验证后即可参加分配。</p>
+{% elif not available %}<p>当前没有待认领题目。</p>
+{% elif preview %}
+<h2>工作量变化</h2>
+<p>每人待修订上限　{{ limit or '不限' }}　·　未分配的题目仍可手动认领。</p>
+{% for p in people if p.handle in choices %}
+<div class="alloc-row"><strong>@{{ p.handle }}</strong><span>{% for k in choices[p.handle] %}{{ labels[k] }}{{ '、' if not loop.last }}{% endfor %}</span><b>新增 {{ added[p.handle] }} 题　{{ p.current }} → {{ p.current+added[p.handle] }}</b></div>
+{% endfor %}
+<details><summary>逐题核对分配依据与未分配原因（{{ available }} 题）</summary>
+<div class="alloc-scroll">
+{% for uid,rev,target,reason in rows %}
+<div class="alloc-row"><a href="/staff/expert-review/{{ uid }}">{{ uid }} · {{ index[uid].title }}</a><span>{{ reason }}</span><b>{{ '@'+target if target else '待认领' }}</b></div>
+{% endfor %}
+</div></details>
+<a href="{{ root }}">返回调整人选与方向</a>
+{% if count %}
+<form method="post" action="{{ root }}" autocomplete="off">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="apply">
+<input type="hidden" name="intent" value="{{ intent }}"><input type="hidden" name="seal" value="{{ seal }}">
+<input type="hidden" name="limit" value="{{ limit }}">
+{% for name in selected %}<input type="hidden" name="{{ name }}" value="yes">{% endfor %}
+<label><input type="checkbox" name="confirm" value="yes" required> 我已核对人选、补位和工作量，确认写入任务。</label>
+<button>确认分配 {{ count }} 题</button>
+</form>
+{% endif %}
+{% else %}
+<h2>选择本次参与的方向</h2>
+<p>按个人资料中可识别的研究方向预选，可手动调整。全部取消即不参与。跨方向补位仅在没有可接手的匹配人选时使用，选择不会改写个人资料。</p>
+<form method="post" action="{{ root }}" autocomplete="off">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="preview">
+<input type="hidden" name="intent" value="{{ intent }}">
+{% for p in people %}
+<fieldset><legend>@{{ p.handle }}　·　待修订 {{ p.current }} 题</legend>
+<div class="alloc-areas">
+{% for key,name in labels.items() %}
+<label><input type="checkbox" name="area.{{ key }}.{{ p.handle }}" value="yes" {% if key in p.fields %}checked{% endif %}> {{ name }}</label>
+{% endfor %}
+</div></fieldset>
+{% endfor %}
+<label>每人待修订上限（含已有任务） <input type="number" name="limit" min="1" max="9999" placeholder="不限"></label>
+<button>预览分配方案 →</button>
+</form>
+{% endif %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

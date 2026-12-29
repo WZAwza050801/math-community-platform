@@ -6,6 +6,7 @@
   <a class="rt-find" href="{{ board_url }}">题库质量与审校进度 →</a>
   {% if can_schedule %}<a class="rt-find" href="/staff/reviewer-workload">审校排期 →</a>{% endif %}
   <span class="er-badge">{{ '审校员 · 发布员' if editor and publisher else '审校员' if editor else '发布员' if publisher else '只读' }}　@{{ viewer.handle }}</span>
+{% if publisher %}<a class="rt-find" href="/staff/reviewer-workload/allocate">自动分配 →</a>{% endif %}
 </header>
 {% if receipt %}
 <p class="er-card bank-result" role="status">批量{{ actions[receipt.action] }}完成，共 {{ receipt.count }} 道题。{% if receipt.target %}<a href="{{ root }}?owner={{ receipt.target|urlencode }}">查看 @{{ receipt.target }} 负责的题目 →</a>{% endif %}</p>

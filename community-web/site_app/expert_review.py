@@ -253,7 +253,9 @@ def _peer_page(request, uid, draft, left, opinion=False, error=None, form=None):
 def install(app):
     from site_app.campus_library import Library
     app.state.campus_library = Library(app.state.expert_index)
+    from site_app import expert_allocation
     expert_workload.install(app,_context)
+    expert_allocation.install(app,_context)
     publication.install(app,_context)
     release_history.install(app,_context)
     @app.get(peer_review.ROOT,include_in_schema=False)

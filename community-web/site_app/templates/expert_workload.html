@@ -5,6 +5,7 @@
 <header class="er-head">
   <div><h1>审校工作量与排期</h1><p>北京时间 {{ day }}　·　截止日当天结束后计为逾期。</p></div>
   <a class="rt-find" href="#schedule">{{ '排期、提醒与转交' if publisher else '查看任务排期' }} ↓</a>
+{% if publisher %}<a class="rt-find" href="/staff/reviewer-workload/allocate">自动分配 →</a>{% endif %}
 </header>
 {% if receipt %}
 <section class="er-card bank-result" role="status">
