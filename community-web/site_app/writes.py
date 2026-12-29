@@ -706,6 +706,32 @@ def install(app: FastAPI) -> None:
             return _run(conn, lambda: _submit_news(conn, user, payload,
                                                   allow_problem_refs=may_read_candidates(conn, request)))
 
+    @app.post("/discussions/{topic_id}/news-watch")
+    async def news_watch(request: Request, topic_id: int):
+        from site_app.news_threads import watch
+        from urllib.parse import quote
+
+        if not getattr(request.app.state, 'trial_release_selection', None) or not 0 < topic_id < 2**63:
+            raise ApiError(404, 'not_found', '没有这篇新闻。')
+        form = await _body(request)
+        with _db(request) as conn:
+            user = _require_user(conn, request)
+            _check_staff_csrf(user, form)
+            if form.get('enabled') not in ('0', '1'):
+                raise ApiError(422, 'invalid_field', '请选择是否关注评论。')
+
+            def apply():
+                news = conn.execute("""SELECT n.id,n.slug FROM news_threads m JOIN news n ON n.id=m.news_id
+                    JOIN posts p ON p.topic_id=m.topic_id AND p.post_number=1 AND p.state='published'
+                    WHERE m.topic_id=? AND n.state='published'""", (topic_id,)).fetchone()
+                if news is None or _public_topic(conn, topic_id) is None:
+                    raise ApiError(404, 'not_found', '没有这篇新闻。')
+                watch(conn, news['id'], user['forum_user_id'], form['enabled'] == '1')
+                return news['slug']
+
+            slug = _run(conn, apply)
+        return RedirectResponse('/news/' + quote(slug, safe='') + '#comments', status_code=303)
+
     @app.get("/account/news")
     def news_submit_page(request: Request):
         with _db(request) as conn:
@@ -4422,6 +4448,9 @@ def _submit_news(conn, user, payload: dict, *, allow_problem_refs: bool = True) 
     else:
         saved = _save_news(conn, user, payload, None)
         _bind_lead(conn, payload, saved["newsId"], "member")
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='news_watches'").fetchone():
+            from site_app.news_threads import watch
+            watch(conn, saved['newsId'], user['forum_user_id'], True)
         body = {**saved, "duplicate": False, "origin": "member"}
     receipt = body
     if not body['duplicate']:

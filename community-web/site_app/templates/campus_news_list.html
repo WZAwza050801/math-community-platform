@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}数学新闻 · Mathesis{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/campus-news.css?v=1">
+<link rel="stylesheet" href="/static/campus-news.css?v=3">
 <script defer src="/static/campus-news.js?v=1"></script>
 {% endblock %}
 {% block body %}
@@ -63,7 +63,19 @@
     <div role="rowgroup" data-news-rows>
       {% for item in listing['items'] %}
       <div class="cn-row" role="row">
-        <div role="cell"><a class="cn-title" href="/news/{{ item.slug | urlencode }}{{ detailQuery }}">{{ item.title }}</a>{% if item.automatic %}<p class="focus-authors">{{ item.summary }}</p>{% endif %}</div>
+        <div role="cell"><a class="cn-title" href="/news/{{ item.slug | urlencode }}{{ detailQuery }}">{{ item.title }}</a>{% if item.automatic %}<p class="focus-authors">{{ item.summary }}</p>{% endif %}
+          {% if item.commentCount is defined %}
+          <div class="cn-activity">
+            <a class="cn-count" href="/news/{{ item.slug | urlencode }}{{ detailQuery }}#comments" aria-label="{{ item.title }}，{{ item.commentCount }} 条评论">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9L4 22v-4.8a2 2 0 0 1-1-1.7V5.5a2 2 0 0 1 2-2Z"/></svg>
+              {{ item.commentCount }} 条评论
+            </a>
+            {% if item.lastReply %}
+            <a class="cn-latest" href="{{ item.lastReply.href }}">最新回复 · <bdi>{{ item.lastReply.sender }}</bdi> · <time datetime="{{ item.lastReply.stamp }}">{{ item.lastReply.when }}</time></a>
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
         <div role="cell">{{ item.sourceName }}{% if item.automatic %}<span class="ac-sr"> · 自动收录预印本</span>{% endif %}</div>
         <div role="cell">{% if item.archiveDate %}<a href="/news?date={{ item.archiveDate }}&amp;kind={{ kind }}&amp;field={{ field }}" title="查看 {{ item.archiveDate }} 的归档"><time datetime="{{ item.archiveDate }}">{{ item.archiveDate[5:] if item.archiveDate[:4] == today[:4] else item.archiveDate }}</time></a>{% else %}—{% endif %}</div>
         <div role="cell" class="cn-refs"{% if not item.problemUids %} data-no-problems{% endif %}>

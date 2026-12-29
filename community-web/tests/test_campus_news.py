@@ -155,6 +155,10 @@ def test_article_thread_lifecycle(reader):
                                         'sourceMarkdown': '请参见第二节的证明。'})
     assert 'id="post-3"' in response.text
     assert '请参见第二节的证明。' in client.get(path).text
+    client.cookies.set('session', 'member')
+    assert '回复了你的新闻评论' in client.get('/account/notifications?kind=reply').text
+    assert '2 条评论' in client.get('/news?kind=editor').text
+    assert f'/discussions/{topic}?postNumber=3#post-3' in client.get('/news?kind=editor').text
     with closing(connect(out / 'index.sqlite')) as db, db:
         db.execute("UPDATE topics SET reply_locked_at='2026-12-28' WHERE id=?", (topic,))
     assert '发布评论' not in client.get(path).text
@@ -168,3 +172,40 @@ def test_article_thread_lifecycle(reader):
         assert db.execute('SELECT source_markdown FROM posts WHERE topic_id=? AND post_number=1',
                           (topic,)).fetchone()[0] == '修订稿正文'
     assert 'id="post-3"' in client.get(path).text and '发布评论' not in client.get(path).text
+
+
+def test_news_activity_and_watched_notifications(reader):
+    from site_app.news_threads import initialize
+    from site_app.publication_notifications import emit_reply_notifications
+
+    client, out = reader
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        initialize(db)
+        topic = db.execute("SELECT topic_id FROM news_threads WHERE news_id='synthetic-news'").fetchone()[0]
+    listing = '/news?kind=editor'
+    assert '0 条评论' in client.get(listing).text
+    base = f'/discussions/{topic}'
+    watch = base + '/news-watch'
+    assert client.post(watch, data={'enabled': '1', 'csrf': 'bad'}).status_code == 403
+    for _ in range(2):
+        assert '取消关注评论' in client.post(watch, data={'enabled': '1', 'csrf': 'member'}).text
+    client.cookies.set('session', 'peer')
+    reply = dict(sourceMarkdown='在第二楼发言', writeCsrf='peer', intentId='watch-news-1234', anonymous='1')
+    assert 'id="post-2"' in client.post(base + '/reply', data=reply).text
+    client.cookies.set('session', 'member')
+    page = client.get(listing).text
+    assert '#comments' in page and '1 条评论' in page and '匿名用户' in page
+    assert base + '?postNumber=2#post-2' in page and '在第二楼发言' not in page
+    inbox = '/account/notifications'
+    assert '评论了你关注的新闻' in client.get(inbox + '?kind=reply').text
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        post = db.execute('SELECT id FROM posts WHERE topic_id=? AND post_number=2', (topic,)).fetchone()[0]
+        assert emit_reply_notifications(db, post) == 0
+        notice, = db.execute('SELECT id FROM notifications WHERE topic_id=?', (topic,)).fetchall()
+    read = client.post(inbox + '/' + notice[0] + '/read', data={'csrf': 'member'}, follow_redirects=False)
+    assert read.headers['location'].endswith('#post-2')
+    assert '取消关注评论' not in client.post(watch, data={'enabled': '0', 'csrf': 'member'}).text
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        db.execute("UPDATE posts SET state='pending' WHERE id=?", (post,))
+    assert '0 条评论' in client.get(listing).text and '最新回复' not in client.get(listing).text
+    assert '评论了你关注的新闻' not in client.get(inbox).text

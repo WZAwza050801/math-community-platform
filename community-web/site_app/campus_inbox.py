@@ -107,7 +107,9 @@ def notification_details(conn, request, row):
                                WHERE p.topic_id=? AND p.post_number=?""",
                             (row['topic_id'], row['post_number'])).fetchone()
         if post:
-            actions = {'有人回复了你的主题。': '回复了你的讨论', '有人在公开讨论中提到了你。': '在讨论中提到了你',
+            actions = {'你关注的新闻有了新评论。': '评论了你关注的新闻',
+                       '有人回复了你的新闻评论。': '回复了你的新闻评论',
+                       '有人回复了你的主题。': '回复了你的讨论', '有人在公开讨论中提到了你。': '在讨论中提到了你',
                        '有人引用了你的楼层并提出质疑。': '引用了你的楼层并提出质疑'}
             data.update(sender=post['sender'], pageLabel=post['title'], body=actions.get(row['body'], row['body']))
     elif (row['event_key'] or '').startswith(('room:', 'spacejoin:', 'joined:', 'space-mention:', 'space-assign:', 'space-review:')):

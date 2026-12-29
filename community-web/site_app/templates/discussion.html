@@ -4,7 +4,7 @@
 {% block title %}{{ item.topic.title }} · {{ '数学新闻 · Mathesis' if newsArticle else '数学社区' }}{% endblock %}
 {% block body_class %}{{ "ct-page" if campusUI else "discussion-page" }}{% endblock %}
 {% block head %}
-{% if newsArticle %}<link rel="stylesheet" href="/static/campus-news.css?v=2">{% endif %}
+{% if newsArticle %}<link rel="stylesheet" href="/static/campus-news.css?v=3">{% endif %}
 {% if campusUI %}{% include "_campus_discussion_assets.html" %}{% endif %}
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
 <link rel="stylesheet" href="/static/discussion-window.css?v=l184-bo">
@@ -42,7 +42,18 @@
     <header class="thread-head"{% if item.topic.highlight %} data-highlight="{{ item.topic.highlight }}"{% endif %}>
       <div class="thread-heading">
         {% if not campusUI %}<p class="thread-kicker">讨论 {{ item.topic.id }}</p>{% endif %}
-        {% if newsArticle %}<h2 id="comments">评论 · {{ floorCount - 1 }}</h2>{% else %}<h1>{{ item.topic.title }}</h1>{% endif %}
+        {% if newsArticle %}
+        <div class="cn-comment-head">
+          <h2 id="comments" tabindex="-1">评论 · {{ floorCount - 1 }}</h2>
+          {% if bookmarkState %}
+          <form method="post" action="/discussions/{{ item.topic.id }}/news-watch" data-discussion-projection>
+            <input type="hidden" name="csrf" value="{{ bookmarkState.csrf }}">
+            <input type="hidden" name="enabled" value="{{ '0' if newsArticle.watching else '1' }}">
+            <button type="submit" aria-pressed="{{ 'true' if newsArticle.watching else 'false' }}" title="通过站内消息接收新评论">{{ '取消关注评论' if newsArticle.watching else '关注评论' }}</button>
+          </form>
+          {% endif %}
+        </div>
+        {% else %}<h1>{{ item.topic.title }}</h1>{% endif %}
         {% if campusUI %}
         <div class="ct-meta">
           {% if campusUI and viewer %}<a class="ct-tag" href="/account/share/discussion/{{ item.topic.id }}">分享讨论</a>{% endif %}

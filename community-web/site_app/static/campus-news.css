@@ -95,3 +95,15 @@
 .cn-comment label { font-weight:600; }
 .cn-comment textarea { box-sizing:border-box; width:100%; min-width:0; padding:14px; resize:vertical; border-radius:10px; border:1px solid var(--line, #8694a7); color:inherit; background:transparent; font:inherit; line-height:1.75; }
 .cn-comment button { justify-self:end; cursor:pointer; }
+
+.cn-activity, .cn-count, .cn-comment-head { display:flex; align-items:center; }
+.cn-activity { gap:4px 16px; flex-wrap:wrap; margin-top:6px; font-size:13px; line-height:1.6; }
+.cn-activity a { padding-block:3px; }
+.cn-count { gap:5px; font-variant-numeric:tabular-nums; }
+.cn-latest bdi { color:var(--ink); }
+.cn-latest time { white-space:nowrap; }
+.cn-comment-head { flex-wrap:wrap; gap:8px 16px; margin-bottom:8px; }
+.cn-comment-head #comments { scroll-margin-top:100px; margin:0; }
+.cn-comment-head form { margin:0; }
+.ct .cn-comment-head button { font-size:13px; color:var(--accent); background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:6px 12px; cursor:pointer; }
+.ct .cn-comment-head button:hover, .ct .cn-comment-head button[aria-pressed=true] { background:var(--tint); }

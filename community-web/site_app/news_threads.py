@@ -7,6 +7,10 @@ def initialize(conn):
     conn.execute("""CREATE TABLE IF NOT EXISTS news_threads(
         news_id TEXT PRIMARY KEY REFERENCES news(id),
         topic_id INTEGER UNIQUE NOT NULL REFERENCES topics(id))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS news_watches(
+        news_id TEXT NOT NULL REFERENCES news(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(forum_user_id) ON DELETE CASCADE,
+        PRIMARY KEY(news_id,user_id))""")
     sync(conn)
 
 
@@ -57,3 +61,40 @@ def _create(conn, row):
         VALUES(?,1,'system:news',?,'published',?,1)""", (topic, row['body'], stamp))
     conn.execute('INSERT INTO news_threads(news_id,topic_id) VALUES(?,?)', (row['id'], topic))
     return topic
+
+
+def attach_activity(conn, items):
+    """One query per archive page. Match the public floor count, excluding the opening."""
+    from site_app.campus_inbox import local_time
+    from site_app.floor_links import floor_path
+
+    by_id = {item['id']: item for item in items}
+    if not by_id:
+        return
+    ids = ','.join('?' for _ in by_id)
+    rows = conn.execute(f"""WITH activity AS (
+        SELECT m.news_id,t.id AS topic,count(p.id) AS total,max(p.post_number) AS latest
+        FROM news_threads m JOIN topics t ON t.id=m.topic_id
+        JOIN communities c ON c.id=t.community_id
+        JOIN posts first ON first.topic_id=t.id AND first.post_number=1 AND first.state='published'
+        LEFT JOIN posts p ON p.topic_id=t.id AND p.post_number>1 AND p.state='published'
+            AND EXISTS(SELECT 1 FROM users WHERE forum_user_id=p.author_id)
+        WHERE m.news_id IN ({ids}) AND t.state='published' AND t.visibility='public' AND c.visibility='public'
+        GROUP BY m.news_id,t.id)
+        SELECT a.*,p.created_at,CASE WHEN p.anonymous THEN '匿名用户'
+            WHEN u.closed THEN '已注销用户' ELSE u.nickname END AS sender
+        FROM activity a LEFT JOIN posts p ON p.topic_id=a.topic AND p.post_number=a.latest
+        LEFT JOIN users u ON u.forum_user_id=p.author_id""", tuple(by_id))
+    for row in rows:
+        item = by_id[row['news_id']]
+        item['commentCount'] = row['total']
+        if row['latest']:
+            item['lastReply'] = dict(href=floor_path(row['topic'], row['latest']), sender=row['sender'],
+                                     when=local_time(row['created_at'], True), stamp=row['created_at'])
+
+
+def watch(conn, news_id, actor, enabled):
+    if enabled:
+        conn.execute('INSERT INTO news_watches VALUES(?,?) ON CONFLICT DO NOTHING', (news_id, actor))
+    else:
+        conn.execute('DELETE FROM news_watches WHERE news_id=? AND user_id=?', (news_id, actor))
