@@ -4,7 +4,7 @@
 {% block title %}{{ item.topic.title }} · {{ '数学新闻 · Mathesis' if newsArticle else '数学社区' }}{% endblock %}
 {% block body_class %}{{ "ct-page" if campusUI else "discussion-page" }}{% endblock %}
 {% block head %}
-{% if newsArticle %}<link rel="stylesheet" href="/static/campus-news.css?v=3">{% endif %}
+{% if newsArticle %}<link rel="stylesheet" href="/static/campus-news.css?v=4"><script defer src="/static/news-actions.js?v=1"></script>{% endif %}
 {% if campusUI %}{% include "_campus_discussion_assets.html" %}{% endif %}
 <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
 <link rel="stylesheet" href="/static/discussion-window.css?v=l184-bo">
@@ -69,7 +69,7 @@
       {% set thread_actions %}
       <div class="thread-actions" aria-label="主题操作">
         {% if not campusUI %}{% if replyLocked %}<p class="state">该主题已锁定，暂不能回复。</p>{% else %}<a class="thread-primary-action" href="/discussions/{{ item.topic.id }}/reply">回复讨论</a>{% endif %}{% endif %}
-        {% if bookmarkAvailable | default(false) %}
+        {% if not newsArticle and bookmarkAvailable | default(false) %}
         {% if bookmarkState %}<form method="post" action="/discussions/{{ item.topic.id }}/bookmark">
           <input type="hidden" name="csrf" value="{{ bookmarkState.csrf }}">
           <input type="hidden" name="returnTo" value="{{ bookmarkReturnTo }}">

@@ -63,7 +63,7 @@ def _create(conn, row):
     return topic
 
 
-def attach_activity(conn, items):
+def attach_activity(conn, items, user=None):
     """One query per archive page. Match the public floor count, excluding the opening."""
     from site_app.campus_inbox import local_time
     from site_app.floor_links import floor_path
@@ -72,6 +72,7 @@ def attach_activity(conn, items):
     if not by_id:
         return
     ids = ','.join('?' for _ in by_id)
+    actor = user['forum_user_id'] if user else None
     rows = conn.execute(f"""WITH activity AS (
         SELECT m.news_id,t.id AS topic,count(p.id) AS total,max(p.post_number) AS latest
         FROM news_threads m JOIN topics t ON t.id=m.topic_id
@@ -81,13 +82,19 @@ def attach_activity(conn, items):
             AND EXISTS(SELECT 1 FROM users WHERE forum_user_id=p.author_id)
         WHERE m.news_id IN ({ids}) AND t.state='published' AND t.visibility='public' AND c.visibility='public'
         GROUP BY m.news_id,t.id)
-        SELECT a.*,p.created_at,CASE WHEN p.anonymous THEN '匿名用户'
+        SELECT a.*,p.created_at,
+            (SELECT count(*) FROM likes WHERE topic_id=a.topic AND post_number=1) AS likes,
+            EXISTS(SELECT 1 FROM likes WHERE topic_id=a.topic AND post_number=1 AND user_id=?) AS liked,
+            EXISTS(SELECT 1 FROM topic_bookmarks WHERE topic_id=a.topic AND user_id=?) AS saved,
+            CASE WHEN p.anonymous THEN '匿名用户'
             WHEN u.closed THEN '已注销用户' ELSE u.nickname END AS sender
         FROM activity a LEFT JOIN posts p ON p.topic_id=a.topic AND p.post_number=a.latest
-        LEFT JOIN users u ON u.forum_user_id=p.author_id""", tuple(by_id))
+        LEFT JOIN users u ON u.forum_user_id=p.author_id""", (*by_id, actor, actor))
     for row in rows:
         item = by_id[row['news_id']]
         item['commentCount'] = row['total']
+        item['actions'] = dict(topic=row['topic'], likes=row['likes'], liked=bool(row['liked']),
+                               saved=bool(row['saved']), csrf=user['csrf'] if user else None)
         if row['latest']:
             item['lastReply'] = dict(href=floor_path(row['topic'], row['latest']), sender=row['sender'],
                                      when=local_time(row['created_at'], True), stamp=row['created_at'])

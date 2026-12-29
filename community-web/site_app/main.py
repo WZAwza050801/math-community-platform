@@ -551,7 +551,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                     latest=period == 'latest' and not date, selected_date=date, kind=kind,
                                     field=field, include_problems=may_read_candidates(conn, request))
                 from site_app.news_threads import attach_activity
-                attach_activity(conn, listing['items'])
+                from site_app.writes import _optional_user
+                attach_activity(conn, listing['items'], _optional_user(conn, request))
             return _page(request, 'campus_news_list.html', {
                 'listing': listing, 'period': period, 'selected_date': date, 'kind': kind,
                 'today': datetime.now(NEWS_TIMEZONE).date().isoformat(),
@@ -851,6 +852,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     from site_app.campus_news import article_context
                     article = article_context(news_detail(conn, _origin(request), linked['slug'],
                                                           include_research=include_research), request.query_params)
+                    from site_app.news_threads import attach_activity
+                    attach_activity(conn, [article['item']], user)
                     article['watching'] = bool(user and conn.execute(
                         'SELECT 1 FROM news_watches WHERE news_id=? AND user_id=?',
                         (article['item']['id'], user['forum_user_id'])).fetchone())

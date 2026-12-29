@@ -209,3 +209,41 @@ def test_news_activity_and_watched_notifications(reader):
         db.execute("UPDATE posts SET state='pending' WHERE id=?", (post,))
     assert '0 条评论' in client.get(listing).text and '最新回复' not in client.get(listing).text
     assert '评论了你关注的新闻' not in client.get(inbox).text
+
+
+def test_news_toolbar_uses_first_floor_and_private_bookmarks(reader):
+    from site_app.news_threads import initialize
+
+    client, out = reader
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        initialize(db)
+        topic = db.execute("SELECT topic_id FROM news_threads WHERE news_id='synthetic-news'").fetchone()[0]
+    archive, article = '/news?kind=editor', '/news/synthetic-news'
+    like = f'/api/v1/discussions/{topic}/posts/1/like'
+    save = f'/api/v1/me/bookmarks/{topic}'
+    headers = {'x-csrf-token': 'member'}
+    assert client.post(like, json={'desired': True}).status_code == 403
+    assert client.put(save, json={}).status_code == 403
+    for _ in range(2):
+        assert client.post(like, json={'desired': True}, headers=headers).json()['likeCount'] == 1
+        assert client.put(save, json={}, headers=headers).json()['saved']
+    for path in (archive, article, f'/discussions/{topic}?window=1'):
+        html = client.get(path).text
+        assert f'data-news-topic="{topic}"' in html
+        assert '已赞</span><b>1</b>' in html and '已收藏</span>' in html
+        assert 'href="/account/share/news/synthetic-news"' in html
+        assert 'data-news-copy href="/news/synthetic-news"' in html
+    assert '关于零点分布' in client.get('/account/bookmarks').text
+    assert client.get('/account/share/news/synthetic-news').status_code == 200
+    client.cookies.set('session', 'peer')
+    html = client.get(archive).text
+    assert '点赞</span><b>1</b>' in html and '已收藏</span>' not in html
+    client.cookies.set('session', 'member')
+    assert not client.delete(save, headers=headers).json()['saved']
+    assert client.post(like, json={'desired': False}, headers=headers).json()['likeCount'] == 0
+    assert '已收藏</span>' not in client.get(article).text
+    with closing(connect(out / 'index.sqlite')) as db, db:
+        db.execute("UPDATE topics SET visibility='private' WHERE id=?", (topic,))
+    assert 'data-news-topic' not in client.get(archive).text
+    assert client.post(like, json={'desired': True}, headers=headers).status_code == 404
+    assert client.put(save, json={}, headers=headers).status_code == 404

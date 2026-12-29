@@ -1,0 +1,36 @@
+{% set action = item.actions %}
+<div class="cn-tools" data-news-topic="{{ action.topic }}" role="group" aria-label="{{ item.title }} 的互动操作">
+  {% if action.csrf %}
+  <form data-news-action="like" method="post" action="/discussions/{{ action.topic }}/posts/1/like">
+    <input type="hidden" name="likeCsrf" value="{{ action.csrf }}">
+    <input type="hidden" name="desired" value="{{ 0 if action.liked else 1 }}">
+    <button type="submit" aria-pressed="{{ 'true' if action.liked else 'false' }}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21H3V10h4zm0-11 5-8c2 0 3 2 2 5l-.5 2H20a2 2 0 0 1 2 2.5l-2 8a2 2 0 0 1-2 1.5H7Z"/></svg>
+      <span>{{ '已赞' if action.liked else '点赞' }}</span><b>{{ action.likes }}</b>
+    </button>
+  </form>
+  {% endif %}
+  <a class="cn-count" href="{{ ('/news/' ~ (item.slug | urlencode) ~ detailQuery) if not newsArticle else '' }}#comments" aria-label="{{ item.title }}，{{ item.commentCount }} 条评论">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9L4 22v-4.8a2 2 0 0 1-1-1.7V5.5a2 2 0 0 1 2-2Z"/></svg>
+    {{ item.commentCount }} 条评论
+  </a>
+  {% if action.csrf %}
+  <form data-news-action="save" method="post" action="/discussions/{{ action.topic }}/bookmark">
+    <input type="hidden" name="csrf" value="{{ action.csrf }}">
+    <input type="hidden" name="action" value="{{ 'remove' if action.saved else 'save' }}">
+    <button type="submit" aria-pressed="{{ 'true' if action.saved else 'false' }}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-7-5-7 5Z"/></svg>
+      <span>{{ '已收藏' if action.saved else '收藏' }}</span>
+    </button>
+  </form>
+  {% endif %}
+  <details class="cn-share">
+    <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3l8 8-8 8v-5c-6 0-9 2-12 6 1-8 5-12 12-12Z"/></svg>分享</summary>
+    <div>
+      <a data-news-copy href="/news/{{ item.slug | urlencode }}">复制链接</a>
+      <button type="button" data-news-native hidden>系统分享</button>
+      <a href="/account/share/news/{{ item.slug | urlencode }}">站内分享 ↗</a>
+    </div>
+  </details>
+  <span class="cn-result" role="status"></span>
+</div>

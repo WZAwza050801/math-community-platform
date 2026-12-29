@@ -5,7 +5,7 @@
       <h1>{{ item.title }}</h1>
       <p>
         {% if newsArticle %}<span>1 楼 · 新闻正文</span>{% endif %} <span class="cn-badge">{{ item.sourceName }}</span>
-        <a href="/account/share/news/{{ item.slug | urlencode }}">分享新闻 ↗</a>
+        {% if not item.actions %}<a href="/account/share/news/{{ item.slug | urlencode }}">分享新闻 ↗</a>{% endif %}
         {% if item.archiveDate %}<a href="/news?date={{ item.archiveDate }}" title="查看当天归档"><time datetime="{{ item.archiveDate }}">{{ item.archiveDate }}</time></a>{% endif %}
         {% if item.byline %} · {{ item.byline }}{% endif %}
         · 阅读约 {{ minutes }} 分钟
@@ -29,6 +29,7 @@
     {{ articleHtml | safe }}
     {% endif %}
   </div>
+  {% if item.actions %}{% include "_news_actions.html" %}{% endif %}
   <nav class="cn-actions" aria-label="来源及关联内容">
     <a class="cn-button" href="{{ item.sourceUrl }}" rel="noopener noreferrer">查看原始来源</a>
     {% for uid in item.problemUids %}

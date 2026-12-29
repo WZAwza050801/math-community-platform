@@ -107,3 +107,21 @@
 .cn-comment-head form { margin:0; }
 .ct .cn-comment-head button { font-size:13px; color:var(--accent); background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:6px 12px; cursor:pointer; }
 .ct .cn-comment-head button:hover, .ct .cn-comment-head button[aria-pressed=true] { background:var(--tint); }
+
+.cn .cn-tools { position:relative; max-width:360px; display:flex; gap:2px 16px; align-items:center; flex-wrap:wrap; margin-top:8px; color:var(--muted); font-size:13px; line-height:1.4; }
+.cn .cn-tools :is(button,summary,.cn-count) { display:inline-flex; align-items:center; gap:5px; font:inherit; color:inherit; cursor:pointer; padding:6px 0; min-height:32px; box-sizing:border-box; background:none; border:0; }
+.cn .cn-tools svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; }
+.cn .cn-tools b { font-weight:500; font-variant-numeric:tabular-nums; }
+.cn .cn-tools :is(button:hover,button[aria-pressed=true],summary:hover,.cn-count:hover) { color:var(--accent); }
+.cn .cn-tools button[aria-pressed=true] svg { fill:currentColor; }
+.cn .cn-tools button:disabled { opacity:.6; }
+.cn .cn-tools [hidden], .cn-share summary::-webkit-details-marker { display:none; }
+.cn-share summary { list-style:none; }
+.cn .cn-share > div { display:flex; position:absolute; right:0; top:100%; z-index:5; border:1px solid var(--line); border-radius:10px; padding:5px 10px; background:var(--panel); box-shadow:0 5px 22px #1424431a; gap:14px; flex-wrap:wrap; }
+.cn .cn-share > div a { display:flex; align-items:center; min-height:32px; }
+.cn .cn-result:not(:empty) { flex-basis:100%; color:var(--ink); }
+.cn .cn-row .cn-activity { margin-top:0; }
+@media (max-width:540px) {
+  .cn .cn-tools { gap:2px 12px; }
+  .cn .cn-tools :is(button,summary,.cn-count) { min-height:40px; }
+}
