@@ -16,9 +16,43 @@ from site_app.research_access_l184 import enabled, may_read_candidates
 PATH = '/audit-problems/'
 SNAPSHOT = 'audit-reading-1090.json'
 SHA256 = 'd3f8b349cc361ee5ab46299347f02de7227a1b7aa30b53be26b6bcbf53f7c318'
-GRADES = {'B': '少量待补', 'C': '重要缺口', 'E': '疑误或冲突'}
+PLAN_SHA256 = '282eeddeb963431bf80f90d71fb811a90040aeaa6547826845771c68df8f37e9'
+GRADES = {'B': '少量待补', 'C': '重要缺口', 'D': '来源严重不足', 'E': '疑误或冲突'}
 KINDS = {'added': '新增题目', 'existing': '原有题目', 'candidate': '外部候选'}
 SIZE = 30
+
+
+def _append_batches(folder, index):
+    """Each linked file contains exactly one sealed batch from the frozen continuation."""
+    if not folder.exists():
+        return
+    plan = (folder / 'uids.txt').read_bytes()
+    if hashlib.sha256(plan).hexdigest() != PLAN_SHA256:
+        raise ValueError('Unexpected continuation schedule')
+    scheduled = plan.decode('ascii').splitlines()
+    previous = SHA256
+    fields = {'uid', 'key', 'title', 'msc', 'grade', 'checked', 'markdown', 'kind', 'batch', 'pending'}
+    for batch, path in enumerate(sorted(folder.glob('b*.json')), 54):
+        raw = path.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        if path.is_symlink() or batch > 100 or path.name != f'b{batch:03}-{digest}.json':
+            raise ValueError('Unbound or out-of-order reading batch')
+        payload = json.loads(raw)
+        items = payload['rows']
+        if (payload['previous'] != previous or payload['batch'] != batch or len(items) != 20
+                or not re.fullmatch('[a-f0-9]{64}', payload['checkpoint'])
+                or not re.fullmatch('[a-f0-9]{64}', payload['receipt'])):
+            raise ValueError('Invalid reading receipt')
+        for number, row in enumerate(items, (batch - 1) * 20 + 1):
+            if (set(row) != fields or row['uid'] != scheduled[number - 1061] or row['uid'] in index
+                    or row['key'] != str(number) or row['batch'] != batch or row['kind'] != 'added'
+                    or row['grade'] not in GRADES or not isinstance(row['pending'], list)
+                    or not isinstance(row['msc'], list) or not row['msc']
+                    or not all(isinstance(v, str) and v.strip() for v in (
+                        row['title'], row['markdown'], row['checked'], *row['msc'], *row['pending']))):
+                raise ValueError('Unexpected reading row')
+            index[row['uid']] = row
+        previous = digest
 
 
 def _load(path, original):
@@ -30,6 +64,7 @@ def _load(path, original):
     existing = {r['uid'] for r in items if r['kind'] == 'existing'}
     if len(items) != len(index) or existing != original:
         raise ValueError('Inconsistent campus reading catalog')
+    _append_batches(path.with_name('audit-batches'), index)
     return index
 
 
@@ -55,11 +90,12 @@ def install(app):
         return
     try:
         index = _load(path, state.campus_trial_uids)
-    except (ValueError, OSError):
+    except (ValueError, OSError, KeyError, IndexError, TypeError):
         logging.getLogger(__name__).error('Campus AI reading snapshot failed validation. Reading disabled.')
         return
     state.audit_reading_count = len(index)
     state.expert_index = index
+    # This key identifies the original queue. Adding UIDs must preserve its existing tasks.
     state.expert_snapshot = SHA256
     from site_app import expert_review
     expert_review.install(app)
