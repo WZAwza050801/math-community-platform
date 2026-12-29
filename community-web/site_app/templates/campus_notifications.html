@@ -19,7 +19,7 @@
       <a href="?kind={{ value }}&amp;unread={{ unread|default('0') }}" {% if kind|default('all') == value %}aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>
-    {% if kind == 'news' %}<p><a class="ac-btn" href="/news?manage=1#subscriptions">管理研究方向订阅</a></p>{% endif %}
+    {% if kind == 'news' %}<p><a class="ac-btn" href="/news?manage=1#subscriptions">订阅与提醒设置</a></p>{% endif %}
     <ul class="ib-notice-list" aria-label="站内通知">
       {% for item in items %}
       <li data-kind="{{ item.kind }}">

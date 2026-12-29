@@ -4,6 +4,8 @@ from site_app.read_api import news_source_href
 
 
 def initialize(conn):
+    from site_app.news_mail import initialize as initialize_delivery
+    initialize_delivery(conn)
     conn.execute("""CREATE TABLE IF NOT EXISTS news_threads(
         news_id TEXT PRIMARY KEY REFERENCES news(id),
         topic_id INTEGER UNIQUE NOT NULL REFERENCES topics(id))""")
@@ -28,6 +30,9 @@ def sync(conn, news_id=None, *, notify_ids=()):
     for row in rows:
         topic = row['thread']
         if not (row['state'] == 'published' and row['source_name'] and news_source_href(row['source_url'])):
+            if topic:
+                conn.execute("""UPDATE news_outbox SET status='cancelled',batch=NULL
+                    WHERE news_id=? AND status IN ('pending','sending')""", (row['id'],))
             if topic and conn.execute("""UPDATE topics SET visibility='news_withdrawn',version=version+1
                     WHERE id=? AND visibility='public'""", (topic,)).rowcount:
                 reindex_topic(conn, topic)

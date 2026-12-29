@@ -73,14 +73,21 @@ def _claim(db, now):
 
 
 def _deliver(db, config, origin, uid):
+    def build():
+        user = db.execute("""SELECT email,handle FROM users WHERE forum_user_id=?
+                             AND closed=0 AND email_verified=1""", (uid,)).fetchone()
+        return welcome_message(config, origin, user) if user else None
+
+    return send_message(config, build)
+
+
+def send_message(config, build):
     phase = 'connect'
     try:
         with config.connection() as smtp:
-            user = db.execute("""SELECT email,handle FROM users WHERE forum_user_id=?
-                                 AND closed=0 AND email_verified=1""", (uid,)).fetchone()
-            if not user:
+            msg = build()
+            if msg is None:
                 return 'cancelled', ''
-            msg = welcome_message(config, origin, user)
             phase = 'sending'
             refused = smtp.send_message(msg)
             if refused:
@@ -133,6 +140,8 @@ async def delivery_worker(app):
         yield
         return
 
+    from site_app import news_mail
+    app.state.news_mail_enabled = True
     wake = app.state.welcome_wakeup = asyncio.Event()
     stopping = False
 
@@ -141,6 +150,9 @@ async def delivery_worker(app):
             wake.clear()
             try:
                 if await asyncio.to_thread(process_one, settings, config):
+                    continue
+                if await asyncio.to_thread(news_mail.process_one, settings, config):
+                    await asyncio.sleep(0.5)
                     continue
             except Exception as exc:
                 log.error('Campus welcome worker error (%s)', type(exc).__name__)
@@ -158,3 +170,4 @@ async def delivery_worker(app):
         wake.set()
         await task
         app.state.welcome_wakeup = None
+        app.state.news_mail_enabled = False

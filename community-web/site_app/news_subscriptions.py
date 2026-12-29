@@ -4,12 +4,14 @@ from urllib.parse import quote
 
 from site_app.campus_news import FIELDS, direct_fields, select_field
 from site_app.errors import ApiError
+from site_app import news_mail
 
 
 def preferences(conn, user):
     selected = sorted(r[0] for r in conn.execute(
         'SELECT field FROM news_subscriptions WHERE user_id=?', (user['forum_user_id'],)))
-    return dict(selected=selected, previous=','.join(selected), csrf=user['csrf'])
+    return dict(selected=selected, previous=','.join(selected), csrf=user['csrf'],
+                verified=bool(user['email_verified']), delivery=news_mail.preferences(conn, user['forum_user_id']))
 
 
 def fields_for(conn, row):
@@ -33,12 +35,15 @@ def notify(conn, row, topic):
         SELECT 'ntf-' || lower(hex(randomblob(16))), recipient, '你订阅的研究方向有新文章。', ?, 1,
                strftime('%Y-%m-%dT%H:%M:%SZ','now'), 'news', ?
         FROM (SELECT DISTINCT s.user_id AS recipient FROM news_subscriptions s
-              JOIN users u ON u.forum_user_id=s.user_id AND u.closed=0 WHERE s.field IN ({marks}))
+              JOIN users u ON u.forum_user_id=s.user_id AND u.closed=0
+              LEFT JOIN news_delivery d ON d.user_id=s.user_id
+              WHERE COALESCE(d.onsite,1)=1 AND s.field IN ({marks}))
         WHERE true ON CONFLICT(user_id,event_key) WHERE event_key IS NOT NULL DO NOTHING""",
         (topic, f'news-field:{topic}', *fields))
+    news_mail.enqueue(conn, row['id'], fields)
 
 
-def update(conn, user, form):
+def update(conn, user, form, *, mail_available=False):
     actor = user['forum_user_id']
     mode = form.get('mode')
     if mode == 'replace':
@@ -47,9 +52,11 @@ def update(conn, user, form):
         selected = {k[6:] for k in form if k.startswith('field:')}
         if selected - FIELDS.keys():
             raise ApiError(422, 'invalid_field', '请选择已有研究方向。')
+        news_mail.configure(conn, user, form, mail_available)
         conn.execute('DELETE FROM news_subscriptions WHERE user_id=?', (actor,))
         conn.executemany('INSERT INTO news_subscriptions(user_id,field) VALUES(?,?)',
                          [(actor, code) for code in selected])
+        news_mail.cancel_unwanted(conn, actor)
         return '/news?updated=1#subscriptions'
     field = form.get('field')
     if mode not in ('follow', 'unfollow') or not isinstance(field, str) or field not in FIELDS:
@@ -65,4 +72,5 @@ def update(conn, user, form):
         conn.execute('INSERT INTO news_subscriptions VALUES(?,?) ON CONFLICT DO NOTHING', (actor, field))
     else:
         conn.execute('DELETE FROM news_subscriptions WHERE user_id=? AND field=?', (actor, field))
+        news_mail.cancel_unwanted(conn, actor)
     return '/news/' + quote(slug, safe='') + '#article-fields'

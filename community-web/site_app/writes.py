@@ -715,7 +715,8 @@ def install(app: FastAPI) -> None:
         with _db(request) as conn:
             user = _require_user(conn, request)
             _check_staff_csrf(user, form)
-            target = _run(conn, lambda: update(conn, user, form))
+            available = getattr(request.app.state, 'news_mail_enabled', False)
+            target = _run(conn, lambda: update(conn, user, form, mail_available=available))
         return RedirectResponse(target, status_code=303, headers={'Cache-Control': 'private, no-store'})
 
     @app.post("/discussions/{topic_id}/news-watch")
@@ -5021,6 +5022,8 @@ def _close_account(conn, payload: dict, actor) -> dict:
     erase_identity(conn, actor_id)
     if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='news_subscriptions'").fetchone():
         conn.execute('DELETE FROM news_subscriptions WHERE user_id=?', (actor_id,))
+        conn.execute('DELETE FROM news_delivery WHERE user_id=?', (actor_id,))
+        conn.execute('DELETE FROM news_outbox WHERE user_id=?', (actor_id,))
     from site_app.trial_editions import installed as trial_editions_installed
     if trial_editions_installed(conn):
         conn.execute('DELETE FROM trial_correction_intents WHERE actor=?', (actor_id,))

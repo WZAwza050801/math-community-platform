@@ -160,3 +160,16 @@
   .cn-choices input { flex-shrink:0; }
   .cn-choices label { min-height:42px; }
 }
+
+.cn .cn-delivery { margin:14px 0; border:1px solid var(--line); border-radius:8px; padding:10px 14px; min-inline-size:0; }
+.cn .cn-delivery legend { padding:0 6px; font-weight:600; color:var(--ink); }
+.cn .cn-delivery > div { display:flex; flex-wrap:wrap; gap:4px 18px; }
+.cn .cn-delivery label { display:inline-flex; gap:6px; align-items:center; cursor:pointer; min-height:36px; }
+.cn .cn-delivery input { width:16px; height:16px; accent-color:var(--accent); margin:0; }
+.cn .cn-delivery label:has(:disabled) { cursor:default; color:var(--muted); }
+.cn .cn-delivery a { color:var(--accent); }
+.cn .cn-delivery p, .cn .cn-frequency { line-height:1.65; }
+@media (max-width:540px) {
+  .cn .cn-delivery label { min-height:42px; }
+  .cn .cn-delivery > div { display:grid; grid-template-columns:1fr; gap:0; }
+}
