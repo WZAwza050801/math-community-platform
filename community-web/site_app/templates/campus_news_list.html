@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}数学新闻 · Mathesis{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="/static/campus-news.css?v=1">
+<link rel="stylesheet" href="/static/campus-news.css?v=7">
+<script defer src="/static/news-actions.js?v=1"></script>
 <script defer src="/static/campus-news.js?v=1"></script>
 {% endblock %}
 {% block body %}
@@ -19,11 +20,55 @@
     <a href="/search?scope=news">搜索新闻</a>
     <a href="/account/news">我的投稿</a>
   </nav>
+  {% if subscriptions %}
+  <section id="subscriptions" class="cn-sub" aria-label="研究方向订阅">
+    <details{% if request.query_params.get('manage') == '1' %} open{% endif %}>
+      <summary>订阅研究方向 <span>已关注 {{ subscriptions.selected|length }} 个</span></summary>
+      <form action="/account/news/subscriptions" method="post">
+        <input type="hidden" name="csrf" value="{{ subscriptions.csrf }}">
+        <input type="hidden" name="mode" value="replace">
+        <input type="hidden" name="previous" value="{{ subscriptions.previous }}">
+        {% set delivery = subscriptions.delivery %}
+        {% set available = request.app.state.news_mail_enabled | default(false) %}
+        <input type="hidden" name="deliveryRevision" value="{{ delivery.revision }}">
+        <fieldset class="cn-delivery">
+          <legend>提醒方式</legend>
+          <label><input type="checkbox" name="onsite" value="1"{% if delivery.onsite %} checked{% endif %}>站内通知</label>
+          <p>邮件频率</p>
+          <div>
+          {% for key,label in [('off','不发邮件'),('instant','即时提醒'),('daily','每日新闻摘要')] %}
+            <label><input type="radio" name="frequency" value="{{ key }}"
+              {% if delivery.frequency == key %}checked{% endif %}
+              {% if key != 'off' and (not subscriptions.verified or (not available and delivery.frequency != key)) %}disabled{% endif %}>{{ label }}</label>
+          {% endfor %}
+          </div>
+          {% if not subscriptions.verified %}<p>请先<a href="/verify">验证邮箱</a>，再开启邮件提醒。</p>
+          {% elif not available %}<p>邮件服务暂不可用，你仍可使用站内通知。</p>
+          {% else %}<p>即时提醒每篇一封。每日摘要于北京时间 08:00 汇总发送，没有更新时不发信。</p>{% endif %}
+          <p>只提醒保存后新发布的文章。切换邮件频率会取消尚未发出的旧提醒。</p>
+        </fieldset>
+        <p>选择研究方向，取消勾选并保存可停止该方向的提醒。</p>
+        <div class="cn-choices">
+          {% for code, label in fields.items() %}
+          <label><input type="checkbox" name="field:{{ code }}" value="1"{% if code in subscriptions.selected %} checked{% endif %}>{{ label }}</label>
+          {% endfor %}
+        </div>
+        <button class="cn-button cn-primary" type="submit">保存订阅</button>
+      </form>
+    </details>
+    {% if request.query_params.get('updated') == '1' %}<p role="status">订阅已保存{% if not subscriptions.selected %}，尚未关注研究方向{% endif %}</p>{% endif %}
+    <p class="cn-frequency">{{ '站内通知已开启' if subscriptions.delivery.onsite else '站内通知已关闭' }} · {{ {'off':'不发邮件','instant':'即时邮件','daily':'每日摘要 · 北京时间 08:00'}[subscriptions.delivery.frequency] }} · <a href="/account/news/preview">预览摘要与测试发送</a></p>
+    <nav aria-label="已关注方向">
+      {% for code in subscriptions.selected if code in fields %}<a href="/news?field={{ code|urlencode }}">{{ fields[code] }}</a>{% endfor %}
+      <a href="/account/notifications?kind=news">订阅消息 ↗</a>
+    </nav>
+  </section>
+  {% endif %}
   <div class="cn-toolbar">
-    <nav class="cn-tabs" aria-label="新闻时间范围">
+    <nav class="cn-tabs" aria-label="新闻排序与时间范围">
       {% for key, label in tabs.items() %}
       <a href="{{ tabLinks[key] }}"{% if not selected_date and period == key %} aria-current="page"{% endif %}
-         title="{{ '按本站发布时间排序' if key == 'latest' else '按北京时间归档' }}">{{ label }}</a>
+         title="{{ label }}">{{ label }}</a>
       {% endfor %}
     </nav>
     <details class="cn-archive">
@@ -54,7 +99,15 @@
     </form>
   </div>
   {% if selected_date or period not in tabs or kind != 'all' or field %}
-  <p class="cn-active">{{ selected_date or periods[period] }} · {{ kinds[kind] }} · {{ fields.get(field, '全部领域') }} · {{ listing.total }} 条　<a href="/news">清除筛选</a></p>
+  <p class="cn-active">{{ selected_date or tabs.get(period, periods.get(period)) }} · {{ kinds[kind] }} · {{ fields.get(field, '全部领域') }} · {{ listing.total }} 条　<a href="/news">清除筛选</a></p>
+  {% endif %}
+  {% if period in ('hot', 'personal') and listing.total %}
+  <p class="cn-explain">
+    {% if period == 'personal' and listing.personalized %}根据你的研究方向、点赞、收藏和评论关注推荐，其余按热度与发布时间排列。
+    {% elif period == 'personal' %}暂时没有匹配的新闻，先看看{{ '热门内容' if listing.hasHeat else '近期发布' }}。点赞或收藏感兴趣的文章，可改善推荐。
+    {% elif listing.hasHeat %}按点赞数、参与评论的人数和发布时间综合排序。
+    {% else %}当前还没有公开互动，暂按发布时间排列。{% endif %}
+  </p>
   {% endif %}
   <div class="cn-results" role="table" aria-label="数学新闻">
     <div class="cn-columns" role="row">
@@ -63,7 +116,20 @@
     <div role="rowgroup" data-news-rows>
       {% for item in listing['items'] %}
       <div class="cn-row" role="row">
-        <div role="cell"><a class="cn-title" href="/news/{{ item.slug | urlencode }}{{ detailQuery }}">{{ item.title }}</a>{% if item.automatic %}<p class="focus-authors">{{ item.summary }}</p>{% endif %}</div>
+        <div role="cell">
+          {% if item.rank %}<div class="cn-rank">
+            {% if period == 'hot' %}<span class="cn-number" aria-label="第 {{ item.rank }} 名">{{ '%02d' | format(item.rank) }}</span>{% endif %}
+            {% if item.subject %}<span>{{ item.subject }}</span>{% endif %}
+            {% if item.reason %}<span class="cn-match">{{ item.reason }}</span>{% endif %}
+          </div>{% endif %}
+          <a class="cn-title" href="/news/{{ item.slug | urlencode }}{{ detailQuery }}">{{ item.title }}</a>{% if item.automatic %}<p class="focus-authors">{{ item.summary }}</p>{% endif %}
+          {% if item.commentCount is defined %}
+          {% include "_news_actions.html" %}
+          {% if item.lastReply %}<div class="cn-activity">
+            <a class="cn-latest" href="{{ item.lastReply.href }}">最新回复 · <bdi>{{ item.lastReply.sender }}</bdi> · <time datetime="{{ item.lastReply.stamp }}">{{ item.lastReply.when }}</time></a>
+          </div>{% endif %}
+          {% endif %}
+        </div>
         <div role="cell">{{ item.sourceName }}{% if item.automatic %}<span class="ac-sr"> · 自动收录预印本</span>{% endif %}</div>
         <div role="cell">{% if item.archiveDate %}<a href="/news?date={{ item.archiveDate }}&amp;kind={{ kind }}&amp;field={{ field }}" title="查看 {{ item.archiveDate }} 的归档"><time datetime="{{ item.archiveDate }}">{{ item.archiveDate[5:] if item.archiveDate[:4] == today[:4] else item.archiveDate }}</time></a>{% else %}—{% endif %}</div>
         <div role="cell" class="cn-refs"{% if not item.problemUids %} data-no-problems{% endif %}>

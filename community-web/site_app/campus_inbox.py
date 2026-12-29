@@ -42,12 +42,25 @@ def shared_link(body):
     path = rest.partition('\n')[0]
     if first.startswith('分享了') and re.fullmatch(
             r'/(?:problems/[A-Za-z0-9_-]{1,80}|papers/[A-Za-z0-9_-]{1,200}|discussions/[1-9][0-9]{0,17}'
+            r'|news/(?:[A-Za-z0-9_-]{1,200}|arxiv-[0-9]{4}\.[0-9]{4,5})'
             r'|s/[a-f0-9]{32}|account/spaces/[a-f0-9]{24}(?:/board|/document/read)?)', path):
         return path
 
 
 def problem_notice(conn, request, row):
     event, _, rest = (row['event_key'] or '').partition(':')
+    if event == 'news-field' and row['kind'] == 'news':
+        article = conn.execute("""SELECT n.slug,n.title FROM news n JOIN news_threads m ON m.news_id=n.id
+            WHERE m.topic_id=? AND n.state='published'""", (row['topic_id'],)).fetchone()
+        if article:
+            return dict(pageHref='/news/'+quote(article['slug'], safe=''), pageLabel=article['title'])
+        return {}
+    if event == 'expert-due':
+        from site_app.expert_actions import eligible
+        user = conn.execute('SELECT * FROM users WHERE forum_user_id=?',(row['user_id'],)).fetchone()
+        if getattr(request.app.state,'expert_index',None) and eligible(user) and may_read_candidates(conn,request):
+            return dict(pageHref='/staff/review-tasks?late=1',pageLabel='查看逾期任务')
+        return {}
     if event == 'contact-reply' and re.fullmatch('ct-[a-f0-9]{24}', rest):
         if conn.execute("SELECT 1 FROM contact_cases WHERE id=? AND user_id=? AND state='replied'",
                         (rest, row['user_id'])).fetchone():
@@ -92,7 +105,9 @@ def problem_notice(conn, request, row):
 def notification_details(conn, request, row):
     kind = row['kind']
     data = dict(when=local_time(row['created_at'], True), sender='站务小组')
-    if kind in ('mention', 'reply'):
+    if kind == 'news':
+        data.update(sender='数学新闻', **problem_notice(conn, request, row))
+    elif kind in ('mention', 'reply'):
         # inbox_page already checked publication, visibility and blocking in this transaction.
         post = conn.execute("""SELECT t.title, CASE WHEN p.anonymous THEN '匿名用户'
                                WHEN u.closed THEN '已注销用户' ELSE u.nickname END AS sender
@@ -101,11 +116,15 @@ def notification_details(conn, request, row):
                                WHERE p.topic_id=? AND p.post_number=?""",
                             (row['topic_id'], row['post_number'])).fetchone()
         if post:
-            actions = {'有人回复了你的主题。': '回复了你的讨论', '有人在公开讨论中提到了你。': '在讨论中提到了你',
+            actions = {'你关注的新闻有了新评论。': '评论了你关注的新闻',
+                       '有人回复了你的新闻评论。': '回复了你的新闻评论',
+                       '有人回复了你的主题。': '回复了你的讨论', '有人在公开讨论中提到了你。': '在讨论中提到了你',
                        '有人引用了你的楼层并提出质疑。': '引用了你的楼层并提出质疑'}
             data.update(sender=post['sender'], pageLabel=post['title'], body=actions.get(row['body'], row['body']))
     elif (row['event_key'] or '').startswith(('room:', 'spacejoin:', 'joined:', 'space-mention:', 'space-assign:', 'space-review:')):
         data.update(sender='研究空间', **problem_notice(conn, request, row))
+    elif (row['event_key'] or '').startswith('expert-due:'):
+        data.update(sender='审校提醒', **problem_notice(conn, request, row))
     elif (row['event_key'] or '').startswith('contact-reply:'):
         data.update(**problem_notice(conn, request, row))
     elif (row['event_key'] or '').startswith('friend:'):

@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 LEGACY_QUOTE_BODY = '有人引用了你的楼层并提出质疑。'
 VISIBLE_NOTIFICATION_SQL = """(n.kind <> 'mention_stale' AND (
-    NOT (n.kind IN ('reply','mention') OR (n.kind='legacy' AND n.body=?))
+    NOT (n.kind IN ('reply','mention','news') OR (n.kind='legacy' AND n.body=?))
     OR EXISTS (
         SELECT 1 FROM posts p JOIN topics t ON t.id=p.topic_id
         JOIN communities c ON c.id=t.community_id
@@ -36,6 +36,12 @@ def emit_reply_notifications(conn, post_id: int) -> int:
         return 0
     actor = post['author_id']
     recipients = {post['topic_author']: '有人回复了你的主题。'}
+    news = post['topic_author'] == 'system:news' and conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='news_watches'").fetchone()
+    if news:
+        recipients = {row['user_id']: '你关注的新闻有了新评论。' for row in conn.execute(
+            """SELECT w.user_id FROM news_watches w JOIN news_threads m ON m.news_id=w.news_id
+               JOIN news n ON n.id=m.news_id WHERE m.topic_id=? AND n.state='published'""", (post['topic_id'],))}
     if post['quote_topic_id'] and post['quote_post_number']:
         quoted = conn.execute(
             "SELECT p.author_id FROM posts p JOIN topics t ON t.id=p.topic_id "
@@ -44,7 +50,7 @@ def emit_reply_notifications(conn, post_id: int) -> int:
             (post['quote_topic_id'], post['quote_post_number']),
         ).fetchone()
         if quoted is not None:
-            recipients[quoted['author_id']] = LEGACY_QUOTE_BODY
+            recipients[quoted['author_id']] = '有人回复了你的新闻评论。' if news else LEGACY_QUOTE_BODY
     stamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     inserted = 0
     for recipient, body in recipients.items():

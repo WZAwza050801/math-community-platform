@@ -15,10 +15,11 @@
 <div class="ib-notices">
   <div class="ib-box ib-feed">
     <nav class="ib-tabs" aria-label="通知类型">
-      {% for value, label in [('all','全部'),('mention','提及我的'),('reply','讨论回复'),('review','审核结果'),('problem','题目更新')] %}
+      {% for value, label in [('all','全部'),('mention','提及我的'),('reply','讨论回复'),('review','审核结果'),('problem','题目更新'),('news','新闻订阅')] %}
       <a href="?kind={{ value }}&amp;unread={{ unread|default('0') }}" {% if kind|default('all') == value %}aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>
+    {% if kind == 'news' %}<p><a class="ac-btn" href="/news?manage=1#subscriptions">订阅与提醒设置</a></p>{% endif %}
     <ul class="ib-notice-list" aria-label="站内通知">
       {% for item in items %}
       <li data-kind="{{ item.kind }}">

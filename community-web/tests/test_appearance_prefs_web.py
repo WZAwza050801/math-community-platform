@@ -69,7 +69,8 @@ def test_home_scenes_keep_semantic_content_and_no_script_fallback(client):
     assert home.status_code == 200
     assert 'data-home-scenes' in home.text
     assert 'data-home-scene-canvas aria-hidden="true"' in home.text
-    assert '<h1>Mathesis 数学研究平台</h1>' in home.text
+    assert 'data-home-scenes aria-labelledby="home-hero-title"' in home.text
+    assert '<h1 id="home-hero-title">Mathesis 数学研究平台</h1>' in home.text
     assert 'href="/problems"' in home.text and 'href="/communities"' in home.text
     assert 'data-home-scene disabled' in home.text
     assert 'data-home-scene-mode disabled' in home.text

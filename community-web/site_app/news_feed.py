@@ -198,6 +198,7 @@ def fill_editions(path: Path, source: Arxiv, first: date, last: date, target: in
                     and news_source_href(row["source_url"])):
                 counts[row["archive_on"]] += 1
         stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        inserted = set()
         for edition in date_range(first, last):
             key = edition.isoformat()
             needed = max(0, target - counts[key])
@@ -211,11 +212,14 @@ def fill_editions(path: Path, source: Arxiv, first: date, last: date, target: in
                 """,
                 [paper.news_values(edition, stamp) for paper in selection],
             )
+            inserted.update('arxiv-' + paper.identifier for paper in selection)
             added += len(selection)
             counts[key] += len(selection)
             short += counts[key] < target
             print(f"{key}: {counts[key]} public (+{len(selection)})", flush=True)
         if added:
+            from site_app.news_threads import sync
+            sync(conn, notify_ids=inserted)
             reindex(conn)
     return {"added": added, "daysBelowTarget": short}
 

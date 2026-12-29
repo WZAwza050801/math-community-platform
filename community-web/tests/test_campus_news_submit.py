@@ -60,6 +60,9 @@ def test_submit_and_track_only_own_original_receipt(editions):
     published = client.get('/account/posts?state=published').text
     assert nid + ' · 已公开' in published and f'href="/news/{nid}"' in published
     assert 'formula-inline' in client.get('/news/' + nid).text
+    assert '取消关注评论' in client.get('/news/' + nid).text
+    with closing(connect(out / 'index.sqlite')) as db:
+        assert [r[0] for r in db.execute('SELECT user_id FROM news_watches WHERE news_id=?', (nid,))] == ['member']
     client.cookies.set('session', 'staff')
     assert client.post(url + '/withdraw', data=dict(csrf=csrf, listState='published', expectedVersion='2'),
                        follow_redirects=False).status_code == 303

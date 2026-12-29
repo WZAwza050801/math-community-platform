@@ -14,18 +14,22 @@ from site_app.trial_editions import current
 
 FIELDS = {**{key: value['label'] for key, value in RESEARCH_FIELDS.items()},
           **{f'math.{key}': label for key, label in SUBJECTS.items()}}
-TABS = {'latest': '最新', 'week': '本周', 'all': '全部'}
+TABS = {'latest': '最新', 'hot': '热门排行', 'personal': '为你推荐', 'week': '本周', 'all': '全部'}
+
+
+def direct_fields(row):
+    if row['id'].startswith('arxiv-'):
+        return {key for key, label in FIELDS.items() if key.startswith('math.') and
+                row['body'].startswith(f'研究方向　{label}（{key}）')}
+    return {key for key, label in FIELDS.items() if label in row['title'] or label in row['summary']}
 
 
 def select_field(conn, rows, field, include_problems):
     if field not in FIELDS:
         raise ApiError(422, 'invalid_field', '请选择有效的新闻领域。')
-    if field.startswith('math.'):
-        # Paper.news_values writes the primary arXiv classification on the first line.
-        prefix = f'研究方向　{FIELDS[field]}（{field}）'
-        return [row for row in rows if row['id'].startswith('arxiv-') and row['body'].startswith(prefix)]
-    if not include_problems:
-        return []
+    labelled = {row['id'] for row in rows if field in direct_fields(row)}
+    if field.startswith('math.') or not include_problems:
+        return [row for row in rows if row['id'] in labelled]
     subfields = RESEARCH_FIELDS[field]['subfields']
     matches = {uid for uid, topics in _verified_topics(conn).items() if topics.keys() & subfields.keys()}
     if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='trial_catalog_directions'").fetchone():
@@ -35,7 +39,7 @@ def select_field(conn, rows, field, include_problems):
     linked = [(row, matches.intersection(json.loads(row['problem_uids']))) for row in rows]
     candidates = {uid for _, ids in linked for uid in ids}
     visible = {uid for uid in candidates if current(conn, uid)}
-    return [row for row, ids in linked if ids & visible]
+    return [row for row, ids in linked if row['id'] in labelled or ids & visible]
 
 
 def archive_links(period, date, kind, field, cursor, next_cursor):

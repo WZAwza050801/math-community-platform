@@ -127,6 +127,8 @@ async def lifespan(app: FastAPI):
             conn.executescript(identity_schema)
             from site_app import audit_store
             audit_store.initialize(conn)
+            from site_app import news_threads
+            news_threads.initialize(conn)
             app.state.page_counter = PageCounter(settings.db_path)
             app.state.browse_slots = asyncio.Semaphore(6)
     if settings.demo_fixtures:
@@ -544,11 +546,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             period = request.query_params.get('period', 'latest')
             field = request.query_params.get('field', '')
             with _conn(request) as conn:
-                listing = news_list(conn, _origin(request), cursor=cursor, limit=6,
-                                    period='all' if period == 'latest' else period,
-                                    latest=period == 'latest' and not date, selected_date=date, kind=kind,
-                                    field=field, include_problems=may_read_candidates(conn, request))
+                from site_app.news_threads import attach_activity
+                from site_app.writes import _optional_user
+                user = _optional_user(conn, request)
+                include = may_read_candidates(conn, request)
+                if period in ('hot', 'personal') and not date:
+                    from site_app.news_discovery import ranked_list
+                    listing = ranked_list(conn, _origin(request), user, period, kind, field, cursor, include)
+                else:
+                    listing = news_list(conn, _origin(request), cursor=cursor, limit=6,
+                                        period='all' if period == 'latest' else period,
+                                        latest=period == 'latest' and not date, selected_date=date, kind=kind,
+                                        field=field, include_problems=include)
+                attach_activity(conn, listing['items'], user)
+                from site_app.news_subscriptions import preferences
+                subscriptions = preferences(conn, user) if user else None
             return _page(request, 'campus_news_list.html', {
+                'subscriptions': subscriptions,
                 'listing': listing, 'period': period, 'selected_date': date, 'kind': kind,
                 'today': datetime.now(NEWS_TIMEZONE).date().isoformat(),
                 **archive_links(period, date, kind, field, cursor, listing['nextCursor']),
@@ -574,6 +588,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if getattr(request.app.state, 'trial_release_selection', None):
             from site_app.campus_news import article_context
 
+            with _conn(request) as conn:
+                thread = conn.execute("""SELECT m.topic_id FROM news_threads m JOIN news n ON n.id=m.news_id
+                    JOIN topics t ON t.id=m.topic_id JOIN communities c ON c.id=t.community_id
+                    JOIN posts p ON p.topic_id=t.id AND p.post_number=1
+                    WHERE n.slug=? AND t.state='published' AND t.visibility='public'
+                    AND c.visibility='public' AND p.state='published'""", (slug,)).fetchone()
+            if thread and _forum_ok(request):
+                return page_discussion(thread['topic_id'], request, window=1)
             return _page(request, 'campus_news_detail.html', article_context(item, request.query_params))
         return _page(request, "news_detail.html", {"item": item})
 
@@ -830,6 +852,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # W8-12 二级标签：没挂标签时 topicTags 为 None，模板整块不渲染。
             from site_app.taxonomy import topic_tags
             topic_tags_view = topic_tags(conn, topic_id)
+            article = None
+            if campus:
+                linked = conn.execute("""SELECT n.slug FROM news_threads m JOIN news n ON n.id=m.news_id
+                    JOIN posts p ON p.topic_id=m.topic_id AND p.post_number=1 AND p.state='published'
+                    WHERE m.topic_id=?""", (topic_id,)).fetchone()
+                if linked:
+                    from site_app.campus_news import article_context
+                    article = article_context(news_detail(conn, _origin(request), linked['slug'],
+                                                          include_research=include_research), request.query_params)
+                    from site_app.news_threads import attach_activity
+                    attach_activity(conn, [article['item']], user)
+                    from site_app.news_discovery import related
+                    article['related'] = related(conn, article['item'], include_research)
+                    if user:
+                        from site_app.news_subscriptions import FIELDS, fields_for, preferences
+                        fields = fields_for(conn, {**article['item'],
+                                                  'problem_uids': json.dumps(article['item']['problemUids'])})
+                        article['fields'] = {code: FIELDS[code] for code in fields}
+                        article['subscriptions'] = preferences(conn, user)
+                    article['watching'] = bool(user and conn.execute(
+                        'SELECT 1 FROM news_watches WHERE news_id=? AND user_id=?',
+                        (article['item']['id'], user['forum_user_id'])).fetchone())
         for post in item["posts"]:
             post["html"] = render_blocks(post["blocks"])
             post['pageHref'] = floor_path(topic_id, post['postNumber'])
@@ -839,6 +883,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             post["reportIntent"] = "floor-report-" + secrets.token_hex(4)
             post['moderationIntent'] = 'floor-moderation-' + secrets.token_hex(8)
         response = _page(request, "discussion.html", {"item": item, "reportCsrfSupported": True,
+                                                        "newsArticle": article, "commentIntent": secrets.token_hex(16),
+                                                        "canComment": bool(user and user["email_verified"]),
                                                         "blockCsrfSupported": True, "correctionSupported": True,
                                                         'bookmarkAvailable': True, 'bookmarkState': bookmark_state, 'replyLocked': reply_locked,
                                                         'recommendations': recommendations, 'nextRecommendHref': next_recommend_href,
@@ -901,6 +947,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if item["aliasUsed"]:
             suffix = f"?{urlencode(origin_floor)}" if origin_floor else ""
             return RedirectResponse(f"/problems/{item['problemUid']}{suffix}", status_code=302)
+        if catalog_info:
+            from site_app.research_metadata_l188 import readable_title
+            for source in item["sources"]:
+                source["title"] = readable_title(source["title"])
         for source in item["sources"]:
             source["pageHref"] = _source_page_href(source["safeHref"], item["problemUid"], origin_floor)
         for event in item["events"]:

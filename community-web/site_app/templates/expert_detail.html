@@ -19,6 +19,14 @@
   <div class="er-row"><span class="er-badge">{{ releases[edition.review if edition else 'snapshot'] }}</span><a href="/audit-problems/{{ record.uid }}">试读原稿 ↗</a>
   {% if edition %}<a href="/problems/{{ record.uid }}?edition=original">主库第 {{ base }} 版 ↗</a>{% endif %}</div>
 </header>
+{% if deadline and (assigned or publisher) %}
+<div class="er-row">
+  {% if deadline.due %}
+  <span class="er-badge{% if deadline.status=='late' %} er-returned{% endif %}">{{ '已逾期 · ' if deadline.status=='late' else '' }}截止 {{ deadline.due }} 23:59（北京时间）</span>
+  {% else %}<small>本轮未设截止日期</small>{% endif %}
+  {% if publisher %}<a href="/staff/reviewer-workload?q={{ record.uid|urlencode }}#schedule">设置截止日与提醒 →</a>{% endif %}
+</div>
+{% endif %}
 {% if assigned %}
 <nav class="rt-jump" aria-label="审校步骤">
   {% if editable %}<a href="#revision">修订题目</a><a href="#confirm">送审检查</a>{% endif %}

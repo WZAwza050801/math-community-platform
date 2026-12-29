@@ -86,7 +86,9 @@
   </section>
 </div>
 <section id="owners" class="er-card">
-  <div class="bp-head"><h2>主审分工</h2><span>{{ owners|length }} 位主审</span></div>
+  <div class="bp-head"><h2>主审分工</h2><span>{{ owners|length }} 位主审</span>
+    {% if can_schedule %}<a href="/staff/reviewer-workload">人员工作量与截止日期 →</a>{% endif %}
+  </div>
   {% if owners %}
   <div class="bp-owners">
   {% for handle,load in owners %}

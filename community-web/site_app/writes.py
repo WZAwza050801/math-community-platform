@@ -706,6 +706,87 @@ def install(app: FastAPI) -> None:
             return _run(conn, lambda: _submit_news(conn, user, payload,
                                                   allow_problem_refs=may_read_candidates(conn, request)))
 
+    @app.get("/account/news/preview")
+    def news_preview(request: Request):
+        from site_app.news_mail import preview
+
+        if not getattr(request.app.state, 'trial_release_selection', None):
+            raise ApiError(404, 'not_found', '没有这个页面。')
+        with _db(request) as conn:
+            user = _optional_user(conn, request)
+            if not user or user['closed']:
+                return RedirectResponse('/login?next=/account/news/preview', status_code=303)
+            letter, revision = preview(conn, user['forum_user_id'], request.app.state.settings.public_origin)
+            address = user['email']
+            context = dict(letter=letter, revision=revision, csrf=user['csrf'],
+                           verified=user['email_verified'], masked=address[:1] + '***@' + address.partition('@')[2],
+                           enabled=getattr(request.app.state, 'news_mail_enabled', False))
+        response = _html(request, 'campus_news_preview.html', context)
+        response.headers['Cache-Control'] = 'private, no-store'
+        return response
+
+    @app.post("/account/news/preview/send")
+    async def news_preview_send(request: Request):
+        from site_app.news_mail import reserve_test, send_test
+
+        if not getattr(request.app.state, 'trial_release_selection', None):
+            raise ApiError(404, 'not_found', '没有这个页面。')
+        form = await _body(request)
+        settings = request.app.state.settings
+        with _db(request) as conn:
+            user = _require_user(conn, request)
+            _check_staff_csrf(user, form)
+            revision = _run(conn, lambda: reserve_test(conn, user, form, settings.public_origin,
+                                                       getattr(request.app.state, 'news_mail_enabled', False)))
+        status = await run_in_threadpool(send_test, settings, user['forum_user_id'], user['email'], revision)
+        if status == 'cancelled':
+            raise ApiError(409, 'changed', '请重新核对注册邮箱和摘要预览。')
+        if status == 'uncertain':
+            raise ApiError(503, 'uncertain', '无法确认投递结果，请先检查收件箱和垃圾邮件。')
+        if status != 'sent':
+            raise ApiError(503, 'unavailable', '测试邮件未发出，请稍后再试。')
+        return RedirectResponse('/account/news/preview?sent=1', status_code=303,
+                                headers={'Cache-Control': 'private, no-store'})
+
+    @app.post("/account/news/subscriptions")
+    async def news_subscriptions(request: Request):
+        from site_app.news_subscriptions import update
+        if not getattr(request.app.state, 'trial_release_selection', None):
+            raise ApiError(404, 'not_found', '没有这个页面。')
+        form = await _body(request)
+        with _db(request) as conn:
+            user = _require_user(conn, request)
+            _check_staff_csrf(user, form)
+            available = getattr(request.app.state, 'news_mail_enabled', False)
+            target = _run(conn, lambda: update(conn, user, form, mail_available=available))
+        return RedirectResponse(target, status_code=303, headers={'Cache-Control': 'private, no-store'})
+
+    @app.post("/discussions/{topic_id}/news-watch")
+    async def news_watch(request: Request, topic_id: int):
+        from site_app.news_threads import watch
+        from urllib.parse import quote
+
+        if not getattr(request.app.state, 'trial_release_selection', None) or not 0 < topic_id < 2**63:
+            raise ApiError(404, 'not_found', '没有这篇新闻。')
+        form = await _body(request)
+        with _db(request) as conn:
+            user = _require_user(conn, request)
+            _check_staff_csrf(user, form)
+            if form.get('enabled') not in ('0', '1'):
+                raise ApiError(422, 'invalid_field', '请选择是否关注评论。')
+
+            def apply():
+                news = conn.execute("""SELECT n.id,n.slug FROM news_threads m JOIN news n ON n.id=m.news_id
+                    JOIN posts p ON p.topic_id=m.topic_id AND p.post_number=1 AND p.state='published'
+                    WHERE m.topic_id=? AND n.state='published'""", (topic_id,)).fetchone()
+                if news is None or _public_topic(conn, topic_id) is None:
+                    raise ApiError(404, 'not_found', '没有这篇新闻。')
+                watch(conn, news['id'], user['forum_user_id'], form['enabled'] == '1')
+                return news['slug']
+
+            slug = _run(conn, apply)
+        return RedirectResponse('/news/' + quote(slug, safe='') + '#comments', status_code=303)
+
     @app.get("/account/news")
     def news_submit_page(request: Request):
         with _db(request) as conn:
@@ -1586,6 +1667,8 @@ def install(app: FastAPI) -> None:
             item['kind'] = row['kind'] if row['kind'] in {'reply', 'mention', 'review'} else 'system'
             if item['kind'] == 'review':
                 item['pageHref'], item['pageLabel'] = _review_notification_target(row)
+            elif row['kind'] == 'news':
+                item['kind'] = 'news'
             elif item['topicId'] and item['postNumber']:
                 item['pageHref'] = floor_path(item['topicId'], item['postNumber'])
         response = _html(
@@ -4422,6 +4505,9 @@ def _submit_news(conn, user, payload: dict, *, allow_problem_refs: bool = True) 
     else:
         saved = _save_news(conn, user, payload, None)
         _bind_lead(conn, payload, saved["newsId"], "member")
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='news_watches'").fetchone():
+            from site_app.news_threads import watch
+            watch(conn, saved['newsId'], user['forum_user_id'], True)
         body = {**saved, "duplicate": False, "origin": "member"}
     receipt = body
     if not body['duplicate']:
@@ -4658,6 +4744,8 @@ def _save_news(conn, user, payload: dict, news_id: str | None) -> dict:
     ).rowcount
     if changed != 1:
         raise ApiError(409, "version_conflict", "稿件已有新版本，请刷新后核对。")
+    from site_app.news_threads import sync
+    sync(conn, news_id)
     _notify_changed_archive_problems(conn, previously_verified)
     reindex(conn)
     return {"newsId": news_id, "state": current["state"], "version": current["version"] + 1}
@@ -4680,6 +4768,8 @@ def _publish_news(conn, news_id: str, payload: dict, *, withdraw: bool) -> dict:
     ).rowcount
     if changed != 1:
         raise ApiError(409, "version_conflict", "稿件已有新版本，请刷新后核对。")
+    from site_app.news_threads import sync
+    sync(conn, news_id, notify_ids=(news_id,) if current['state'] == 'draft' and not withdraw else ())
     _notify_changed_archive_problems(conn, previously_verified)
     reindex(conn)
     return {"newsId": news_id, "state": state, "version": current["version"] + 1}
@@ -4972,6 +5062,12 @@ def _close_account(conn, payload: dict, actor) -> dict:
     conn.execute('DELETE FROM contact_cases WHERE user_id = ?', (actor_id,))
     from site_app.academic_identity import erase as erase_identity
     erase_identity(conn, actor_id)
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='news_subscriptions'").fetchone():
+        conn.execute('DELETE FROM news_subscriptions WHERE user_id=?', (actor_id,))
+        conn.execute('DELETE FROM news_delivery WHERE user_id=?', (actor_id,))
+        conn.execute('DELETE FROM news_mail_tests WHERE user_id=?', (actor_id,))
+        conn.execute('DELETE FROM news_mail_log WHERE user_id=?', (actor_id,))
+        conn.execute('DELETE FROM news_outbox WHERE user_id=?', (actor_id,))
     from site_app.trial_editions import installed as trial_editions_installed
     if trial_editions_installed(conn):
         conn.execute('DELETE FROM trial_correction_intents WHERE actor=?', (actor_id,))

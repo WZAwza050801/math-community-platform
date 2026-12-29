@@ -9,7 +9,10 @@
   {% if peer or publication %}<link rel="stylesheet" href="/static/campus-peer.css?v=1">{% endif %}
   {% if release_history %}<link rel="stylesheet" href="/static/campus-history.css?v=1">{% endif %}
   {% if publication %}<link rel="stylesheet" href="/static/campus-publication.css?v=1">{% endif %}
-  {% if board %}
+  {% if workload %}
+    <link rel="stylesheet" href="/static/campus-workload.css?v=2">
+    {% if publisher %}<script defer src="/static/campus-workload.js?v=1"></script>{% endif %}
+  {% elif board %}
     <link rel="stylesheet" href="/static/campus-progress-board.css?v=1">
   {% elif record is defined or selection is defined or personal is defined or peer or publication %}
     <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
@@ -21,7 +24,9 @@
 {% endblock %}
 {% block body %}
 {% set private_label = '我的审校' if personal is defined else '专家审校' %}{% set private_reopen = root %}
-{% if board %}
+{% if workload %}
+  {% set private_label = '审校人员与排期' %}
+{% elif board %}
   {% set private_label = '题库质量与审校进度' %}
 {% elif publication %}
   {% set private_label = '发布审核' %}
@@ -43,7 +48,8 @@
     {% if editor and (not peer or task is defined) %}<a href="{{ back if peer else '/staff/peer-review' }}">待复核</a>{% endif %}
     {% if publisher and release_history %}<a href="/staff/publication">待发布</a>{% endif %}
     {% if publisher and (not publication or task is defined) %}<a href="{{ back if publication else '/staff/publication' }}">待发布</a>{% endif %}
-    {% if board or peer or personal is defined or publication %}<a href="/staff/question-bank">题库管理</a>
+    {% if workload %}<a href="/staff/bank-progress">审校进度</a>{% endif %}
+    {% if board or workload or peer or personal is defined or publication %}<a href="/staff/question-bank">题库管理</a>
     {% elif record is defined or selection is defined %}<a href="/staff/question-bank">题库管理</a><span>/</span>
     <span>{{ '审校详情' if record is defined else '批量核对' }}</span>{% else %}<span>专家审校工作台</span>{% endif %}
     <a href="/audit-problems/">审校试读 ↗</a>{% if editor or publisher or staff_role=='staff' %}<a href="/staff/problem-corrections">读者纠错 ↗</a>{% endif %}
