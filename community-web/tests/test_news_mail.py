@@ -84,7 +84,8 @@ def test_channels_cutoff_dedup_and_withdrawal(context, monkeypatch):
     assert not news_mail.process_one(settings, mail)
     digest = mail.sent[-1]
     assert str(digest['To']) == 'member@example.invalid' and '每日新闻摘要' in digest['Subject']
-    body = digest.get_content()
+    body = digest.get_body(preferencelist=('plain',)).get_content()
+    assert '阅读全文' in digest.get_body().get_content()
     assert first in body and second in body and dropped not in body and '#subscriptions' in body
     assert settings.public_origin + '/news/' in body and '学术报告' in body
 
@@ -137,3 +138,69 @@ def test_worker_with_fake_smtp(smtp, editions):
             break
         time.sleep(.05)
     assert len(smtp.sent) == 1 and '新闻更新' in smtp.sent[0]['Subject']
+
+
+PREVIEW = '/account/news/preview'
+
+
+def test_preview_and_send_only_to_self(context, monkeypatch):
+    import re
+    from site_app.pilot_mail import CampusMail
+
+    client, settings, mail = context
+    monkeypatch.setattr(CampusMail, 'from_settings', lambda settings: mail)
+    client.cookies.clear()
+    assert client.get(PREVIEW, follow_redirects=False).status_code == 303
+    assert client.post(PREVIEW+'/send').status_code == 401
+    assert save(client, 'off').status_code == 303
+    with closing(connect(settings.db_path)) as db, db:
+        publish(db, '数论 <b> & 代数几何')
+        publish(db, '流体力学')
+    page = client.get(PREVIEW)
+    assert 'no-store' in page.headers['cache-control']
+    assert '数论 &lt;b&gt; &amp;' in page.text and '流体力学' not in page.text
+    assert not mail.sent and 'm***@example.invalid' in page.text
+    data = dict(csrf='member', revision=re.search('name="revision" value="(.*?)"', page.text)[1])
+    send = PREVIEW + '/send'
+    assert client.post(send, data={**data, 'csrf':'bad'}).status_code == 403
+    assert client.post(send, data={**data, 'email':'peer@example.invalid'}).status_code == 422
+    assert client.post(send, data=data).status_code == 200
+    assert client.post(send, data=data).status_code == 429
+    msg, = mail.sent
+    assert '【测试】' in msg['Subject'] and str(msg['To']) == 'member@example.invalid'
+    assert msg.get_body().get_content().strip() in page.text
+    assert '数论 <b> &' in msg.get_body(preferencelist=('plain',)).get_content()
+    with closing(connect(settings.db_path)) as db:
+        assert news_mail.preferences(db, 'member')['frequency'] == 'off'
+        assert not db.execute('SELECT * FROM news_outbox').fetchall()
+
+
+def test_preview_sample_and_revalidation(context, monkeypatch):
+    from site_app.pilot_mail import CampusMail
+
+    client, settings, mail = context
+    monkeypatch.setattr(CampusMail, 'from_settings', lambda settings: mail)
+    client.cookies.set('session', 'member')
+    send = PREVIEW + '/send'
+    with closing(connect(settings.db_path)) as db, db:
+        nid = publish(db)
+        letter, rev = news_mail.preview(db, 'member', settings.public_origin)
+        assert '示例' in letter['intro']
+        db.execute("UPDATE users SET email_verified=0 WHERE forum_user_id='member'")
+    data = dict(csrf='member', revision=rev)
+    assert client.post(send, data=data).status_code == 403
+    assert '发送测试邮件</button>' not in client.get(PREVIEW).text
+    with closing(connect(settings.db_path)) as db, db:
+        db.execute("UPDATE users SET email_verified=1 WHERE forum_user_id='member'")
+        _publish_news(db, nid, {'expectedVersion':2}, withdraw=True)
+    assert client.post(send, data=data).status_code == 409
+    assert news_mail.send_test(settings, 'member', 'peer@example.invalid', rev) == 'cancelled'
+    with closing(connect(settings.db_path)) as db, db:
+        publish(db)
+        data['revision'] = news_mail.preview(db, 'member', settings.public_origin)[1]
+    client.app.state.news_mail_enabled = False
+    assert client.post(send, data=data).status_code == 503
+    client.app.state.news_mail_enabled = True
+    mail.failure = smtplib.SMTPServerDisconnected()
+    assert client.post(send, data=data).status_code == 503
+    assert not mail.sent

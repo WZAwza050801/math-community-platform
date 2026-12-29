@@ -706,6 +706,48 @@ def install(app: FastAPI) -> None:
             return _run(conn, lambda: _submit_news(conn, user, payload,
                                                   allow_problem_refs=may_read_candidates(conn, request)))
 
+    @app.get("/account/news/preview")
+    def news_preview(request: Request):
+        from site_app.news_mail import preview
+
+        if not getattr(request.app.state, 'trial_release_selection', None):
+            raise ApiError(404, 'not_found', '没有这个页面。')
+        with _db(request) as conn:
+            user = _optional_user(conn, request)
+            if not user or user['closed']:
+                return RedirectResponse('/login?next=/account/news/preview', status_code=303)
+            letter, revision = preview(conn, user['forum_user_id'], request.app.state.settings.public_origin)
+            address = user['email']
+            context = dict(letter=letter, revision=revision, csrf=user['csrf'],
+                           verified=user['email_verified'], masked=address[:1] + '***@' + address.partition('@')[2],
+                           enabled=getattr(request.app.state, 'news_mail_enabled', False))
+        response = _html(request, 'campus_news_preview.html', context)
+        response.headers['Cache-Control'] = 'private, no-store'
+        return response
+
+    @app.post("/account/news/preview/send")
+    async def news_preview_send(request: Request):
+        from site_app.news_mail import reserve_test, send_test
+
+        if not getattr(request.app.state, 'trial_release_selection', None):
+            raise ApiError(404, 'not_found', '没有这个页面。')
+        form = await _body(request)
+        settings = request.app.state.settings
+        with _db(request) as conn:
+            user = _require_user(conn, request)
+            _check_staff_csrf(user, form)
+            revision = _run(conn, lambda: reserve_test(conn, user, form, settings.public_origin,
+                                                       getattr(request.app.state, 'news_mail_enabled', False)))
+        status = await run_in_threadpool(send_test, settings, user['forum_user_id'], user['email'], revision)
+        if status == 'cancelled':
+            raise ApiError(409, 'changed', '请重新核对注册邮箱和摘要预览。')
+        if status == 'uncertain':
+            raise ApiError(503, 'uncertain', '无法确认投递结果，请先检查收件箱和垃圾邮件。')
+        if status != 'sent':
+            raise ApiError(503, 'unavailable', '测试邮件未发出，请稍后再试。')
+        return RedirectResponse('/account/news/preview?sent=1', status_code=303,
+                                headers={'Cache-Control': 'private, no-store'})
+
     @app.post("/account/news/subscriptions")
     async def news_subscriptions(request: Request):
         from site_app.news_subscriptions import update
@@ -5023,6 +5065,7 @@ def _close_account(conn, payload: dict, actor) -> dict:
     if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='news_subscriptions'").fetchone():
         conn.execute('DELETE FROM news_subscriptions WHERE user_id=?', (actor_id,))
         conn.execute('DELETE FROM news_delivery WHERE user_id=?', (actor_id,))
+        conn.execute('DELETE FROM news_mail_tests WHERE user_id=?', (actor_id,))
         conn.execute('DELETE FROM news_outbox WHERE user_id=?', (actor_id,))
     from site_app.trial_editions import installed as trial_editions_installed
     if trial_editions_installed(conn):

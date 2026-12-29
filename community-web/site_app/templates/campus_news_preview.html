@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}摘要预览 · Mathesis{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/campus-news.css?v=7">{% endblock %}
+{% block body %}
+<article class="cn" style="max-width:720px;margin:auto;overflow-wrap:anywhere">
+  <nav class="cn-crumb" aria-label="面包屑"><a href="/news">数学新闻</a> / <a href="/news?manage=1#subscriptions">订阅设置</a> / 摘要预览</nav>
+  <h1>摘要预览</h1>
+  <p>使用已保存的订阅方向，最多展示 3 篇近期新闻。正式摘要于北京时间 08:00 汇总新文章，无更新时不发送。</p>
+  {% if letter.entries %}
+  <section class="cn-sub" aria-label="测试发送">
+    {% if request.query_params.get('sent') == '1' %}<p role="status">邮件服务已接收测试邮件，请查看收件箱或垃圾邮件。</p>{% endif %}
+    {% if not verified %}<p>请先<a href="/verify">验证邮箱</a>，再发送测试邮件。</p>
+    {% elif not enabled %}<p>邮件服务暂不可用，可先查看下方预览。</p>
+    {% else %}
+    <form method="post" action="/account/news/preview/send">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="revision" value="{{ revision }}">
+      <div>发往 {{ masked }} · 每分钟限一次，测试不会更改订阅设置。</div>
+      <button class="cn-button cn-primary" type="submit">发送测试邮件</button>
+    </form>
+    {% endif %}
+  </section>
+  <p class="cn-frequency">主题　{{ letter.subject }}</p>
+  {% include "news_email.html" %}
+  {% else %}<p>暂无可预览的公开新闻。</p>{% endif %}
+</article>
+{% endblock %}

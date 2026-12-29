@@ -57,7 +57,7 @@
       </form>
     </details>
     {% if request.query_params.get('updated') == '1' %}<p role="status">订阅已保存{% if not subscriptions.selected %}，尚未关注研究方向{% endif %}</p>{% endif %}
-    <p class="cn-frequency">{{ '站内通知已开启' if subscriptions.delivery.onsite else '站内通知已关闭' }} · {{ {'off':'不发邮件','instant':'即时邮件','daily':'每日摘要 · 北京时间 08:00'}[subscriptions.delivery.frequency] }}</p>
+    <p class="cn-frequency">{{ '站内通知已开启' if subscriptions.delivery.onsite else '站内通知已关闭' }} · {{ {'off':'不发邮件','instant':'即时邮件','daily':'每日摘要 · 北京时间 08:00'}[subscriptions.delivery.frequency] }} · <a href="/account/news/preview">预览摘要与测试发送</a></p>
     <nav aria-label="已关注方向">
       {% for code in subscriptions.selected if code in fields %}<a href="/news?field={{ code|urlencode }}">{{ fields[code] }}</a>{% endfor %}
       <a href="/account/notifications?kind=news">订阅消息 ↗</a>

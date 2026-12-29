@@ -2,11 +2,15 @@
 from contextlib import closing
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
+import hashlib
 import json
 import logging
+from pathlib import Path
 import secrets
 import time
 from urllib.parse import quote
+
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from site_app.db import connect
 from site_app.errors import ApiError
@@ -15,6 +19,9 @@ from site_app.welcome_mail import RETRY_SECONDS, send_message
 
 
 def initialize(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS news_mail_tests(
+        user_id TEXT PRIMARY KEY REFERENCES users(forum_user_id) ON DELETE CASCADE,
+        requested INTEGER NOT NULL)""")
     db.execute("""CREATE TABLE IF NOT EXISTS news_delivery(
         user_id TEXT PRIMARY KEY REFERENCES users(forum_user_id) ON DELETE CASCADE,
         onsite INTEGER NOT NULL DEFAULT 1 CHECK(onsite IN (0,1)),
@@ -108,11 +115,7 @@ def message(db, config, origin, batch, actor, frequency):
     if not user:
         return
     selected = {r[0] for r in db.execute('SELECT field FROM news_subscriptions WHERE user_id=?', (actor,))}
-    rows = db.execute("""SELECT n.*,o.fields, EXISTS (
-        SELECT 1 FROM news_threads m JOIN topics t ON t.id=m.topic_id
-        JOIN communities c ON c.id=t.community_id JOIN posts p ON p.topic_id=t.id AND p.post_number=1
-        WHERE m.news_id=n.id AND t.state='published' AND t.visibility='public'
-          AND c.visibility='public' AND p.state='published') AS visible
+    rows = db.execute(f"""SELECT n.*,o.fields, {VISIBLE} AS visible
         FROM news_outbox o JOIN news n ON n.id=o.news_id
         WHERE o.batch=? AND o.user_id=? AND o.status='sending'
         ORDER BY n.published_at DESC,n.id""", (batch, actor)).fetchall()
@@ -120,27 +123,109 @@ def message(db, config, origin, batch, actor, frequency):
     for row in rows:
         if (row['visible'] and row['state'] == 'published' and row['source_name'] and news_source_href(row['source_url'])
                 and selected.intersection(json.loads(row['fields'])).intersection(fields_for(db, row))):
-            title = ' '.join(row['title'].split())
-            summary = ' '.join(row['summary'].split())
-            if len(summary) > 160:
-                summary = summary[:159] + '…'
-            entries.append(f"{title}\n{summary}\n{origin}/news/{quote(row['slug'], safe='')}")
+            entries.append(entry(row, origin))
         else:
             with db:
                 db.execute("UPDATE news_outbox SET status='cancelled',batch=NULL WHERE batch=? AND news_id=?",
                            (batch, row['id']))
     if not entries:
         return
+    return compose(config, user['email'], digest(entries, origin, frequency))
+
+
+VISIBLE = """EXISTS (
+        SELECT 1 FROM news_threads m JOIN topics t ON t.id=m.topic_id
+        JOIN communities c ON c.id=t.community_id JOIN posts p ON p.topic_id=t.id AND p.post_number=1
+        WHERE m.news_id=n.id AND t.state='published' AND t.visibility='public'
+          AND c.visibility='public' AND p.state='published')"""
+TEMPLATE = Environment(loader=FileSystemLoader(Path(__file__).parent / 'templates'),
+                       autoescape=select_autoescape()).get_template('news_email.html')
+
+
+def entry(row, origin):
+    summary = ' '.join(row['summary'].split())
+    return dict(title=' '.join(row['title'].split()),
+                summary=summary[:159] + '…' if len(summary) > 160 else summary,
+                url=f"{origin}/news/{quote(row['slug'], safe='')}")
+
+
+def digest(entries, origin, frequency, sample=''):
+    label = '每日新闻摘要' if frequency == 'daily' else '新闻更新'
+    subject = ('【测试】' if sample else '') + f'Mathesis · {label} · {len(entries)} 篇'
+    return dict(subject=subject, label=label, entries=entries,
+                intro=sample or '你关注的数学方向有新文章。',
+                manage=origin + '/news?manage=1#subscriptions')
+
+
+def compose(config, address, letter):
     msg = EmailMessage()
     msg['From'] = config.sender
-    msg['To'] = config.email(user['email'])
+    msg['To'] = config.email(address)
     msg['Date'] = formatdate(localtime=True)
     msg['Message-ID'] = make_msgid(domain=config.sender.rsplit('@', 1)[1])
-    label = '每日新闻摘要' if frequency == 'daily' else '新闻更新'
-    msg['Subject'] = f'Mathesis · {label} · {len(entries)} 篇'
-    msg.set_content('你关注的数学方向有新文章。请连接校园网并登录阅读。\n\n' +
-                    '\n\n'.join(entries) + f'\n\n修改频率或关闭邮件\n{origin}/news?manage=1#subscriptions')
+    msg['Subject'] = letter['subject']
+    items = ['{title}\n{summary}\n{url}'.format(**item) for item in letter['entries']]
+    msg.set_content(letter['intro'] + '请连接校园网并登录阅读。\n\n' +
+                    '\n\n'.join(items) + '\n\n修改频率或关闭邮件\n' + letter['manage'])
+    msg.add_alternative(TEMPLATE.render(letter=letter), subtype='html')
     return msg
+
+
+def preview(db, actor, origin):
+    from site_app.news_subscriptions import fields_for
+
+    selected = {r[0] for r in db.execute('SELECT field FROM news_subscriptions WHERE user_id=?', (actor,))}
+    recent, matches = [], []
+    for row in db.execute(f"""SELECT n.* FROM news n WHERE n.state='published'
+            AND n.source_name!='' AND {VISIBLE} ORDER BY n.published_at DESC,n.id"""):
+        if not news_source_href(row['source_url']):
+            continue
+        if len(recent) < 3:
+            recent.append(entry(row, origin))
+        if selected and selected.intersection(fields_for(db, row)):
+            matches.append(entry(row, origin))
+        if len(matches) == 3 or (not selected and len(recent) == 3):
+            break
+    sample = ('测试摘要，选自已关注方向的近期新闻。' if matches else
+              '测试摘要，暂无匹配的订阅内容，以下为近期新闻示例。')
+    letter = digest(matches or recent, origin, 'daily', sample)
+    revision = hashlib.sha256(json.dumps(letter, sort_keys=True).encode()).hexdigest()
+    return letter, revision
+
+
+def reserve_test(db, user, form, origin, enabled):
+    if not user['email_verified'] or user['closed']:
+        raise ApiError(403, 'email_unverified', '请先验证注册邮箱。')
+    if not enabled:
+        raise ApiError(503, 'unavailable', '邮件服务暂不可用。')
+    if set(form) != {'csrf', 'revision'}:
+        raise ApiError(422, 'invalid_field', '仅可发送至本人的注册邮箱。')
+    actor = user['forum_user_id']
+    letter, revision = preview(db, actor, origin)
+    if not letter['entries'] or revision != form['revision']:
+        raise ApiError(409, 'changed', '摘要内容已更新，请刷新预览后重试。')
+    if not db.execute("""INSERT INTO news_mail_tests VALUES(?,?)
+            ON CONFLICT(user_id) DO UPDATE SET requested=excluded.requested
+            WHERE requested<=excluded.requested-60""", (actor, int(time.time()))).rowcount:
+        raise ApiError(429, 'rate_limit', '每分钟可测试一次，请稍后再试。')
+    return revision
+
+
+def send_test(settings, actor, address, revision):
+    from site_app.pilot_mail import CampusMail
+
+    config = CampusMail.from_settings(settings)
+
+    def build():
+        with closing(connect(settings.db_path)) as db:
+            user = db.execute("""SELECT email FROM users WHERE forum_user_id=?
+                AND email_verified=1 AND closed=0""", (actor,)).fetchone()
+            if user and user['email'] == address:
+                letter, current = preview(db, actor, settings.public_origin)
+                if revision == current:
+                    return compose(config, user['email'], letter)
+
+    return send_message(config, build)[0]
 
 
 def process_one(settings, config):
